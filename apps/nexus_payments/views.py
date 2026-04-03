@@ -178,3 +178,51 @@ class CashfreeWebhookView(APIView):
             payload=event,
         )
         return Response({'status': 'received'})
+
+
+class PhonePeWebhookView(APIView):
+    """
+    POST /api/payments/webhooks/phonepe/
+    Receives PhonePe payment status callbacks.
+    X-VERIFY = SHA256(base64_payload + "/pg/v1/status" + salt_key) + "###" + salt_index
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        import base64
+
+        tenant_schema = request.headers.get('X-Nexus-Tenant', '')
+        try:
+            from apps.nexus_core.models import Tenant, TenantSettings
+            tenant = Tenant.objects.get(schema_name=tenant_schema)
+        except Tenant.DoesNotExist:
+            return Response({'error': 'Invalid tenant'}, status=404)
+
+        try:
+            body = request.data
+            encoded_response = body.get('response', '')
+            if not encoded_response:
+                return Response({'error': 'Missing response'}, status=400)
+
+            decoded = base64.b64decode(encoded_response).decode('utf-8')
+            event = json.loads(decoded)
+        except Exception as e:
+            webhook_logger.error("PhonePe webhook parse error: %s", e)
+            return Response({'error': 'Invalid payload'}, status=400)
+
+        x_verify = request.headers.get('X-VERIFY', '')
+        salt_key = TenantSettings.get(tenant, 'phonepe_salt_key', '')
+        salt_index = TenantSettings.get(tenant, 'phonepe_salt_index', '1')
+
+        if salt_key and x_verify:
+            payload_str = encoded_response + "/pg/v1/status" + salt_key
+            computed = hashlib.sha256(payload_str.encode()).hexdigest()
+            expected = f"{computed}###{salt_index}"
+            if not hmac.compare_digest(expected, x_verify):
+                webhook_logger.warning("Invalid PhonePe X-VERIFY for %s", tenant_schema)
+                return Response({'error': 'Invalid signature'}, status=400)
+
+        from apps.nexus_payments.tasks import process_phonepe_webhook
+        process_phonepe_webhook.delay(tenant_id=str(tenant.id), event=event)
+        return Response({'success': True})

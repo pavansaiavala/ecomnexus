@@ -3,7 +3,7 @@ import logging
 from django.core.cache import cache
 from django.utils.deprecation import MiddlewareMixin
 
-from .managers import clear_current_tenant, set_current_tenant
+from .managers import clear_current_tenant, get_current_tenant, set_current_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -61,3 +61,7 @@ class NexusTenantMiddleware(MiddlewareMixin):
     def process_response(self, request, response):
         clear_current_tenant()
         return response
+
+
+# Re-exported from .managers: get_current_tenant, set_current_tenant, clear_current_tenant
+__all__ = ['NexusTenantMiddleware', 'get_current_tenant', 'set_current_tenant']

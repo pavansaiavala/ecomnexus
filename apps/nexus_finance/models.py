@@ -41,6 +41,9 @@ class Invoice(NexusBaseModel):
     composition_rate = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True
     )
+    is_interstate = models.BooleanField(default=False)
+    discount_paise = models.BigIntegerField(default=0)
+    shipping_paise = models.BigIntegerField(default=0)
 
     class Meta:
         app_label = 'nexus_finance'

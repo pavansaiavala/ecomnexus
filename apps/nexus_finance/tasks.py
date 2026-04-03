@@ -78,7 +78,7 @@ def generate_invoice(self, order_id: str, tenant_id: str):
         if isinstance(order.shipping_address, dict):
             buyer_gstin = order.shipping_address.get('gstin', '')
 
-        Invoice.objects.create(
+        invoice = Invoice.objects.create(
             tenant=tenant,
             order_id=order.id,
             number=invoice_number,
@@ -90,7 +90,21 @@ def generate_invoice(self, order_id: str, tenant_id: str):
             sgst_paise=total_sgst,
             igst_paise=total_igst,
             grand_total_paise=order.grand_total_paise,
+            is_interstate=order.is_interstate,
+            discount_paise=order.discount_paise,
+            shipping_paise=order.shipping_paise,
         )
+
+        # Generate PDF and upload
+        try:
+            pdf_bytes = _generate_invoice_pdf(invoice, order, line_items_data)
+            pdf_url = _upload_invoice_pdf(tenant, invoice_number, pdf_bytes)
+            if pdf_url:
+                invoice.pdf_url = pdf_url
+                invoice.save(update_fields=['pdf_url'])
+                logger.info("Invoice %s PDF uploaded: %s", invoice_number, pdf_url)
+        except Exception as pdf_exc:
+            logger.error("Invoice PDF generation failed for %s: %s", invoice_number, pdf_exc)
 
         logger.info("Invoice %s created for order %s", invoice_number, order.order_number)
 
@@ -114,3 +128,135 @@ def _get_tax_rate(tenant, hsn_code: str) -> int:
     except Exception:
         pass
     return 18
+
+
+def _generate_invoice_pdf(invoice, order, line_items_data: list) -> bytes:
+    """Generates a GST-compliant invoice PDF using ReportLab."""
+    from io import BytesIO
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4,
+        rightMargin=15 * mm, leftMargin=15 * mm,
+        topMargin=15 * mm, bottomMargin=15 * mm,
+    )
+    styles = getSampleStyleSheet()
+    elements = []
+
+    elements.append(Paragraph("TAX INVOICE", styles['h1']))
+    elements.append(Paragraph(f"Invoice No: {invoice.number}", styles['Normal']))
+    elements.append(Paragraph(
+        f"Date: {invoice.created_at.strftime('%d %b %Y')}", styles['Normal'],
+    ))
+    elements.append(Paragraph(f"Order No: {order.order_number}", styles['Normal']))
+    elements.append(Spacer(1, 5 * mm))
+
+    buyer_name = ''
+    buyer_addr = ''
+    if isinstance(order.shipping_address, dict):
+        buyer_name = order.shipping_address.get('name', '')
+        buyer_addr = ', '.join(filter(None, [
+            order.shipping_address.get('line1', ''),
+            order.shipping_address.get('city', ''),
+            order.shipping_address.get('state', ''),
+            order.shipping_address.get('pincode', ''),
+        ]))
+
+    details = [
+        ['SELLER', 'BUYER'],
+        [f"GSTIN: {invoice.gstin_seller or 'N/A'}", buyer_name],
+        ['', buyer_addr[:80]],
+        ['', f"GSTIN: {invoice.gstin_buyer or 'N/A'}"],
+    ]
+    dt = Table(details, colWidths=[85 * mm, 85 * mm])
+    dt.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1A1A2E')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('PADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(dt)
+    elements.append(Spacer(1, 5 * mm))
+
+    rows = [['#', 'Item', 'HSN', 'Qty', 'Rate', 'Total', 'GST']]
+    for i, item in enumerate(line_items_data, 1):
+        gst_amt = item.get('cgst', 0) + item.get('sgst', 0) + item.get('igst', 0)
+        rows.append([
+            str(i),
+            str(item.get('name', ''))[:35],
+            str(item.get('hsn', '')),
+            str(item.get('qty', 0)),
+            f"{item.get('unit_price', 0) / 100:.2f}",
+            f"{item.get('line_total', 0) / 100:.2f}",
+            f"{gst_amt / 100:.2f}",
+        ])
+    it = Table(rows, colWidths=[8 * mm, 55 * mm, 15 * mm, 10 * mm, 25 * mm, 25 * mm, 22 * mm])
+    it.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2E2E44')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 0.3, colors.grey),
+        ('PADDING', (0, 0), (-1, -1), 3),
+    ]))
+    elements.append(it)
+    elements.append(Spacer(1, 4 * mm))
+
+    tax_paise = invoice.igst_paise or (invoice.cgst_paise + invoice.sgst_paise)
+    tax_label = 'IGST' if invoice.igst_paise else 'CGST + SGST'
+    totals = [
+        ['Subtotal', f"Rs.{invoice.subtotal_paise / 100:.2f}"],
+        [tax_label, f"Rs.{tax_paise / 100:.2f}"],
+        ['TOTAL', f"Rs.{invoice.grand_total_paise / 100:.2f}"],
+    ]
+    tt = Table(totals, colWidths=[130 * mm, 30 * mm])
+    tt.setStyle(TableStyle([
+        ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('LINEABOVE', (0, -1), (-1, -1), 1, colors.black),
+        ('PADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(tt)
+
+    doc.build(elements)
+    return buffer.getvalue()
+
+
+def _upload_invoice_pdf(tenant, invoice_number: str, pdf_bytes: bytes) -> str:
+    """Uploads invoice PDF to MinIO/S3. Returns URL or empty string."""
+    try:
+        import boto3
+        from django.conf import settings
+
+        endpoint = getattr(settings, 'MINIO_ENDPOINT_URL', '')
+        access_key = getattr(settings, 'MINIO_ACCESS_KEY', '')
+        secret_key = getattr(settings, 'MINIO_SECRET_KEY', '')
+        bucket = getattr(settings, 'MINIO_BUCKET_NAME', 'nexus-files')
+
+        if not endpoint or not access_key:
+            return ''
+
+        s3 = boto3.client(
+            's3',
+            endpoint_url=endpoint,
+            aws_access_key_id=access_key,
+            aws_secret_access_key=secret_key,
+            region_name='us-east-1',
+        )
+        key = f"{tenant.schema_name}/invoices/{invoice_number}.pdf"
+        s3.put_object(
+            Bucket=bucket, Key=key, Body=pdf_bytes,
+            ContentType='application/pdf',
+        )
+        return f"{endpoint}/{bucket}/{key}"
+
+    except Exception as e:
+        logger.error("Invoice PDF upload failed: %s", e)
+        return ''

@@ -67,15 +67,19 @@ def update_customer_rfm(self, customer_id: str, tenant_id: str):
         if last_order and last_order.delivered_at:
             customer.last_order_at = last_order.delivered_at
 
-        # Determine segment
+        # Determine RFM segment
         if recency_days <= 7 and frequency >= 10 and monetary_paise >= 500000:
             segment = 'CHAMPION'
         elif recency_days <= 30 and frequency >= 5 and monetary_paise >= 200000:
             segment = 'LOYAL'
-        elif 31 <= recency_days <= 90:
+        elif recency_days <= 30 and frequency >= 2:
+            segment = 'POTENTIAL'
+        elif 31 <= recency_days <= 90 and frequency >= 2:
             segment = 'AT_RISK'
         elif recency_days > 90 and frequency > 0:
             segment = 'LOST'
+        elif frequency == 1 and recency_days <= 30:
+            segment = 'NEW'
         else:
             segment = 'NEW'
 

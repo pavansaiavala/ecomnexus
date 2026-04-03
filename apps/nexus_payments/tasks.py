@@ -275,3 +275,56 @@ def process_cashfree_webhook(self, tenant_id: str, event_type: str, payload: dic
     """Processes a verified Cashfree webhook event."""
     logger.info("Cashfree webhook: %s for tenant %s", event_type, tenant_id)
     # Same pattern as Razorpay — dispatch by event_type
+
+
+@shared_task(bind=True, max_retries=3)
+def process_phonepe_webhook(self, tenant_id: str, event: dict):
+    """Processes a PhonePe payment callback event."""
+    try:
+        code = event.get('code', '')
+        merchant_txn_id = event.get('data', {}).get('merchantTransactionId', '')
+
+        if not merchant_txn_id:
+            return
+
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_payments.models import Payment, PaymentLink
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        if code == 'PAYMENT_SUCCESS':
+            payment_link = PaymentLink.objects.filter(
+                tenant=tenant, gateway='PHONEPE',
+            ).first()
+
+            if payment_link:
+                Payment.objects.create(
+                    tenant=tenant,
+                    order_id=payment_link.order_id,
+                    amount_paise=event.get('data', {}).get('amount', 0),
+                    currency='INR',
+                    method='UPI',
+                    gateway='PHONEPE',
+                    gateway_ref=event.get('data', {}).get('transactionId', ''),
+                    status='CAPTURED',
+                    captured_at=timezone.now(),
+                    webhook_payload=event,
+                )
+
+                from apps.nexus_orders.models import Order
+                order = Order.objects.filter(
+                    tenant=tenant, id=str(payment_link.order_id),
+                ).first()
+                if order:
+                    order.payment_status = 'PAID'
+                    order.save(update_fields=['payment_status', 'updated_at'])
+                    logger.info("PhonePe payment success: order %s", order.order_number)
+
+        elif code in ('PAYMENT_DECLINED', 'PAYMENT_CANCELLED'):
+            logger.info("PhonePe payment failed: %s — code: %s", merchant_txn_id, code)
+
+    except Exception as exc:
+        logger.exception("Error processing PhonePe webhook: %s", exc)
+        raise self.retry(exc=exc, countdown=60)

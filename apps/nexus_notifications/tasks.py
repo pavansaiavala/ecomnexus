@@ -53,7 +53,8 @@ def send_notification(
                 _send_sms(tenant, recipient_phone, rendered_body)
             elif channel == 'EMAIL':
                 provider = 'ZEPTO_MAIL'
-                _send_email(tenant, recipient_email, rendered_subject, rendered_body)
+                subject = rendered_subject or f"Order Update — {context.get('order_number', '')}"
+                _send_email(tenant, recipient_email, subject, rendered_body)
             elif channel == 'PUSH':
                 provider = 'FCM'
                 device_token = context.get('device_token', '')

@@ -188,15 +188,30 @@ CELERY_TASK_TIME_LIMIT = 300
 
 # Celery Beat Schedule
 CELERY_BEAT_SCHEDULE = {
-    # Orders
+    # Orders — auto cancel unpaid prepaid orders every 30 min
     'auto-cancel-unpaid-orders': {
         'task': 'apps.nexus_orders.tasks.auto_cancel_unpaid_orders',
         'schedule': crontab(minute='*/30'),
     },
-    # Customers
+    # Customers — recompute RFM scores nightly at 2am
     'recompute-rfm-nightly': {
         'task': 'apps.nexus_customers.tasks.recompute_all_rfm_scores',
         'schedule': crontab(hour=2, minute=0),
+    },
+    # Logistics — sync tracking for all in-transit shipments every 2h
+    'batch-sync-tracking': {
+        'task': 'apps.nexus_logistics.tasks.batch_sync_tracking',
+        'schedule': crontab(minute=0, hour='*/2'),
+    },
+    # Marketplace — sync orders and fees every 15 min
+    'sync-marketplace-orders': {
+        'task': 'apps.nexus_marketplace.tasks.sync_all_platforms',
+        'schedule': crontab(minute='*/15'),
+    },
+    # Finance — calculate daily P&L at 1am
+    'daily-pnl-calculation': {
+        'task': 'apps.nexus_marketplace.tasks.calculate_daily_pnl',
+        'schedule': crontab(hour=1, minute=0),
     },
 }
 

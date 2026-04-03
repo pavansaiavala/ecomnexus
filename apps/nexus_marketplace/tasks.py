@@ -9,6 +9,16 @@ from celery import shared_task
 logger = logging.getLogger(__name__)
 
 
+@shared_task
+def sync_all_platforms():
+    """
+    Triggered every 15 min by Celery Beat.
+    Syncs orders and inventory from all active marketplace platforms.
+    """
+    logger.info("sync_all_platforms: stub — full implementation in Batch 5")
+    return {'status': 'stub', 'synced': 0}
+
+
 @shared_task(bind=True, max_retries=3)
 def sync_platform_inventory(self, tenant_id: str, platform: str):
     """Sync inventory levels from platform API."""

@@ -6,6 +6,7 @@ from .views import (
     CODRemittanceViewSet,
     PaymentLinkViewSet,
     PaymentViewSet,
+    PhonePeWebhookView,
     RazorpayWebhookView,
     RefundViewSet,
 )
@@ -19,4 +20,5 @@ router.register('cod-remittances', CODRemittanceViewSet, basename='cod-remittanc
 urlpatterns = [
     path('webhooks/razorpay/', RazorpayWebhookView.as_view(), name='razorpay-webhook'),
     path('webhooks/cashfree/', CashfreeWebhookView.as_view(), name='cashfree-webhook'),
+    path('webhooks/phonepe/', PhonePeWebhookView.as_view(), name='phonepe-webhook'),
 ] + router.urls
