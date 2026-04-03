@@ -1,0 +1,29 @@
+from django.contrib import admin
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView
+
+urlpatterns = [
+    path('django-admin/', admin.site.urls),
+    path('api/auth/', include('apps.nexus_core.auth_urls')),
+    path('api/', include('apps.nexus_core.urls')),
+    path('api/', include('apps.nexus_products.urls')),
+    path('api/', include('apps.nexus_customers.urls')),
+    path('api/', include('apps.nexus_inventory.urls')),
+    path('api/', include('apps.nexus_payments.urls')),
+    path('api/', include('apps.nexus_notifications.urls')),
+    path('api/orders/', include('apps.nexus_orders.urls')),
+    path('api/logistics/', include('apps.nexus_logistics.urls')),
+    path('api/zeron/', include('apps.nexus_zeron.urls')),
+    path('api/', include('apps.nexus_tickets.urls')),
+    path('api/finance/', include('apps.nexus_finance.urls')),
+    path('api/marketplace/', include('apps.nexus_marketplace.urls')),
+    path('api/erp/', include('apps.nexus_erp.urls')),
+    path('api/engagement/', include('apps.nexus_engagement.urls')),
+    path('api/wms/', include('apps.nexus_wms.urls')),
+    path('api/pos/', include('apps.nexus_pos.urls')),
+    path('api/warranty/', include('apps.nexus_warranty.urls')),
+    path('api/custom-products/', include('apps.nexus_custom_products.urls')),
+    path('api/b2b/', include('apps.nexus_b2b.urls')),
+    path('api/hardware/', include('apps.nexus_hardware.urls')),
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+]

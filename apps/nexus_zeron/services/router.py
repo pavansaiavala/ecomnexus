@@ -1,0 +1,226 @@
+"""
+Three-model routing stack.
+
+Automatically selects the right AI provider based on task type:
+  - Ollama (local): NDR, SLA, inventory, Zeron chat, intent — 80% of volume, zero cost
+  - Claude API: Fraud, return analysis, reconciliation, complex reasoning
+  - Gemini API: Product descriptions, campaign copy, SEO, WhatsApp drafts, image QC
+"""
+
+import json
+import logging
+import time
+from dataclasses import dataclass
+
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+# Task type → provider routing map
+TASK_ROUTING = {
+    # Ollama tasks (local, free, fast)
+    'ndr_analysis': ('OLLAMA', 'qwen2.5:7b'),
+    'sla_alert': ('OLLAMA', 'qwen2.5:7b'),
+    'inventory_alert': ('OLLAMA', 'qwen2.5:7b'),
+    'zeron_chat': ('OLLAMA', 'llama3.1:8b'),
+    'intent_classification': ('OLLAMA', 'qwen2.5:7b'),
+    'order_risk_score': ('OLLAMA', 'qwen2.5:7b'),
+    'complaint_analysis': ('OLLAMA', 'qwen2.5:7b'),
+    'quality_check_text': ('OLLAMA', 'qwen2.5:7b'),
+
+    # Claude tasks (complex reasoning)
+    'fraud_analysis': ('CLAUDE', 'claude-haiku-4-5-20251001'),
+    'return_analysis': ('CLAUDE', 'claude-haiku-4-5-20251001'),
+    'reconciliation_root_cause': ('CLAUDE', 'claude-haiku-4-5-20251001'),
+    'complex_reasoning': ('CLAUDE', 'claude-haiku-4-5-20251001'),
+
+    # Gemini tasks (creative content + vision)
+    'product_description': ('GEMINI', 'gemini-2.0-flash'),
+    'campaign_copy': ('GEMINI', 'gemini-2.0-flash'),
+    'seo_meta': ('GEMINI', 'gemini-2.0-flash'),
+    'whatsapp_draft': ('GEMINI', 'gemini-2.0-flash'),
+    'image_qc': ('GEMINI', 'gemini-2.0-flash'),
+}
+
+
+@dataclass
+class InferenceResult:
+    output: dict | str
+    provider: str
+    model: str
+    tokens_in: int
+    tokens_out: int
+    latency_ms: int
+    success: bool
+    error: str = ''
+
+
+def get_route(task_type: str) -> tuple[str, str]:
+    """Return (provider, model) for a given task type."""
+    if task_type in TASK_ROUTING:
+        return TASK_ROUTING[task_type]
+    # Default fallback to Ollama
+    return ('OLLAMA', 'qwen2.5:7b')
+
+
+def call_ollama(model: str, system_prompt: str, user_input: str) -> InferenceResult:
+    """Call Ollama local inference server."""
+    import requests
+
+    base_url = getattr(settings, 'OLLAMA_BASE_URL', 'http://localhost:11434')
+    start = time.time()
+
+    try:
+        response = requests.post(
+            f"{base_url}/api/chat",
+            json={
+                'model': model,
+                'messages': [
+                    {'role': 'system', 'content': system_prompt},
+                    {'role': 'user', 'content': user_input},
+                ],
+                'stream': False,
+                'format': 'json',
+            },
+            timeout=60,
+        )
+        response.raise_for_status()
+        data = response.json()
+        latency = int((time.time() - start) * 1000)
+
+        output_text = data.get('message', {}).get('content', '')
+        try:
+            output = json.loads(output_text)
+        except (json.JSONDecodeError, TypeError):
+            output = {'raw': output_text}
+
+        return InferenceResult(
+            output=output,
+            provider='OLLAMA',
+            model=model,
+            tokens_in=data.get('prompt_eval_count', 0),
+            tokens_out=data.get('eval_count', 0),
+            latency_ms=latency,
+            success=True,
+        )
+    except Exception as e:
+        latency = int((time.time() - start) * 1000)
+        logger.exception("Ollama call failed for model %s", model)
+        return InferenceResult(
+            output={}, provider='OLLAMA', model=model,
+            tokens_in=0, tokens_out=0, latency_ms=latency,
+            success=False, error=str(e),
+        )
+
+
+def call_claude(model: str, system_prompt: str, user_input: str) -> InferenceResult:
+    """Call Anthropic Claude API."""
+    start = time.time()
+
+    try:
+        import anthropic
+
+        client = anthropic.Anthropic()
+        message = client.messages.create(
+            model=model,
+            max_tokens=2048,
+            system=system_prompt,
+            messages=[{'role': 'user', 'content': user_input}],
+        )
+        latency = int((time.time() - start) * 1000)
+
+        output_text = message.content[0].text
+        try:
+            output = json.loads(output_text)
+        except (json.JSONDecodeError, TypeError):
+            output = {'raw': output_text}
+
+        return InferenceResult(
+            output=output,
+            provider='CLAUDE',
+            model=model,
+            tokens_in=message.usage.input_tokens,
+            tokens_out=message.usage.output_tokens,
+            latency_ms=latency,
+            success=True,
+        )
+    except Exception as e:
+        latency = int((time.time() - start) * 1000)
+        logger.exception("Claude call failed for model %s", model)
+        return InferenceResult(
+            output={}, provider='CLAUDE', model=model,
+            tokens_in=0, tokens_out=0, latency_ms=latency,
+            success=False, error=str(e),
+        )
+
+
+def call_gemini(model: str, system_prompt: str, user_input: str) -> InferenceResult:
+    """Call Google Gemini API."""
+    start = time.time()
+
+    try:
+        import google.generativeai as genai
+
+        genai_model = genai.GenerativeModel(
+            model_name=model,
+            system_instruction=system_prompt,
+        )
+        response = genai_model.generate_content(user_input)
+        latency = int((time.time() - start) * 1000)
+
+        output_text = response.text
+        try:
+            output = json.loads(output_text)
+        except (json.JSONDecodeError, TypeError):
+            output = {'raw': output_text}
+
+        usage = getattr(response, 'usage_metadata', None)
+        return InferenceResult(
+            output=output,
+            provider='GEMINI',
+            model=model,
+            tokens_in=getattr(usage, 'prompt_token_count', 0) if usage else 0,
+            tokens_out=getattr(usage, 'candidates_token_count', 0) if usage else 0,
+            latency_ms=latency,
+            success=True,
+        )
+    except Exception as e:
+        latency = int((time.time() - start) * 1000)
+        logger.exception("Gemini call failed for model %s", model)
+        return InferenceResult(
+            output={}, provider='GEMINI', model=model,
+            tokens_in=0, tokens_out=0, latency_ms=latency,
+            success=False, error=str(e),
+        )
+
+
+PROVIDER_CALLERS = {
+    'OLLAMA': call_ollama,
+    'CLAUDE': call_claude,
+    'GEMINI': call_gemini,
+}
+
+
+def run_inference(task_type: str, system_prompt: str, user_input: str,
+                  provider_override: str | None = None,
+                  model_override: str | None = None) -> InferenceResult:
+    """
+    Main entry point. Routes to the correct provider based on task_type.
+    Supports manual override for testing or per-tenant config.
+    """
+    provider, model = get_route(task_type)
+
+    if provider_override:
+        provider = provider_override
+    if model_override:
+        model = model_override
+
+    caller = PROVIDER_CALLERS.get(provider)
+    if not caller:
+        return InferenceResult(
+            output={}, provider=provider, model=model,
+            tokens_in=0, tokens_out=0, latency_ms=0,
+            success=False, error=f"Unknown provider: {provider}",
+        )
+
+    return caller(model, system_prompt, user_input)

@@ -1,0 +1,243 @@
+"""
+Base settings for Ecom Nexus platform.
+"""
+import os
+from datetime import timedelta
+from pathlib import Path
+
+import sentry_sdk
+from decouple import config
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+SECRET_KEY = config('SECRET_KEY', default='django-insecure-change-me-in-production')
+
+DEBUG = config('DEBUG', default=False, cast=bool)
+
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1').split(',')
+
+# --- Tenancy ---
+DATABASE_ROUTERS = ['django_tenants.routers.TenantSyncRouter']
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django_tenants.postgresql_backend',
+        'NAME': config('DB_NAME', default='nexus'),
+        'USER': config('DB_USER', default='nexus'),
+        'PASSWORD': config('DB_PASSWORD', default='nexusdev'),
+        'HOST': config('DB_HOST', default='localhost'),
+        'PORT': config('DB_PORT', default='5432'),
+    }
+}
+
+TENANT_MODEL = 'nexus_core.Tenant'
+TENANT_DOMAIN_MODEL = 'nexus_core.Domain'
+
+SHARED_APPS = [
+    'django_tenants',
+    'django.contrib.contenttypes',
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'corsheaders',
+    'drf_spectacular',
+    'django_filters',
+    'mptt',
+    'apps.nexus_core',
+    'apps.nexus_products',
+    'apps.nexus_customers',
+    'apps.nexus_inventory',
+    'apps.nexus_payments',
+    'apps.nexus_notifications',
+    'apps.nexus_orders',
+    'apps.nexus_logistics',
+    'apps.nexus_zeron',
+    'apps.nexus_tickets',
+    'apps.nexus_finance',
+    'apps.nexus_marketplace',
+    'apps.nexus_erp',
+    'apps.nexus_engagement',
+    'apps.nexus_wms',
+    'apps.nexus_pos',
+    'apps.nexus_warranty',
+    'apps.nexus_custom_products',
+    'apps.nexus_b2b',
+    'apps.nexus_hardware',
+]
+
+TENANT_APPS = [
+    'django.contrib.contenttypes',
+    'apps.nexus_core',
+    'apps.nexus_products',
+    'apps.nexus_customers',
+    'apps.nexus_inventory',
+    'apps.nexus_payments',
+    'apps.nexus_notifications',
+    'apps.nexus_orders',
+    'apps.nexus_logistics',
+    'apps.nexus_zeron',
+    'apps.nexus_tickets',
+    'apps.nexus_finance',
+    'apps.nexus_marketplace',
+    'apps.nexus_erp',
+    'apps.nexus_engagement',
+    'apps.nexus_wms',
+    'apps.nexus_pos',
+    'apps.nexus_warranty',
+    'apps.nexus_custom_products',
+    'apps.nexus_b2b',
+    'apps.nexus_hardware',
+]
+
+INSTALLED_APPS = list(SHARED_APPS) + [
+    app for app in TENANT_APPS if app not in SHARED_APPS
+]
+
+MIDDLEWARE = [
+    'django_tenants.middleware.main.TenantMainMiddleware',
+    'apps.nexus_core.middleware.NexusTenantMiddleware',
+    'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'config.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'config.wsgi.application'
+
+AUTH_USER_MODEL = 'nexus_core.User'
+
+# --- Password validation ---
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+# --- REST Framework ---
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 50,
+    'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend',
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    'TOKEN_OBTAIN_SERIALIZER': 'apps.nexus_core.serializers.NexusTokenObtainPairSerializer',
+}
+
+# --- Cache ---
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': config('REDIS_URL', default='redis://localhost:6379/0'),
+        'OPTIONS': {'CLIENT_CLASS': 'django_redis.client.DefaultClient'},
+    }
+}
+
+# --- Celery ---
+CELERY_BROKER_URL = config('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = config('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TIMEZONE = 'Asia/Kolkata'
+CELERY_ENABLE_UTC = True
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = 300
+
+# Celery Beat Schedule
+CELERY_BEAT_SCHEDULE = {
+    'auto-cancel-unpaid-orders': {
+        'task': 'apps.nexus_orders.tasks.auto_cancel_unpaid_orders',
+        'schedule': 1800.0,  # 30 minutes
+    },
+}
+
+# --- Channels ---
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {'hosts': [config('REDIS_URL', default='redis://localhost:6379/1')]},
+    }
+}
+
+# --- Internationalization ---
+LANGUAGE_CODE = 'en-us'
+USE_TZ = True
+TIME_ZONE = 'UTC'
+USE_I18N = True
+USE_L10N = True
+
+# --- Static files ---
+STATIC_URL = '/static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+# --- Default primary key ---
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# --- External services ---
+KAFKA_BOOTSTRAP_SERVERS = config('KAFKA_BOOTSTRAP_SERVERS', default='localhost:9092')
+OLLAMA_BASE_URL = config('OLLAMA_BASE_URL', default='http://localhost:11434')
+FLOWISE_BASE_URL = config('FLOWISE_BASE_URL', default='http://localhost:3001')
+
+# --- CORS ---
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS',
+    default='http://localhost:3000,http://localhost:8000',
+).split(',')
+
+# --- DRF Spectacular ---
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Ecom Nexus API',
+    'DESCRIPTION': 'Commerce Operations & Intelligence Platform',
+    'VERSION': '1.0.0',
+}
+
+# --- Sentry ---
+sentry_sdk.init(
+    dsn=config('SENTRY_DSN', default=''),
+    traces_sample_rate=0.1,
+    environment=config('DJANGO_ENV', default='development'),
+)
