@@ -68,6 +68,8 @@ SHARED_APPS = [
     'apps.nexus_custom_products',
     'apps.nexus_b2b',
     'apps.nexus_hardware',
+    'apps.nexus_returns',
+    'apps.nexus_fast_commerce',
 ]
 
 TENANT_APPS = [
@@ -92,6 +94,8 @@ TENANT_APPS = [
     'apps.nexus_custom_products',
     'apps.nexus_b2b',
     'apps.nexus_hardware',
+    'apps.nexus_returns',
+    'apps.nexus_fast_commerce',
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [

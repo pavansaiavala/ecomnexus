@@ -36,8 +36,9 @@ def generate_invoice(self, order_id: str, tenant_id: str):
         # Generate invoice number: INV-{YYYY}-{MM}-{seq:06d}
         now = timezone.now()
         inv_seq_key = f"inv_seq:{tenant_id}:{now.year}:{now.month}"
+        if cache.get(inv_seq_key) is None:
+            cache.set(inv_seq_key, 0, timeout=60 * 60 * 24 * 40)
         inv_seq = cache.incr(inv_seq_key)
-        cache.expire(inv_seq_key, 60 * 60 * 24 * 40)
         invoice_number = f"INV-{now.year}-{now.month:02d}-{inv_seq:06d}"
 
         # Calculate GST per line item

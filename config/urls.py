@@ -25,5 +25,7 @@ urlpatterns = [
     path('api/custom-products/', include('apps.nexus_custom_products.urls')),
     path('api/b2b/', include('apps.nexus_b2b.urls')),
     path('api/hardware/', include('apps.nexus_hardware.urls')),
+    path('api/', include('apps.nexus_returns.urls')),
+    path('api/fast-commerce/', include('apps.nexus_fast_commerce.urls')),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
 ]

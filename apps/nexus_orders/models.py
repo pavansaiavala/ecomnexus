@@ -398,12 +398,12 @@ class Order(NexusBaseModel):
         year = datetime.date.today().year
         seq_key = f"order_seq:{self.tenant_id}:{year}"
 
+        # Ensure key exists before INCR (handles first-ever call)
+        if cache.get(seq_key) is None:
+            cache.set(seq_key, 0, timeout=60 * 60 * 24 * 400)
+
         # INCR is atomic in Redis — no race condition possible
         seq = cache.incr(seq_key)
-
-        # Set TTL on first increment only (subsequent calls are no-ops on existing keys)
-        # Use 400 days to cover year-end overlap
-        cache.expire(seq_key, 60 * 60 * 24 * 400)
 
         return f"NXS-{year}-{seq:06d}"
 
