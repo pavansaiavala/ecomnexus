@@ -24,7 +24,7 @@ class WhatsAppOrderIngest:
         Map to OrderFactory format.
         comm_channel always WHATSAPP for these orders.
         """
-        logger.info(f"Creating order from WhatsApp bot flow")
+        logger.info("Creating order from WhatsApp bot flow")
 
         # Extract customer info
         customer = flowise_payload.get('customer', {})

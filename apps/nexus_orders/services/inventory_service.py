@@ -23,7 +23,7 @@ class InventoryService:
         Returns True if all items reserved, False if any out of stock.
         On partial failure: rolls back entire transaction.
         """
-        from apps.nexus_inventory.models import StockBucket, InventoryTransaction
+        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 
         for item in order.line_items.filter(is_deleted=False):
             available = StockBucket.objects.filter(
@@ -77,7 +77,7 @@ class InventoryService:
         Called on PENDING_PAYMENT → CONFIRMED.
         Moves SOFT_RESERVED → HARD_RESERVED.
         """
-        from apps.nexus_inventory.models import StockBucket, InventoryTransaction
+        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 
         for item in order.line_items.filter(is_deleted=False):
             soft_reserved = StockBucket.objects.filter(
@@ -127,7 +127,7 @@ class InventoryService:
         Called on CANCELLED.
         Returns HARD_RESERVED (or SOFT_RESERVED) → AVAILABLE.
         """
-        from apps.nexus_inventory.models import StockBucket, InventoryTransaction
+        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 
         for item in order.line_items.filter(is_deleted=False):
             # Try HARD_RESERVED first (if order was confirmed)
@@ -209,7 +209,7 @@ class InventoryService:
         Moves HARD_RESERVED → zero (goods leave warehouse).
         Creates DISPATCHED transaction record.
         """
-        from apps.nexus_inventory.models import StockBucket, InventoryTransaction
+        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 
         for item in order.line_items.filter(is_deleted=False):
             hard_reserved = StockBucket.objects.filter(
@@ -245,7 +245,7 @@ class InventoryService:
         Increments AVAILABLE (goods returned to warehouse).
         Creates RETURNED transaction record.
         """
-        from apps.nexus_inventory.models import StockBucket, InventoryTransaction
+        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 
         for item in order.line_items.filter(is_deleted=False):
             # Increment AVAILABLE

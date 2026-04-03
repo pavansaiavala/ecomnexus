@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from apps.nexus_orders.models import OrderStatus
 from apps.nexus_orders.services.status_engine import (

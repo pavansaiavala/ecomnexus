@@ -3,10 +3,10 @@ from factory.django import DjangoModelFactory
 
 from apps.nexus_core.tests.factories import TenantFactory
 from apps.nexus_logistics.models import (
+    NDR,
     Carrier,
     CarrierRoutingRule,
     Manifest,
-    NDR,
     Shipment,
     ShipmentEvent,
 )

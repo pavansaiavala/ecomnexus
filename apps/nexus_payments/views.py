@@ -1,4 +1,12 @@
+import hashlib
+import hmac
+import json
+import logging
+
 from rest_framework import viewsets
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.nexus_core.permissions import IsFinanceOrAbove, IsNexusAuthenticated
 
@@ -9,6 +17,8 @@ from .serializers import (
     PaymentSerializer,
     RefundSerializer,
 )
+
+webhook_logger = logging.getLogger(__name__)
 
 
 class PaymentViewSet(viewsets.ModelViewSet):
@@ -79,3 +89,92 @@ class CODRemittanceViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class RazorpayWebhookView(APIView):
+    """
+    POST /api/payments/webhooks/razorpay/
+    Verifies X-Razorpay-Signature HMAC-SHA256 before processing.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        tenant_schema = request.headers.get('X-Nexus-Tenant', '')
+        if not tenant_schema:
+            return Response({'error': 'Missing tenant'}, status=400)
+
+        try:
+            from apps.nexus_core.models import Tenant, TenantSettings
+            tenant = Tenant.objects.get(schema_name=tenant_schema)
+        except Tenant.DoesNotExist:
+            return Response({'error': 'Invalid tenant'}, status=404)
+
+        webhook_secret = TenantSettings.get(tenant, 'razorpay_webhook_secret', '')
+        if not webhook_secret:
+            webhook_logger.error("Razorpay webhook secret not configured for %s", tenant_schema)
+            return Response({'error': 'Webhook not configured'}, status=500)
+
+        signature = request.headers.get('X-Razorpay-Signature', '')
+        raw_body = request.body
+        expected = hmac.new(
+            webhook_secret.encode('utf-8'), raw_body, hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(expected, signature):
+            webhook_logger.warning("Invalid Razorpay webhook signature for %s", tenant_schema)
+            return Response({'error': 'Invalid signature'}, status=400)
+
+        try:
+            event = json.loads(raw_body)
+        except json.JSONDecodeError:
+            return Response({'error': 'Invalid JSON'}, status=400)
+
+        from apps.nexus_payments.tasks import process_razorpay_webhook
+        process_razorpay_webhook.delay(
+            tenant_id=str(tenant.id),
+            event_type=event.get('event', ''),
+            payload=event,
+        )
+        return Response({'status': 'received'}, status=200)
+
+
+class CashfreeWebhookView(APIView):
+    """
+    POST /api/payments/webhooks/cashfree/
+    Verifies x-webhook-signature HMAC-SHA256 of timestamp + body.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        tenant_schema = request.headers.get('X-Nexus-Tenant', '')
+        try:
+            from apps.nexus_core.models import Tenant, TenantSettings
+            tenant = Tenant.objects.get(schema_name=tenant_schema)
+        except Tenant.DoesNotExist:
+            return Response({'error': 'Invalid tenant'}, status=404)
+
+        timestamp = request.headers.get('x-webhook-timestamp', '')
+        signature = request.headers.get('x-webhook-signature', '')
+        raw_body = request.body
+        secret = TenantSettings.get(tenant, 'cashfree_webhook_secret', '')
+
+        if secret and signature:
+            message = timestamp.encode() + raw_body
+            expected = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(expected, signature):
+                return Response({'error': 'Invalid signature'}, status=400)
+
+        try:
+            event = json.loads(raw_body)
+        except json.JSONDecodeError:
+            return Response({'error': 'Invalid JSON'}, status=400)
+
+        from apps.nexus_payments.tasks import process_cashfree_webhook
+        process_cashfree_webhook.delay(
+            tenant_id=str(tenant.id),
+            event_type=event.get('type', ''),
+            payload=event,
+        )
+        return Response({'status': 'received'})

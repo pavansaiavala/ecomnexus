@@ -1,7 +1,6 @@
 import logging
-from typing import Optional
 
-from apps.nexus_logistics.models import Carrier, Shipment
+from apps.nexus_logistics.models import Shipment
 from apps.nexus_logistics.services.carrier_api import (
     DelhiveryAdapter,
     EkartAdapter,

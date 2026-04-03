@@ -1,14 +1,9 @@
 import pytest
-from django.urls import reverse
 from rest_framework import status
 
 from apps.nexus_orders.models import (
-    CommChannel,
     FulfilmentType,
-    Order,
-    OrderChannel,
     OrderStatus,
-    PaymentMethod,
 )
 from apps.nexus_orders.tests.factories import OrderFactory
 

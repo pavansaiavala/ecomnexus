@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 import requests
 
@@ -37,6 +36,7 @@ class ShiprocketAdapter(BaseCarrierAdapter):
         self.carrier.api_token = data.get('token')
         # Token expires in 10 days, we'll refresh after 9
         from datetime import timedelta
+
         from django.utils import timezone
         self.carrier.token_expires_at = timezone.now() + timedelta(days=9)
         self.carrier.save(update_fields=['api_token', 'token_expires_at'])
@@ -145,7 +145,7 @@ class ShiprocketAdapter(BaseCarrierAdapter):
         response = requests.post(url, json=payload, headers=self._get_headers())
         return response.status_code == 200
 
-    def _get_shipment_id_from_awb(self, awb: str) -> Optional[str]:
+    def _get_shipment_id_from_awb(self, awb: str) -> str | None:
         """Lookup shipment ID by AWB."""
         url = f"{self.BASE_URL}/courier/track/awb/{awb}"
         response = requests.get(url, headers=self._get_headers())

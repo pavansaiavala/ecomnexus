@@ -1,7 +1,7 @@
 import pytest
 from django.db import IntegrityError
 
-from apps.nexus_logistics.models import Carrier, ShipmentEvent
+from apps.nexus_logistics.models import ShipmentEvent
 from apps.nexus_logistics.tests.factories import (
     CarrierFactory,
     ManifestFactory,
@@ -53,7 +53,6 @@ class TestShipmentEvent:
 
     def test_event_immutable(self):
         # Create event directly to test immutability
-        from apps.nexus_logistics.models import ShipmentEvent
         shipment = ShipmentFactory()
         event = ShipmentEvent.objects.create(
             tenant=shipment.tenant,

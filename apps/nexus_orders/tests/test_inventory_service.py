@@ -1,7 +1,6 @@
 import pytest
-from django.db import transaction
 
-from apps.nexus_inventory.models import StockBucket, InventoryTransaction
+from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 from apps.nexus_orders.services.inventory_service import (
     InsufficientStockError,
     InventoryService,

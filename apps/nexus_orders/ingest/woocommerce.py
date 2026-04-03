@@ -1,5 +1,5 @@
-import hmac
 import hashlib
+import hmac
 import logging
 
 from apps.nexus_core.models import TenantSettings
@@ -47,14 +47,31 @@ class WooCommerceIngest:
         """
         # WC payment method mapping
         PAYMENT_MAP = {
+            # COD
             'cod': PaymentMethod.COD,
-            'bacs': PaymentMethod.NET_BANKING,
-            'stripe': PaymentMethod.CARD,
+            'cash_on_delivery': PaymentMethod.COD,
+            # UPI / Indian gateways
             'razorpay': PaymentMethod.UPI,
             'cashfree': PaymentMethod.UPI,
             'phonepe': PaymentMethod.UPI,
-            'ppcp': PaymentMethod.CARD,  # PayPal
+            'paytm': PaymentMethod.UPI,
+            'payu': PaymentMethod.UPI,
+            'instamojo': PaymentMethod.UPI,
+            'easebuzz': PaymentMethod.UPI,
+            # Card gateways
+            'ccavenue': PaymentMethod.CARD,
+            'stripe': PaymentMethod.CARD,
+            'ppcp': PaymentMethod.CARD,
+            'paypal': PaymentMethod.CARD,
+            'square': PaymentMethod.CARD,
+            # Net banking
+            'bacs': PaymentMethod.NET_BANKING,
             'cheque': PaymentMethod.NET_BANKING,
+            'billdesk': PaymentMethod.NET_BANKING,
+            # BNPL
+            'simpl': PaymentMethod.BNPL,
+            'lazypay': PaymentMethod.BNPL,
+            'zestmoney': PaymentMethod.BNPL,
         }
 
         # Extract billing/shipping
@@ -80,17 +97,28 @@ class WooCommerceIngest:
         # Map line items
         items = []
         for line_item in wc_payload.get('line_items', []):
-            # Get product_id from meta or variation_id
             product_id = line_item.get('product_id')
             variation_id = line_item.get('variation_id')
 
+            # Handle WC variable products — get SKU from variation
+            wc_sku = line_item.get('sku', '') or str(line_item.get('variation_id', ''))
+            if not wc_sku and product_id:
+                wc_sku = f"WC-{product_id}"
+
+            # Extract meta_data for custom specs (custom products)
+            custom_spec = {}
+            for meta in line_item.get('meta_data', []):
+                if meta.get('key') and not meta['key'].startswith('_'):
+                    custom_spec[meta['key']] = meta.get('value', '')
+
             items.append({
-                "sku": line_item.get('sku', ''),
+                "sku": wc_sku,
                 "product_id": product_id,
                 "variant_id": variation_id if variation_id else None,
                 "quantity": line_item.get('quantity', 1),
                 "unit_price_paise": int(float(line_item.get('price', 0)) * 100),
                 "line_discount_paise": 0,
+                "custom_spec": custom_spec,
             })
 
         # Map payment method

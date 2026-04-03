@@ -1,11 +1,9 @@
 import json
 
 import pytest
-from django.urls import reverse
 
 from apps.nexus_core.models import TenantSettings
 from apps.nexus_orders.ingest.woocommerce import WooCommerceIngest
-from apps.nexus_orders.tests.factories import OrderFactory
 
 
 @pytest.mark.django_db
@@ -15,8 +13,8 @@ class TestWooCommerceIngest:
         tenant = TenantFactory()
         TenantSettings.set(tenant, 'wc_webhook_secret', 'test_secret', 'STRING')
         payload = b'{"id": 123, "status": "processing"}'
-        import hmac
         import hashlib
+        import hmac
         signature = hmac.new(
             b'test_secret', payload, hashlib.sha256
         ).hexdigest()
@@ -118,8 +116,8 @@ class TestWooCommerceWebhook:
             'line_items': [],
         }
 
-        import hmac
         import hashlib
+        import hmac
         body = json.dumps(payload).encode()
         signature = hmac.new(
             b'test_secret', body, hashlib.sha256

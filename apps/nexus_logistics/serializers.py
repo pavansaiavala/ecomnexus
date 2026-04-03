@@ -1,10 +1,10 @@
 from rest_framework import serializers
 
 from apps.nexus_logistics.models import (
+    NDR,
     Carrier,
     CarrierRoutingRule,
     Manifest,
-    NDR,
     Shipment,
     ShipmentEvent,
 )

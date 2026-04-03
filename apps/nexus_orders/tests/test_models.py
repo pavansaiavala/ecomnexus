@@ -2,9 +2,7 @@ import pytest
 from django.db import IntegrityError
 
 from apps.nexus_orders.models import (
-    OrderLineItem,
     OrderStatus,
-    OrderStatusHistory,
 )
 from apps.nexus_orders.tests.factories import (
     OrderFactory,

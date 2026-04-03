@@ -2,7 +2,6 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
-from celery.schedules import crontab
 from django.utils import timezone
 
 from apps.nexus_orders.models import (

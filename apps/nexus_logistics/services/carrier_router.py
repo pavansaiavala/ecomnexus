@@ -1,7 +1,5 @@
 import logging
-from typing import Optional
 
-from apps.nexus_core.models import TenantSettings
 from apps.nexus_logistics.models import Carrier, CarrierRoutingRule
 
 logger = logging.getLogger(__name__)
@@ -18,8 +16,8 @@ class CarrierRouter:
         cls,
         tenant,
         order_data: dict,
-        force_carrier_code: Optional[str] = None
-    ) -> Optional[Carrier]:
+        force_carrier_code: str | None = None
+    ) -> Carrier | None:
         """
         Select best carrier for an order.
 

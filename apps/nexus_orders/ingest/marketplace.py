@@ -107,20 +107,20 @@ class MarketplaceIngest:
     @classmethod
     def ingest_blinkit_order(cls, tenant, blinkit_order: dict) -> Order:
         """Normalise Blinkit order format."""
-        logger.info(f"Ingesting Blinkit order")
+        logger.info("Ingesting Blinkit order")
         logger.warning("Blinkit order ingestion stub - implement in Batch 5")
         return None
 
     @classmethod
     def ingest_zepto_order(cls, tenant, zepto_order: dict) -> Order:
         """Normalise Zepto order format."""
-        logger.info(f"Ingesting Zepto order")
+        logger.info("Ingesting Zepto order")
         logger.warning("Zepto order ingestion stub - implement in Batch 5")
         return None
 
     @classmethod
     def ingest_swiggy_order(cls, tenant, swiggy_order: dict) -> Order:
         """Normalise Swiggy Instamart order format."""
-        logger.info(f"Ingesting Swiggy order")
+        logger.info("Ingesting Swiggy order")
         logger.warning("Swiggy order ingestion stub - implement in Batch 5")
         return None

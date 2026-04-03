@@ -1,7 +1,6 @@
 import json
 import logging
 
-from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -14,7 +13,6 @@ from apps.nexus_core.permissions import IsNexusAuthenticated
 from apps.nexus_orders.models import (
     CancellationReason,
     Order,
-    OrderChannel,
     OrderNote,
     OrderStatus,
 )
@@ -30,7 +28,6 @@ from apps.nexus_orders.serializers import (
 )
 from apps.nexus_orders.services.checkout_intelligence import (
     CheckoutIntelligence,
-    InvalidCheckoutToken,
 )
 from apps.nexus_orders.services.status_engine import InvalidStatusTransition
 
@@ -47,7 +44,6 @@ class OrderViewSet(viewsets.ModelViewSet):
     ordering = ['-created_at']
 
     def get_queryset(self):
-        from apps.nexus_orders.managers import OrderManager
         qs = Order.objects.self_ship()
         # Filter by view type
         view_param = self.request.query_params.get('view', 'all')

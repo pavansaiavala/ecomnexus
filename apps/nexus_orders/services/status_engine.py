@@ -1,8 +1,8 @@
 from apps.nexus_orders.models import (
+    VALID_TRANSITIONS,
     Order,
     OrderStatus,
     OrderStatusHistory,
-    VALID_TRANSITIONS,
 )
 
 

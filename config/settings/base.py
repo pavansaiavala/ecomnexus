@@ -6,6 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import sentry_sdk
+from celery.schedules import crontab
 from decouple import config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -187,9 +188,15 @@ CELERY_TASK_TIME_LIMIT = 300
 
 # Celery Beat Schedule
 CELERY_BEAT_SCHEDULE = {
+    # Orders
     'auto-cancel-unpaid-orders': {
         'task': 'apps.nexus_orders.tasks.auto_cancel_unpaid_orders',
-        'schedule': 1800.0,  # 30 minutes
+        'schedule': crontab(minute='*/30'),
+    },
+    # Customers
+    'recompute-rfm-nightly': {
+        'task': 'apps.nexus_customers.tasks.recompute_all_rfm_scores',
+        'schedule': crontab(hour=2, minute=0),
     },
 }
 

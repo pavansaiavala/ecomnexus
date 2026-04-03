@@ -143,8 +143,10 @@ class OrderFactory:
         try:
             InventoryService.soft_reserve(order)
         except InsufficientStockError:
-            # Cancel the order and raise
-            order.delete()  # Hard delete — never confirmed
+            # Hard delete the order — it was never confirmed, never had
+            # inventory reserved (transaction rolled back), never invoiced.
+            # Use _default_manager to bypass soft delete.
+            Order._default_manager.filter(id=order.id).delete()
             raise
 
         # 8. Fire order_created signal
@@ -157,24 +159,27 @@ class OrderFactory:
     def _upsert_customer(cls, tenant, customer_data: dict):
         """
         Phone-first customer lookup. Creates if not exists.
+        Sets current tenant in threading.local before lookup to ensure
+        NexusTenantManager scoping works in all contexts (views, Celery, tests).
         """
+        from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_customers.models import Customer
 
-        phone = customer_data['phone']
+        set_current_tenant(tenant)
+
+        phone = customer_data.get('phone', '').strip()
+        if not phone:
+            raise ValueError("Customer phone is required.")
+
         name = customer_data.get('name', '')
 
-        # Split name into first and last
-        name_parts = name.split() if name else []
-        first_name = name_parts[0] if name_parts else ''
-        last_name = ' '.join(name_parts[1:]) if len(name_parts) > 1 else ''
-
         customer, created = Customer.objects.get_or_create(
-            tenant=tenant,
             phone=phone,
             defaults={
+                'tenant': tenant,
                 'email': customer_data.get('email', ''),
                 'name': name,
-                'source_channel': 'WEBSITE',
+                'source_channel': customer_data.get('source_channel', 'WEBSITE'),
             }
         )
         return customer

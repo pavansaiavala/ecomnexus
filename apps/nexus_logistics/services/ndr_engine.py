@@ -1,7 +1,5 @@
 import logging
-from typing import Optional
 
-from apps.nexus_core.models import TenantSettings
 from apps.nexus_logistics.models import NDR, Shipment
 
 logger = logging.getLogger(__name__)
@@ -132,8 +130,9 @@ class NDREngine:
         """
         Schedule a reattempt for an NDR.
         """
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         if ndr.status not in ['OPEN', 'UNDER_REVIEW']:
             raise NDREngineError(f"Cannot schedule reattempt for NDR with status {ndr.status}")

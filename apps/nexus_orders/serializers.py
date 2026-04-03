@@ -9,9 +9,7 @@ from apps.nexus_orders.models import (
     OrderStatus,
     OrderStatusHistory,
 )
-from apps.nexus_orders.services.checkout_intelligence import CheckoutIntelligence
 from apps.nexus_orders.services.order_factory import OrderFactory
-from apps.nexus_orders.services.status_engine import InvalidStatusTransition
 
 
 class OrderLineItemSerializer(serializers.ModelSerializer):

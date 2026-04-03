@@ -1,4 +1,3 @@
-from django.db import models
 
 from apps.nexus_core.managers import NexusTenantManager
 

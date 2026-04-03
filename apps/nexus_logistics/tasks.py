@@ -3,7 +3,7 @@ import logging
 from celery import shared_task
 from django.utils import timezone
 
-from apps.nexus_logistics.models import Shipment, ShipmentEvent, Carrier
+from apps.nexus_logistics.models import Carrier, Shipment, ShipmentEvent
 
 logger = logging.getLogger(__name__)
 
@@ -287,10 +287,10 @@ def auto_assign_carrier(self, order_id: str, tenant_id: str):
     Called when order is confirmed.
     """
     try:
-        from apps.nexus_orders.models import Order
-        from apps.nexus_logistics.models import Carrier, Shipment
+        from apps.nexus_logistics.models import Shipment
         from apps.nexus_logistics.services.carrier_router import CarrierRouter
         from apps.nexus_logistics.services.label_service import LabelService
+        from apps.nexus_orders.models import Order
 
         order = Order.objects.get(id=order_id, tenant_id=tenant_id)
 

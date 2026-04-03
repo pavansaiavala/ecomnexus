@@ -1,8 +1,7 @@
-import uuid
 
 from django.conf import settings
 from django.db import IntegrityError, models
-from django.db.models import CASCADE, Index, PROTECT, SET_NULL
+from django.db.models import CASCADE, PROTECT, SET_NULL, Index
 
 from apps.nexus_core.models import NexusBaseModel
 

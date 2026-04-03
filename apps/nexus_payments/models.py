@@ -80,20 +80,26 @@ class PaymentLink(NexusBaseModel):
 class CODRemittance(NexusBaseModel):
     STATUS_CHOICES = [
         ('PENDING', 'Pending'),
-        ('CONFIRMED', 'Confirmed'),
+        ('MATCHED', 'Matched'),
         ('DISCREPANCY', 'Discrepancy'),
-        ('SETTLED', 'Settled'),
+        ('NOT_COLLECTED', 'Not Collected'),
+        ('WRITTEN_OFF', 'Written Off'),
     ]
 
+    order = models.ForeignKey(
+        'nexus_orders.Order', on_delete=models.PROTECT,
+        related_name='cod_remittances', null=True, blank=True,
+    )
+    carrier_code = models.CharField(max_length=50, blank=True)
     carrier = models.CharField(max_length=50)
-    awb = models.CharField(max_length=100, db_index=True)
-    order_id = models.UUIDField(db_index=True, null=True, blank=True)
-    expected_paise = models.BigIntegerField()
+    awb = models.CharField(max_length=100, blank=True, db_index=True)
+    expected_paise = models.BigIntegerField(default=0)
     received_paise = models.BigIntegerField(default=0)
     remittance_date = models.DateField(null=True, blank=True)
     remittance_ref = models.CharField(max_length=255, blank=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='PENDING')
     discrepancy_paise = models.BigIntegerField(default=0)
+    notes = models.TextField(blank=True)
 
     class Meta:
         app_label = 'nexus_payments'

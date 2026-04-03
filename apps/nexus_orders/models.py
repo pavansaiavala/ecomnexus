@@ -1,14 +1,12 @@
 import datetime
-import uuid
 
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, models
-from django.db.models import CASCADE, Index, PROTECT, SET_NULL
+from django.db.models import CASCADE, PROTECT, SET_NULL, Index
 
-from apps.nexus_core.models import NexusBaseModel
 from apps.nexus_core.managers import NexusTenantManager
-
+from apps.nexus_core.models import NexusBaseModel
 
 # ─── CUSTOM MANAGER ──────────────────────────────────────────
 
@@ -390,28 +388,23 @@ class Order(NexusBaseModel):
         super().save(*args, **kwargs)
 
     def _generate_order_number(self) -> str:
-        """Generate a unique order number using database sequence."""
-        from django.db import connection
+        """
+        Generate unique order number using Redis atomic INCR.
+        Format: NXS-{YYYY}-{seq:06d}
+        Example: NXS-2026-000042
+        Redis key is per-tenant per-year. TTL: 400 days.
+        Atomic — safe under concurrent requests.
+        """
         year = datetime.date.today().year
-        seq_name = f"order_seq_{self.tenant_id}_{year}"
-        
-        with connection.cursor() as cursor:
-            # Create sequence if it doesn't exist (PostgreSQL specific)
-            cursor.execute(f"""
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (
-                        SELECT 1 FROM pg_sequences 
-                        WHERE schemaname = 'public' AND sequencename = '{seq_name}'
-                    ) THEN
-                        CREATE SEQUENCE public."{seq_name}" START 1;
-                    END IF;
-                END $$;
-            """)
-            # Get next value
-            cursor.execute(f'SELECT nextval(\'public."{seq_name}"\')')
-            seq = cursor.fetchone()[0]
-        
+        seq_key = f"order_seq:{self.tenant_id}:{year}"
+
+        # INCR is atomic in Redis — no race condition possible
+        seq = cache.incr(seq_key)
+
+        # Set TTL on first increment only (subsequent calls are no-ops on existing keys)
+        # Use 400 days to cover year-end overlap
+        cache.expire(seq_key, 60 * 60 * 24 * 400)
+
         return f"NXS-{year}-{seq:06d}"
 
     def _calculate_interstate(self):

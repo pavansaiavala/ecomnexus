@@ -18,6 +18,7 @@ class CheckoutIntelligence:
         Generates a single-use checkout_token stored in Redis.
         """
         from django.core.cache import cache
+
         from apps.nexus_core.models import TenantSettings
 
         result = {
@@ -38,9 +39,6 @@ class CheckoutIntelligence:
         # 1. Pincode serviceability check
         unserviceable_pincodes = TenantSettings.get(
             tenant, 'unserviceable_pincodes', []
-        )
-        serviceable_states = TenantSettings.get(
-            tenant, 'serviceable_states', []
         )
 
         if pincode in unserviceable_pincodes:

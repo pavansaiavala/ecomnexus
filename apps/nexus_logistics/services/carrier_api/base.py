@@ -3,7 +3,6 @@ Base carrier adapter interface.
 All carrier adapters must implement these methods.
 """
 from abc import ABC, abstractmethod
-from typing import Optional
 
 
 class CarrierAPIError(Exception):
