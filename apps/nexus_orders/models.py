@@ -589,7 +589,7 @@ class OrderStatusHistory(NexusBaseModel):
         ]
 
     def save(self, *args, **kwargs):
-        if self.pk:
+        if not self._state.adding:
             raise IntegrityError(
                 "OrderStatusHistory records are immutable."
             )

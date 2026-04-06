@@ -84,7 +84,7 @@ class OrderNoteSerializer(serializers.ModelSerializer):
 class OrderListSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
-    grand_total_rupees = serializers.FloatField(source='grand_total_rupees', read_only=True)
+    grand_total_rupees = serializers.FloatField(read_only=True)
     item_count = serializers.IntegerField(read_only=True)
 
     class Meta:

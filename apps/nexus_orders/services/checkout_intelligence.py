@@ -54,8 +54,8 @@ class CheckoutIntelligence:
             product_id = item.get('product_id')
             variant_id = item.get('variant_id')
 
-            available_qty = 0
             if product_id:
+                available_qty = 0
                 available = StockBucket.objects.filter(
                     tenant=tenant,
                     product_id=product_id,
@@ -65,13 +65,13 @@ class CheckoutIntelligence:
                 if available:
                     available_qty = available.quantity
 
-            if available_qty < qty:
-                result["inventory_available"] = False
-                result["inventory_issues"].append({
-                    "sku": sku,
-                    "requested": qty,
-                    "available": available_qty,
-                })
+                if available_qty < qty:
+                    result["inventory_available"] = False
+                    result["inventory_issues"].append({
+                        "sku": sku,
+                        "requested": qty,
+                        "available": available_qty,
+                    })
 
         if result["inventory_issues"]:
             result["allowed"] = False

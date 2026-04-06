@@ -23,7 +23,7 @@ class TestInventoryService:
         )
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product, quantity=5)
+        OrderLineItemFactory(order=order, product=product, variant=None, quantity=5)
 
         InventoryService.soft_reserve(order)
 
@@ -47,7 +47,7 @@ class TestInventoryService:
         )
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product, quantity=5)
+        OrderLineItemFactory(order=order, product=product, variant=None, quantity=5)
 
         InventoryService.soft_reserve(order)
 
@@ -72,7 +72,7 @@ class TestInventoryService:
         )
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product, quantity=5)
+        OrderLineItemFactory(order=order, product=product, variant=None, quantity=5)
 
         with pytest.raises(InsufficientStockError):
             InventoryService.soft_reserve(order)
@@ -90,8 +90,8 @@ class TestInventoryService:
         # product2 has no stock - should fail
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product1, quantity=5)
-        OrderLineItemFactory(order=order, product=product2, quantity=5)
+        OrderLineItemFactory(order=order, product=product1, variant=None, quantity=5)
+        OrderLineItemFactory(order=order, product=product2, variant=None, quantity=5)
 
         with pytest.raises(InsufficientStockError):
             InventoryService.soft_reserve(order)
@@ -111,7 +111,7 @@ class TestInventoryService:
         )
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product, quantity=5)
+        OrderLineItemFactory(order=order, product=product, variant=None, quantity=5)
 
         InventoryService.confirm_reservation(order)
 
@@ -134,7 +134,7 @@ class TestInventoryService:
         )
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product, quantity=5)
+        OrderLineItemFactory(order=order, product=product, variant=None, quantity=5)
 
         InventoryService.release_reservation(order)
 
@@ -157,7 +157,7 @@ class TestInventoryService:
         )
 
         order = OrderFactory(tenant=tenant)
-        OrderLineItemFactory(order=order, product=product, quantity=5)
+        OrderLineItemFactory(order=order, product=product, variant=None, quantity=5)
 
         InventoryService.decrement_on_pack(order)
 

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from django.core.cache import cache
 
@@ -42,7 +44,7 @@ class TestCheckoutIntelligence:
     def test_assess_sets_cod_allowed_false_for_blacklisted_pincode(self, public_tenant):
         from apps.nexus_core.tests.factories import TenantFactory
         tenant = TenantFactory()
-        TenantSettings.set(tenant, 'cod_blacklist_pincodes', ["110001"], 'JSON')
+        TenantSettings.set(tenant, 'cod_blacklist_pincodes', json.dumps(["110001"]), 'JSON')
         result = CheckoutIntelligence.assess(
             tenant=tenant,
             customer=None,

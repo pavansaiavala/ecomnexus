@@ -12,7 +12,7 @@ from apps.nexus_orders.tests.factories import OrderFactory
 class TestCheckoutAssess:
     def test_post_checkout_assess_returns_token_for_valid_cart(self, client, public_tenant):
         response = client.post(
-            '/api/checkout/assess/',
+            '/api/orders/checkout/assess/',
             data={
                 'customer_phone': '9876543210',
                 'cart_items': [{'sku': 'TEST001', 'quantity': 1}],
@@ -72,7 +72,7 @@ class TestOrderAPI:
         response = auth_client.post(
             f'/api/orders/{order.id}/transition/',
             data={'new_status': 'CONFIRMED', 'reason': 'Payment received'},
-            content_type='application/json',
+            format='json',
         )
 
         assert response.status_code == status.HTTP_200_OK
@@ -91,7 +91,7 @@ class TestOrderAPI:
         response = auth_client.post(
             f'/api/orders/{order.id}/transition/',
             data={'new_status': 'CONFIRMED'},
-            content_type='application/json',
+            format='json',
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -106,7 +106,7 @@ class TestOrderAPI:
         response = auth_client.post(
             f'/api/orders/{order.id}/cancel/',
             data={'reason': 'CUSTOMER_REQUEST'},
-            content_type='application/json',
+            format='json',
         )
 
         assert response.status_code == status.HTTP_200_OK
@@ -123,7 +123,7 @@ class TestOrderAPI:
         response = auth_client.post(
             f'/api/orders/{order.id}/cancel/',
             data={'reason': 'CUSTOMER_REQUEST'},
-            content_type='application/json',
+            format='json',
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -146,6 +146,7 @@ class TestOrderAPI:
 @pytest.mark.django_db
 class TestCrossTenantIsolation:
     def test_tenant_a_cannot_access_tenant_b_orders(self, public_tenant, auth_client, user_factory):
+        from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_core.tests.factories import TenantFactory
         tenant_a = TenantFactory()
         tenant_b = TenantFactory()
@@ -153,6 +154,7 @@ class TestCrossTenantIsolation:
         order_b = OrderFactory(tenant=tenant_b)
 
         auth_client.force_authenticate(user=user_a)
+        set_current_tenant(tenant_a)
         response = auth_client.get(f'/api/orders/{order_b.id}/')
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
