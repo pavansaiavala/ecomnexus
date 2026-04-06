@@ -7,17 +7,8 @@ import {
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts';
 import api from '../../services/api';
-import type { DashboardStats, Order } from '../../types';
+import type { Order } from '../../types';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import KPICard from '../ui/KPICard';
 import Badge from '../ui/Badge';
@@ -26,8 +17,18 @@ import { Card, CardHeader, CardBody } from '../ui/Card';
 import DataTable, { type Column } from '../ui/DataTable';
 import { useToast } from '../../contexts/ToastContext';
 
+interface Stats {
+  today_order_count: number;
+  today_revenue_rupees: number;
+  ongoing_order_count: number;
+  pending_dispatch_count: number;
+  in_transit_count: number;
+  high_risk_count: number;
+  cod_pending_count: number;
+}
+
 export default function Dashboard() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,13 +39,13 @@ export default function Dashboard() {
     else setRefreshing(true);
     try {
       const [statsData, ordersData] = await Promise.all([
-        api.orders.getOrderStats(),
-        api.orders.getOrders({ page_size: 10, ordering: '-created_at' }),
+        api.orders.getOrderStats().catch(() => null),
+        api.orders.getOrders({ page_size: 10, ordering: '-created_at' }).catch(() => ({ results: [] })),
       ]);
-      setStats(statsData);
-      setRecentOrders(ordersData.results);
+      if (statsData) setStats(statsData as Stats);
+      setRecentOrders((ordersData as { results: Order[] }).results || []);
     } catch {
-      toast.error('Failed to load dashboard data');
+      if (!silent) toast.error('Failed to load dashboard data');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -64,19 +65,12 @@ export default function Dashboard() {
       Date.now() - new Date(o.confirmed_at).getTime() > 24 * 60 * 60 * 1000
   );
 
-  const chartData = stats?.revenue_chart.map((d) => ({
-    date: new Date(d.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-    revenue: d.revenue / 100,
-    orders: d.orders,
-  })) ?? [];
-
   const orderColumns: Column<Order>[] = [
     { key: 'order_number', label: 'Order #', sortable: true },
-    { key: 'customer', label: 'Customer', render: (r) => `${r.customer.first_name} ${r.customer.last_name}` },
     { key: 'channel', label: 'Channel' },
     { key: 'status', label: 'Status', render: (r) => <Badge status={r.status} /> },
-    { key: 'grand_total', label: 'Total', render: (r) => formatCurrency(r.grand_total) },
-    { key: 'placed_at', label: 'Date', render: (r) => formatDate(r.placed_at) },
+    { key: 'grand_total_paise', label: 'Total', render: (r) => formatCurrency(r.grand_total_paise) },
+    { key: 'created_at', label: 'Date', render: (r) => formatDate(r.created_at) },
   ];
 
   if (loading) {
@@ -113,23 +107,42 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
           label="Today's Orders"
-          value={String(stats?.orders_today ?? 0)}
+          value={String(stats?.today_order_count ?? 0)}
           icon={<ShoppingCart className="h-6 w-6" />}
         />
         <KPICard
           label="Today's Revenue"
-          value={formatCurrency(stats?.revenue_today ?? 0)}
+          value={`₹${(stats?.today_revenue_rupees ?? 0).toLocaleString('en-IN')}`}
           icon={<IndianRupee className="h-6 w-6" />}
         />
         <KPICard
-          label="Pending Orders"
-          value={String(stats?.pending_orders ?? 0)}
+          label="Ongoing Orders"
+          value={String(stats?.ongoing_order_count ?? 0)}
           icon={<Clock className="h-6 w-6" />}
         />
         <KPICard
           label="In Transit"
-          value={String(stats?.shipped_orders ?? 0)}
+          value={String(stats?.in_transit_count ?? 0)}
           icon={<Truck className="h-6 w-6" />}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <KPICard
+          label="Pending Dispatch"
+          value={String(stats?.pending_dispatch_count ?? 0)}
+          icon={<Clock className="h-6 w-6" />}
+        />
+        <KPICard
+          label="High Risk Orders"
+          value={String(stats?.high_risk_count ?? 0)}
+          icon={<AlertTriangle className="h-6 w-6" />}
+          trend={stats?.high_risk_count ? 'down' : undefined}
+        />
+        <KPICard
+          label="COD Pending"
+          value={String(stats?.cod_pending_count ?? 0)}
+          icon={<IndianRupee className="h-6 w-6" />}
         />
       </div>
 
@@ -157,26 +170,6 @@ export default function Dashboard() {
       )}
 
       <Card>
-        <CardHeader>7-Day Revenue</CardHeader>
-        <CardBody>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <YAxis tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <Tooltip
-                  formatter={(value) => [`₹${Number(value).toLocaleString('en-IN')}`, 'Revenue']}
-                  contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0' }}
-                />
-                <Bar dataKey="revenue" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardBody>
-      </Card>
-
-      <Card>
         <CardHeader>Recent Orders</CardHeader>
         <div>
           <DataTable
@@ -187,7 +180,7 @@ export default function Dashboard() {
             pageSize={10}
             onPageChange={() => {}}
             keyExtractor={(r) => r.id}
-            emptyMessage="No recent orders"
+            emptyMessage="No orders yet — create your first order to get started"
           />
         </div>
       </Card>

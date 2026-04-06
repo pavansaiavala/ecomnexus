@@ -1,7 +1,28 @@
-import { useState } from 'react';
+import { useState, Component, type ReactNode, type ErrorInfo } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ModuleProvider } from './contexts/ModuleContext';
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error('App error:', error, info); }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 p-8">
+          <div className="max-w-md text-center">
+            <h1 className="text-2xl font-bold text-slate-800 mb-2">Something went wrong</h1>
+            <p className="text-slate-500 mb-4 text-sm font-mono break-all">{this.state.error.message}</p>
+            <button onClick={() => { this.setState({ error: null }); window.location.reload(); }}
+              className="bg-indigo-600 text-white px-4 py-2 rounded-lg">Reload</button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import AppLayout from './components/layout/AppLayout';
 import LoginScreen from './components/pages/LoginScreen';
 import Dashboard from './components/pages/Dashboard';
@@ -87,12 +108,14 @@ function AuthenticatedApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <ModuleProvider>
-          <AuthenticatedApp />
-        </ModuleProvider>
-      </ToastProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <ToastProvider>
+          <ModuleProvider>
+            <AuthenticatedApp />
+          </ModuleProvider>
+        </ToastProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

@@ -172,7 +172,7 @@ export const auth = {
     setTokens(data.access, refresh);
     return data.access;
   },
-  getMe: () => get<User>('/auth/me/'),
+  getMe: () => get<{ user: User; tenant: unknown }>('/auth/me/'),
 };
 
 // --- Orders ---

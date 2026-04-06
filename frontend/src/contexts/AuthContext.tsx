@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchUser = useCallback(async () => {
     try {
       const me = await api.auth.getMe();
-      setUser(me);
+      setUser(me.user);
       setError(null);
     } catch {
       setUser(null);
@@ -43,8 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       await api.auth.login(email, password);
-      const me = await api.auth.getMe();
-      setUser(me);
+      await fetchUser();
     } catch (err: unknown) {
       const message =
         (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
