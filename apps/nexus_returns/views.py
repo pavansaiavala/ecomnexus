@@ -4,12 +4,14 @@ from rest_framework.response import Response
 
 from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove
 
-from .models import Return, ReturnLineItem, ReturnShipment
+from .models import Return, ReturnLineItem, ReturnShipment, ReturnPolicy, ReturnExchange
 from .serializers import (
     ReturnCreateSerializer,
     ReturnListSerializer,
     ReturnSerializer,
     ReturnShipmentSerializer,
+    ReturnPolicySerializer,
+    ReturnExchangeSerializer,
 )
 
 
@@ -43,6 +45,20 @@ class ReturnViewSet(viewsets.ModelViewSet):
             tenant=request.nexus_tenant,
         )
 
+        # Eligibility check
+        from apps.nexus_returns.services.eligibility_service import EligibilityService, ReturnIneligibleError
+        try:
+            policy = EligibilityService.check(
+                order=order,
+                reason=serializer.validated_data['reason'],
+                line_items=serializer.validated_data.get('line_items', []),
+            )
+        except ReturnIneligibleError as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        auto_approve = EligibilityService.should_auto_approve(order, policy)
+        return_status = 'APPROVED' if auto_approve else 'REQUESTED'
+
         return_req = Return.objects.create(
             tenant=request.nexus_tenant,
             order=order,
@@ -50,7 +66,8 @@ class ReturnViewSet(viewsets.ModelViewSet):
             reason=serializer.validated_data['reason'],
             reason_detail=serializer.validated_data.get('reason_detail', ''),
             images_json=serializer.validated_data.get('images_json', []),
-            status='REQUESTED',
+            status=return_status,
+            return_policy_id=policy.id if policy and policy.id else None,
             created_by=request.user,
         )
 
@@ -115,6 +132,62 @@ class ReturnViewSet(viewsets.ModelViewSet):
         ret.save()
         return Response(ReturnSerializer(ret).data)
 
+    @action(detail=True, methods=['post'], url_path='generate-label')
+    def generate_label(self, request, pk=None):
+        """POST /api/returns/:id/generate-label/ — schedule reverse pickup label."""
+        ret = self.get_object()
+        if ret.status != 'APPROVED':
+            return Response({'error': 'Return must be APPROVED to generate label'}, status=400)
+        from apps.nexus_returns.tasks import generate_return_label
+        generate_return_label.delay(str(ret.id))
+        return Response({'status': 'LABEL_GENERATION_QUEUED'})
+
+    @action(detail=True, methods=['post'], url_path='receive')
+    def receive_at_warehouse(self, request, pk=None):
+        """POST /api/returns/:id/receive/ — mark package received at warehouse."""
+        ret = self.get_object()
+        from apps.nexus_returns.services.return_service import ReturnService
+        updated = ReturnService.receive_package(str(ret.id), received_by=request.user)
+        return Response({'status': updated.status})
+
+    @action(detail=True, methods=['post'], url_path='qc-grade')
+    def qc_grade(self, request, pk=None):
+        """POST /api/returns/:id/qc-grade/ — body: {result, grade, notes, photos}"""
+        ret = self.get_object()
+        result = request.data.get('result', 'PASS')
+        grade = request.data.get('grade', 'A')
+        from apps.nexus_returns.services.return_service import ReturnService
+        try:
+            updated = ReturnService.complete_qc(
+                return_id=str(ret.id),
+                result=result, grade=grade,
+                notes=request.data.get('notes', ''),
+                photos=request.data.get('photos', []),
+                inspector=request.user,
+            )
+            return Response({'status': updated.status, 'qc_grade': updated.qc_grade,
+                             'refund_amount_paise': updated.refund_amount_paise})
+        except ValueError as e:
+            return Response({'error': str(e)}, status=400)
+
+    @action(detail=False, methods=['get'], url_path='analytics')
+    def analytics(self, request):
+        """GET /api/returns/analytics/ — aggregate return stats."""
+        from django.db.models import Count, Avg, Sum
+        from apps.nexus_returns.models import Return
+        qs = Return.objects.filter(tenant=request.nexus_tenant)
+        stats = {
+            'total_returns': qs.count(),
+            'active_returns': qs.filter(status__in=['REQUESTED','APPROVED','LABEL_GENERATED','PICKED_UP','IN_TRANSIT','RECEIVED','QC_IN_PROGRESS']).count(),
+            'pending_qc': qs.filter(status__in=['RECEIVED', 'QC_IN_PROGRESS']).count(),
+            'refunded_mtd': qs.filter(status='REFUNDED').aggregate(total=Sum('refund_amount_paise'))['total'] or 0,
+            'damage_rate_pct': round(
+                qs.filter(qc_grade='C').count() / max(qs.filter(qc_grade__in=['A','B','C']).count(), 1) * 100, 1
+            ),
+            'reasons_breakdown': dict(qs.values('reason').annotate(count=Count('id')).values_list('reason', 'count')),
+        }
+        return Response(stats)
+
 
 class ReturnShipmentViewSet(viewsets.ModelViewSet):
     serializer_class = ReturnShipmentSerializer
@@ -126,3 +199,23 @@ class ReturnShipmentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class ReturnPolicyViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsOpsManagerOrAbove]
+    serializer_class = ReturnPolicySerializer
+
+    def get_queryset(self):
+        return ReturnPolicy.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class ReturnExchangeViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsNexusAuthenticated]
+    serializer_class = ReturnExchangeSerializer
+    filterset_fields = ['status']
+
+    def get_queryset(self):
+        return ReturnExchange.objects.filter(tenant=self.request.nexus_tenant)

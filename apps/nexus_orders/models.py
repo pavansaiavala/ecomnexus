@@ -87,6 +87,31 @@ class OrderManager(NexusTenantManager):
         """Orders with ai_risk_score above 70."""
         return self.self_ship().filter(ai_risk_score__gte=70)
 
+    def sla_approaching(self, lookahead_minutes: int = 30):
+        """Orders whose ship SLA expires within lookahead_minutes and haven't shipped."""
+        from django.utils import timezone
+        from datetime import timedelta
+        deadline = timezone.now() + timedelta(minutes=lookahead_minutes)
+        return self.self_ship().filter(
+            sla_ship_deadline__lte=deadline,
+            sla_ship_deadline__gt=timezone.now(),
+            status__in=[
+                OrderStatus.CONFIRMED, OrderStatus.PROCESSING,
+                OrderStatus.ON_HOLD, OrderStatus.UNDER_REVIEW,
+            ],
+        )
+
+    def sla_breached(self):
+        """Orders that have already breached ship SLA and are not yet dispatched."""
+        from django.utils import timezone
+        return self.self_ship().filter(
+            sla_ship_deadline__lt=timezone.now(),
+            status__in=[
+                OrderStatus.CONFIRMED, OrderStatus.PROCESSING,
+                OrderStatus.ON_HOLD, OrderStatus.UNDER_REVIEW,
+            ],
+        )
+
     def for_customer(self, customer_id):
         return self.get_queryset().filter(customer_id=customer_id)
 
@@ -359,6 +384,76 @@ class Order(NexusBaseModel):
     tags = models.JSONField(default=list)
     custom_fields = models.JSONField(default=dict)
     source_metadata = models.JSONField(default=dict)
+
+    # ── Phase 5 additions ─────────────────────────────────────────────
+    class Priority(models.TextChoices):
+        LOW    = 'LOW',    'Low'
+        NORMAL = 'NORMAL', 'Normal'
+        HIGH   = 'HIGH',   'High'
+        URGENT = 'URGENT', 'Urgent'
+
+    priority = models.CharField(
+        max_length=10,
+        choices=Priority.choices,
+        default=Priority.NORMAL,
+        db_index=True,
+    )
+
+    # SLA deadlines — set when order reaches CONFIRMED
+    sla_ship_deadline   = models.DateTimeField(null=True, blank=True, db_index=True)
+    sla_deliver_deadline = models.DateTimeField(null=True, blank=True)
+    sla_breach_count    = models.IntegerField(default=0)
+    sla_breached_at     = models.DateTimeField(null=True, blank=True)
+
+    # Split fulfilment — sub-orders reference their parent
+    parent_order = models.ForeignKey(
+        'self',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='sub_orders',
+    )
+    is_sub_order          = models.BooleanField(default=False)
+    split_shipment_index  = models.IntegerField(null=True, blank=True)
+    split_shipment_total  = models.IntegerField(null=True, blank=True)
+
+    # Cancellation approval gate
+    cancellation_approval_required = models.BooleanField(default=False)
+    cancellation_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='approved_cancellations',
+    )
+    cancellation_approved_at = models.DateTimeField(null=True, blank=True)
+
+    # ── Phase 7 B2B additions ─────────────────────────────────────────
+    b2b_account = models.ForeignKey(
+        'nexus_b2b.B2BAccount',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='orders',
+    )
+    buyer_po_number = models.CharField(max_length=100, blank=True)
+    delivery_window_start = models.DateTimeField(null=True, blank=True)
+    delivery_window_end   = models.DateTimeField(null=True, blank=True)
+    partial_release_allowed = models.BooleanField(default=False)
+    b2b_approval_status = models.CharField(
+        max_length=20,
+        choices=[
+            ('PENDING', 'Pending Approval'),
+            ('APPROVED', 'Approved'),
+            ('REJECTED', 'Rejected'),
+        ],
+        null=True, blank=True,
+        db_index=True,
+    )
+    b2b_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='b2b_approved_orders',
+    )
+    contract_pricing_applied = models.BooleanField(default=False)
 
     # Custom manager with order-specific querysets
     objects = OrderManager()
@@ -664,3 +759,40 @@ class BulkOperation(NexusBaseModel):
     class Meta:
         app_label = 'nexus_orders'
 
+
+# ─── CancellationPolicy MODEL ──────────────────────────────
+
+
+class CancellationPolicy(NexusBaseModel):
+    """
+    Per-tenant cancellation rules. Evaluated by CancellationService.
+    One policy record per tenant is the intended pattern.
+
+    approval_required_above_paise = 0  → no approval gate for any order.
+    Any positive value → orders above this value need Manager sign-off before cancel.
+
+    blocked_after_status → cancellation is blocked once order reaches this status.
+    Default PACKED means: PACKED, READY_FOR_PICKUP, SHIPPED, etc. are all blocked.
+    """
+    approval_required_above_paise = models.IntegerField(
+        default=0,
+        help_text='0 = no gate. Positive = Manager approval required above this value.',
+    )
+    blocked_after_status = models.CharField(
+        max_length=30,
+        choices=OrderStatus.choices,
+        default=OrderStatus.PACKED,
+    )
+    allow_customer_self_cancel = models.BooleanField(default=True)
+    auto_refund_on_cancel      = models.BooleanField(default=True)
+    cancellation_window_hours  = models.IntegerField(default=24)
+
+    class Meta:
+        app_label = 'nexus_orders'
+
+    def __str__(self):
+        return (
+            f'CancellationPolicy(tenant={self.tenant_id}, '
+            f'gate={self.approval_required_above_paise}p, '
+            f'blocked_at={self.blocked_after_status})'
+        )

@@ -8,6 +8,7 @@ from apps.nexus_orders.models import (
     OrderNote,
     OrderStatus,
     OrderStatusHistory,
+    CancellationPolicy,
 )
 from apps.nexus_orders.services.order_factory import OrderFactory
 
@@ -263,3 +264,40 @@ class DashboardStatsSerializer(serializers.Serializer):
     in_transit_count = serializers.IntegerField()
     high_risk_count = serializers.IntegerField()
     cod_pending_count = serializers.IntegerField()
+
+
+# ── Phase 5: SLA, Cancellation, Priority Serializers ───────────────────
+
+
+class SLAAlertSerializer(serializers.Serializer):
+    """Serializer for SLA alert notifications."""
+    order_id = serializers.UUIDField()
+    order_number = serializers.CharField()
+    status = serializers.CharField()
+    sla_ship_deadline = serializers.DateTimeField(read_only=True)
+    sla_deliver_deadline = serializers.DateTimeField(read_only=True)
+    time_remaining_minutes = serializers.IntegerField(read_only=True)
+    breach_severity = serializers.CharField()  # LOW, MEDIUM, HIGH, CRITICAL
+
+
+class OrderPrioritySerializer(serializers.Serializer):
+    """Serializer for updating order priority."""
+    order_id = serializers.UUIDField(required=True)
+    priority = serializers.ChoiceField(
+        choices=['LOW', 'NORMAL', 'HIGH', 'URGENT'],
+        required=True
+    )
+    reason = serializers.CharField(required=False, allow_blank=True)
+
+
+class CancellationPolicySerializer(serializers.ModelSerializer):
+    """Serializer for CancellationPolicy model."""
+    class Meta:
+        model = CancellationPolicy
+        fields = [
+            'id', 'tenant', 'approval_required_above_paise',
+            'blocked_after_status', 'allow_customer_self_cancel',
+            'auto_refund_on_cancel', 'cancellation_window_hours',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']

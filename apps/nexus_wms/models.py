@@ -61,6 +61,33 @@ class PickTask(NexusBaseModel):
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
+    # ── Phase 6 additions ─────────────────────────────────────────────
+    TASK_TYPE_CHOICES = [
+        ('SINGLE', 'Single Order'), ('BATCH', 'Batch Wave'),
+        ('ZONE', 'Zone Pick'), ('CLUSTER', 'Cluster Pick'),
+    ]
+    PICK_PRIORITY_CHOICES = [('LOW', 'Low'), ('NORMAL', 'Normal'), ('HIGH', 'High')]
+
+    wave_id = models.UUIDField(null=True, blank=True, db_index=True)
+    task_type = models.CharField(max_length=10, choices=TASK_TYPE_CHOICES, default='SINGLE')
+    pick_priority = models.CharField(max_length=10, choices=PICK_PRIORITY_CHOICES, default='NORMAL')
+    packing_station = models.ForeignKey(
+        'nexus_wms.PackingStation', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='pick_tasks',
+    )
+    pick_list = models.JSONField(
+        default=list,
+        help_text='[{sku_id, bin_code, zone_name, qty_required, qty_picked, status, scanned_barcode}]',
+    )
+    items_picked = models.IntegerField(default=0)
+    total_items = models.IntegerField(default=0)
+    short_picks = models.JSONField(default=list)
+    scan_errors = models.IntegerField(default=0)
+    weight_actual_g = models.IntegerField(null=True, blank=True)
+    weight_expected_g = models.IntegerField(null=True, blank=True)
+    weight_check_passed = models.BooleanField(null=True, blank=True)
+    label_printed = models.BooleanField(default=False)
+
     class Meta:
         app_label = 'nexus_wms'
         ordering = ['-created_at']
@@ -90,3 +117,118 @@ class CycleCount(NexusBaseModel):
 
     def __str__(self):
         return f"CycleCount {self.warehouse} ({self.status})"
+
+
+# ── Phase 6: Warehouse, PackingStation, PutawayTask, OperatorShift ─────────
+
+
+class Warehouse(NexusBaseModel):
+    """
+    Physical warehouse entity. Replaces TenantSettings 'warehouses' JSON config.
+    Each warehouse has zones, bins, packing stations, and operational areas.
+    """
+    code = models.CharField(max_length=50, unique=True)
+    name = models.CharField(max_length=255)
+    lat = models.FloatField()
+    lng = models.FloatField()
+    address = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+        unique_together = ('tenant', 'code')
+
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+
+
+class PackingStation(NexusBaseModel):
+    """
+    Physical or logical packing area. Associates pick tasks to packing lanes.
+    Enables operator shift scheduling and station capacity management.
+    """
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name='packing_stations')
+    code = models.CharField(max_length=50)
+    name = models.CharField(max_length=255)
+    capacity_per_hour = models.IntegerField(default=50)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+        unique_together = ('tenant', 'warehouse', 'code')
+
+    def __str__(self):
+        return f"{self.warehouse.code}/{self.code}"
+
+
+class PutawayTask(NexusBaseModel):
+    """
+    Inbound putaway task. Routes stock from RECEIVE zone to STORAGE bins.
+    Links inbound receipts to bin locations.
+    """
+    STATUS_CHOICES = [
+        ('ASSIGNED', 'Assigned'),
+        ('IN_PROGRESS', 'In Progress'),
+        ('COMPLETED', 'Completed'),
+    ]
+
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name='putaway_tasks')
+    receipt_id = models.UUIDField(db_index=True)  # Links to inbound receipt
+    sku = models.CharField(max_length=255)
+    quantity_received = models.IntegerField()
+    quantity_putaway = models.IntegerField(default=0)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='putaway_tasks',
+    )
+    bin_location = models.ForeignKey(
+        BinLocation, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='putaway_tasks',
+    )
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='ASSIGNED')
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Putaway {self.sku} ({self.status})"
+
+
+class OperatorShift(NexusBaseModel):
+    """
+    Operator shift assignment to warehouse and packing station.
+    Tracks hours, productivity metrics, and availability.
+    """
+    SHIFT_CHOICES = [
+        ('MORNING', 'Morning (6am-2pm)'),
+        ('AFTERNOON', 'Afternoon (2pm-10pm)'),
+        ('NIGHT', 'Night (10pm-6am)'),
+    ]
+
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name='operator_shifts')
+    packing_station = models.ForeignKey(
+        PackingStation, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='operator_shifts',
+    )
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='operator_shifts',
+    )
+    shift_type = models.CharField(max_length=15, choices=SHIFT_CHOICES)
+    shift_date = models.DateField(db_index=True)
+    planned_hours = models.FloatField(default=8.0)
+    actual_hours = models.FloatField(null=True, blank=True)
+    items_processed = models.IntegerField(default=0)
+    breaks_taken = models.IntegerField(default=0)
+    check_in_at = models.DateTimeField(null=True, blank=True)
+    check_out_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+        unique_together = ('tenant', 'operator', 'shift_date', 'shift_type')
+
+    def __str__(self):
+        return f"{self.operator.username} - {self.shift_date} {self.shift_type}"

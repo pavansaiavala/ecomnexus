@@ -511,3 +511,48 @@ class CarrierRoutingRule(NexusBaseModel):
             return all(results)
         else:  # OR
             return any(results)
+
+
+class RateCard(NexusBaseModel):
+    """
+    Carrier rate card for shipping cost calculation.
+    Zone-based: base_rate + additional per 500g slab.
+    Used by CarrierRoutingService.estimate_cost() for carrier selection scoring.
+    """
+    ZONE_CHOICES = [
+        ('LOCAL', 'Local (same city)'),
+        ('ZONE_A', 'Zone A (same state)'),
+        ('ZONE_B', 'Zone B (neighbouring state)'),
+        ('ZONE_C', 'Zone C (national)'),
+        ('ZONE_D', 'Zone D (remote)'),
+    ]
+    SERVICE_TYPE_CHOICES = [
+        ('STANDARD', 'Standard'), ('EXPRESS', 'Express'),
+        ('SAME_DAY', 'Same Day'), ('OVERNIGHT', 'Overnight'),
+    ]
+
+    carrier = models.ForeignKey(Carrier, on_delete=CASCADE, related_name='rate_cards')
+    zone = models.CharField(max_length=10, choices=ZONE_CHOICES)
+    service_type = models.CharField(max_length=15, choices=SERVICE_TYPE_CHOICES, default='STANDARD')
+    max_weight_g = models.IntegerField(default=500)
+    base_rate_paise = models.IntegerField(help_text='Flat charge up to max_weight_g')
+    additional_per_500g_paise = models.IntegerField(default=0)
+    cod_charge_paise = models.IntegerField(default=0)
+    fuel_surcharge_pct = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        app_label = 'nexus_logistics'
+        unique_together = ('tenant', 'carrier', 'zone', 'service_type', 'max_weight_g')
+        ordering = ['zone', 'service_type', 'max_weight_g']
+
+    def calculate_cost(self, weight_g: int, is_cod: bool = False) -> int:
+        """Returns total shipping cost in paise for given weight."""
+        slabs_beyond_base = max(0, (weight_g - self.max_weight_g + 499) // 500)
+        base = self.base_rate_paise + (slabs_beyond_base * self.additional_per_500g_paise)
+        cod  = self.cod_charge_paise if is_cod else 0
+        fuel = int(base * float(self.fuel_surcharge_pct) / 100)
+        return base + cod + fuel
+
+    def __str__(self):
+        return f'{self.carrier.code} {self.zone} {self.service_type}: {self.base_rate_paise}p'

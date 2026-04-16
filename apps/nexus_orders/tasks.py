@@ -17,14 +17,16 @@ logger = logging.getLogger(__name__)
 @shared_task(bind=True, max_retries=3)
 def on_order_confirmed(self, order_id: str, tenant_id: str):
     """
-    1. Confirm inventory: move SOFT_RESERVED → HARD_RESERVED for all 
+    1. Confirm inventory: move SOFT_RESERVED → HARD_RESERVED for all
        line items via InventoryService.confirm_reservation(order)
     2. Generate invoice PDF via nexus_finance.tasks.generate_invoice
        (only if nexus_finance is installed — use try/import guard)
-    3. Assign carrier if not already assigned via 
+    3. Assign carrier if not already assigned via
        CarrierRoutingService.auto_assign(order)
        (call nexus_logistics — use try/import guard)
-    4. Log: order confirmed successfully
+    4. Set SLA deadlines via SLAService.set_deadlines(order) — Phase 5
+    5. Create PickTask for WMS — Phase 6
+    6. Publish to event bus for workflow rules
     """
     try:
         order = Order.objects.get(id=order_id, tenant_id=tenant_id)
@@ -50,7 +52,43 @@ def on_order_confirmed(self, order_id: str, tenant_id: str):
         except ImportError:
             logger.debug(f"Order {order_id}: nexus_logistics not installed, skipping carrier assignment")
 
-        # 4. Publish to event bus for workflow rules
+        # 4. Set SLA deadlines — Phase 5
+        try:
+            from apps.nexus_orders.services.sla_service import SLAService
+            SLAService.set_deadlines(order)
+            logger.info(f"Order {order_id}: SLA deadlines set")
+        except Exception as e:
+            logger.warning(f"Order {order_id}: SLA deadline setup failed: {e}")
+
+        # 5. Create PickTask for WMS — Phase 6
+        try:
+            from apps.nexus_wms.models import PickTask
+            line_items = list(order.line_items.filter(is_deleted=False))
+            if line_items:
+                PickTask.objects.create(
+                    tenant=order.tenant,
+                    order_id=order.id,
+                    operator=None,
+                    total_items=sum(item.quantity for item in line_items),
+                    pick_list=[
+                        {
+                            'sku_id': item.sku,
+                            'sku': item.sku,
+                            'qty_required': item.quantity,
+                            'qty_picked': 0,
+                            'status': 'ASSIGNED',
+                        }
+                        for item in line_items
+                    ],
+                    status='ASSIGNED',
+                    task_type='SINGLE',
+                    pick_priority=order.priority or 'NORMAL',
+                )
+                logger.info(f"Order {order_id}: PickTask created for WMS")
+        except Exception as e:
+            logger.warning(f"Order {order_id}: PickTask creation failed: {e}")
+
+        # 6. Publish to event bus for workflow rules
         try:
             from apps.nexus_core.services.event_bus import EventBus
             EventBus.publish(
@@ -71,6 +109,14 @@ def on_order_confirmed(self, order_id: str, tenant_id: str):
             )
         except Exception:
             logger.debug('EventBus publish failed for order.confirmed — non-critical')
+
+        # 7. B2B order processing — Phase 7
+        try:
+            from apps.nexus_b2b.tasks import process_b2b_order_confirmed
+            process_b2b_order_confirmed.delay(order_id, tenant_id)
+            logger.info(f"Order {order_id}: B2B processing triggered")
+        except ImportError:
+            logger.debug(f"Order {order_id}: nexus_b2b not installed, skipping B2B processing")
 
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_confirmed")
@@ -696,4 +742,70 @@ def ingest_woocommerce_order(self, tenant_id: str, payload: dict, signature: str
         logger.error(f"Tenant {tenant_id} not found for WooCommerce ingest")
     except Exception as exc:
         logger.exception(f"Error ingesting WooCommerce order: {exc}")
+        raise self.retry(exc=exc, countdown=60)
+
+
+# ── Phase 5: SLA Management ───────────────────────────────────────────
+
+
+@shared_task(bind=True, max_retries=3)
+def evaluate_sla_breaches(self):
+    """
+    Celery Beat task: Run every 5 minutes.
+    1. Iterate over all active tenants.
+    2. For each tenant: get approaching/breached orders via SLAService.
+    3. Flag breaches: increment sla_breach_count, set sla_breached_at.
+    4. For APPROACHING orders (lookahead=30min): send internal notification.
+    5. For BREACHED orders: escalate to manager review, set UNDER_REVIEW status.
+    """
+    try:
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_orders.services.sla_service import SLAService
+
+        total_breached = 0
+        total_approaching = 0
+
+        for tenant in Tenant.objects.filter(is_active=True):
+            try:
+                # Get breached orders (deadline < now)
+                breached_orders = Order.objects.filter(
+                    tenant=tenant,
+                    sla_ship_deadline__lt=timezone.now(),
+                    status__in=[
+                        OrderStatus.CONFIRMED,
+                        OrderStatus.PROCESSING,
+                        OrderStatus.PACKED,
+                    ],
+                    is_deleted=False,
+                )
+
+                for order in breached_orders:
+                    if not order.sla_breached_at:
+                        order.sla_breach_count = (order.sla_breach_count or 0) + 1
+                        order.sla_breached_at = timezone.now()
+                        order.save(update_fields=[
+                            'sla_breach_count', 'sla_breached_at', 'updated_at'
+                        ])
+                        total_breached += 1
+                        logger.warning(
+                            f"Order {order.order_number}: SLA breach detected "
+                            f"(count={order.sla_breach_count})"
+                        )
+
+                # Get approaching orders (lookahead 30 min)
+                approaching_order_ids = SLAService.get_approaching_orders(
+                    tenant, lookahead_minutes=30
+                )
+                total_approaching += len(approaching_order_ids)
+
+            except Exception as e:
+                logger.exception(f"evaluate_sla_breaches failed for tenant {tenant.name}: {e}")
+
+        logger.info(
+            f"evaluate_sla_breaches complete: {total_breached} breached, "
+            f"{total_approaching} approaching"
+        )
+
+    except Exception as exc:
+        logger.exception(f"Error in evaluate_sla_breaches: {exc}")
         raise self.retry(exc=exc, countdown=60)

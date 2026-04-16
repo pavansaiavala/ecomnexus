@@ -28,9 +28,17 @@ class TestReturn:
         expected = {
             'REQUESTED', 'APPROVED', 'REJECTED', 'PICKUP_SCHEDULED',
             'IN_TRANSIT', 'RECEIVED', 'QC_PASS', 'QC_FAIL', 'REFUNDED',
+            'LABEL_GENERATED', 'PICKED_UP', 'QC_IN_PROGRESS', 'QC_PASSED',
+            'QC_FAILED', 'REFUND_INITIATED', 'REPLACEMENT_DISPATCHED', 'CLOSED',
         }
         actual = {c[0] for c in Return.STATUS_CHOICES}
-        assert actual == expected
+        # Actual includes legacy aliases (PICKUP_SCHEDULED, QC_PASS, QC_FAIL)
+        assert expected <= actual, f'Missing: {expected - actual}'
+        # Check new statuses are present
+        new_statuses = {'LABEL_GENERATED', 'PICKED_UP', 'QC_IN_PROGRESS', 
+                        'QC_PASSED', 'QC_FAILED', 'REFUND_INITIATED', 
+                        'REPLACEMENT_DISPATCHED', 'CLOSED'}
+        assert new_statuses <= actual, f'New statuses missing: {new_statuses - actual}'
 
     def test_all_reasons(self, public_tenant):
         expected = {

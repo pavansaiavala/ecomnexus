@@ -208,14 +208,14 @@ def _notify_manager_reorder(tenant, rule, reorder_qty: int, effective_available:
 @shared_task
 def create_auto_po_stub(tenant_id: str, rule_id: str, reorder_qty: int):
     """
-    Phase 10 stub — auto PO creation from reorder rule trigger.
-    Logs the intent. Full implementation in Phase 10 (nexus_procurement).
+    Delegates to Phase 10 real implementation.
     """
-    logger.info(
-        'create_auto_po_stub: tenant=%s rule=%s qty=%d — '
-        'Phase 10 will implement full PO creation',
-        tenant_id, rule_id, reorder_qty,
-    )
+    try:
+        from apps.nexus_vendors.tasks import create_auto_po_from_reorder
+        create_auto_po_from_reorder.delay(tenant_id, rule_id, reorder_qty)
+    except ImportError:
+        import logging
+        logging.getLogger(__name__).debug('nexus_vendors not installed, skipping auto PO')
 
 
 @shared_task

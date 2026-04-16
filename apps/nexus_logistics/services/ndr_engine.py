@@ -48,8 +48,9 @@ class NDREngine:
 
         logger.info(f"Created NDR #{attempt_number} for shipment {shipment.awb}")
 
-        # Trigger AI analysis
-        cls.analyze_ndr.delay(str(ndr.id))
+        # Trigger Zeron AI analysis
+        from apps.nexus_logistics.tasks import analyse_ndr_zeron
+        analyse_ndr_zeron.delay(str(ndr.id))
 
         # Auto-convert to RTO if max attempts exceeded
         if attempt_number >= max_attempts:

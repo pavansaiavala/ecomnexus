@@ -25,6 +25,9 @@ from apps.nexus_orders.serializers import (
     OrderListSerializer,
     OrderNoteSerializer,
     TransitionOrderSerializer,
+    SLAAlertSerializer,
+    OrderPrioritySerializer,
+    CancellationPolicySerializer,
 )
 from apps.nexus_orders.services.checkout_intelligence import (
     CheckoutIntelligence,
@@ -182,6 +185,71 @@ class OrderViewSet(viewsets.ModelViewSet):
             'total_count': bulk_op.total_count,
         })
 
+    # ── Phase 5: Cancellation, Priority, SLA Actions ────────────────
+
+    @action(detail=True, methods=['post'])
+    def approve_cancel(self, request, pk=None):
+        """POST /api/orders/{id}/approve-cancel/ — Manager approves pending cancellation."""
+        from apps.nexus_orders.services.cancellation_service import CancellationService
+        order = self.get_object()
+
+        result_code, message = CancellationService.approve_cancellation(
+            order, approved_by=request.user
+        )
+        return Response({
+            'result': result_code,
+            'message': message,
+            'order_number': order.order_number,
+        })
+
+    @action(detail=True, methods=['patch'])
+    def set_priority(self, request, pk=None):
+        """PATCH /api/orders/{id}/set-priority/ — Update order priority."""
+        serializer = OrderPrioritySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        order = self.get_object()
+        order.priority = serializer.validated_data['priority']
+        order.save(update_fields=['priority', 'updated_at'])
+
+        return Response({
+            'success': True,
+            'order_number': order.order_number,
+            'priority': order.priority,
+        })
+
+    @action(detail=False, methods=['get'])
+    def sla_alerts(self, request):
+        """GET /api/orders/sla-alerts/ — Get orders with approaching SLA deadlines."""
+        from apps.nexus_orders.services.sla_service import SLAService
+
+        approaching_order_ids = SLAService.get_approaching_orders(
+            request.tenant, lookahead_minutes=30
+        )
+
+        orders = Order.objects.filter(
+            tenant=request.tenant,
+            id__in=approaching_order_ids
+        )
+
+        alerts = []
+        now = timezone.now()
+        for order in orders:
+            time_remaining = (order.sla_ship_deadline - now).total_seconds() / 60
+            severity = 'CRITICAL' if time_remaining < 5 else 'HIGH' if time_remaining < 15 else 'MEDIUM'
+
+            alerts.append({
+                'order_id': str(order.id),
+                'order_number': order.order_number,
+                'status': order.status,
+                'sla_ship_deadline': order.sla_ship_deadline,
+                'sla_deliver_deadline': order.sla_deliver_deadline,
+                'time_remaining_minutes': int(time_remaining),
+                'breach_severity': severity,
+            })
+
+        return Response({'alerts': alerts})
+
 
 class CheckoutAssessView(APIView):
     """
@@ -337,3 +405,75 @@ class MarketplaceWebhookView(APIView):
         )
 
         return Response({'status': 'queued'})
+
+
+# ── Phase 5: Shopify Webhook & Cancellation Policy ─────────────────────
+
+
+class ShopifyWebhookView(APIView):
+    """
+    POST /api/orders/webhooks/shopify/
+    Shopify sends to this endpoint on order.created event.
+    Verifies HMAC-SHA256 signature (BASE64 encoded).
+    Delegates to ShopifyIngest.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        # Get tenant from header
+        tenant_header = request.headers.get('X-Nexus-Tenant')
+        if not tenant_header:
+            return Response(
+                {'error': 'X-Nexus-Tenant header required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            tenant = Tenant.objects.get(schema_name=tenant_header)
+        except Tenant.DoesNotExist:
+            return Response(
+                {'error': 'Invalid tenant'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Get signature from header (Shopify uses X-Shopify-Hmac-SHA256)
+        signature = request.headers.get('X-Shopify-Hmac-SHA256', '')
+
+        # Get raw body
+        try:
+            raw_body = request.body
+            shopify_payload = json.loads(raw_body)
+        except json.JSONDecodeError:
+            return Response(
+                {'error': 'Invalid JSON'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        from apps.nexus_orders.ingest.shopify import ShopifyIngest
+        result = ShopifyIngest.ingest_order(
+            tenant=tenant,
+            shopify_payload=shopify_payload,
+            raw_body=raw_body,
+            signature_b64=signature,
+        )
+
+        if result['success']:
+            return Response(result, status=status.HTTP_201_CREATED)
+        else:
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CancellationPolicyViewSet(viewsets.ModelViewSet):
+    """ViewSet for CancellationPolicy model."""
+    serializer_class = CancellationPolicySerializer
+    permission_classes = [IsNexusAuthenticated]
+
+    def get_queryset(self):
+        return CancellationPolicy.objects.filter(
+            tenant=self.request.tenant,
+            is_deleted=False
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.tenant, created_by=self.request.user)

@@ -1,0 +1,48 @@
+from rest_framework import serializers
+from .models import GRN, PurchaseOrder, Vendor, VendorDocument, VendorProduct
+
+
+class VendorListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Vendor
+        fields = ['id','code','name','kyc_status','payment_terms','performance_rating',
+                  'is_active','created_at','updated_at']
+
+
+class VendorDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Vendor
+        fields = '__all__'
+        read_only_fields = ['id','tenant','performance_rating','performance_rated_at','created_at','updated_at']
+
+
+class VendorDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VendorDocument
+        fields = ['id','vendor','doc_type','file_url','file_name','status','notes','created_at']
+        read_only_fields = ['id','created_at']
+
+
+class VendorProductSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VendorProduct
+        fields = ['id','tenant','vendor','vendor_sku','vendor_name','description','hsn_code',
+                  'unit_cost_paise','moq','lead_time_days','mapped_product','approval_status','created_at']
+        read_only_fields = ['id','tenant','approval_status','created_at']
+
+
+class PurchaseOrderSerializer(serializers.ModelSerializer):
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True)
+    class Meta:
+        model = PurchaseOrder
+        fields = ['id','tenant','vendor','vendor_name','po_number','status','warehouse_id',
+                  'expected_delivery_date','total_paise','notes','auto_generated',
+                  'confirmed_at','received_at','created_at','updated_at']
+        read_only_fields = ['id','tenant','po_number','total_paise','auto_generated','created_at','updated_at']
+
+
+class GRNSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GRN
+        fields = ['id','tenant','purchase_order','grn_number','status','notes','received_at','created_at']
+        read_only_fields = ['id','tenant','grn_number','created_at']

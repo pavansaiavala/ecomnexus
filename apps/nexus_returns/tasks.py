@@ -103,3 +103,63 @@ def process_qc_pass(self, return_id: str):
     except Exception as exc:
         logger.exception("process_qc_pass failed for %s", return_id)
         raise self.retry(exc=exc, countdown=120)
+
+
+@shared_task(bind=True, max_retries=3)
+def process_grade_c_scrap(self, return_id: str):
+    """Grade C return: write-off damaged stock via StockService.OUTBOUND_SCRAPPED."""
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_returns.models import Return
+        from apps.nexus_inventory.services.stock_service import StockService
+
+        ret = Return.objects.all_tenants().get(id=return_id)
+        set_current_tenant(ret.tenant)
+
+        warehouse_id = str(ret.order.warehouse_id or 'DEFAULT')
+        for line in ret.line_items.all():
+            try:
+                StockService.write_movement(
+                    tenant=ret.tenant,
+                    product=line.order_line_item.product,
+                    variant=line.order_line_item.variant,
+                    warehouse_id=warehouse_id,
+                    movement_type='OUTBOUND_SCRAPPED',
+                    qty_delta=-line.quantity,
+                    reference_type='RETURN',
+                    reference_id=str(ret.id),
+                    notes=f'Grade C scrap write-off — return {return_id}',
+                )
+            except Exception:
+                logger.exception('Grade C scrap failed for line %s', line.id)
+
+        ret.status = 'CLOSED'
+        from django.utils import timezone
+        ret.closed_at = timezone.now()
+        ret.save(update_fields=['status', 'closed_at', 'updated_at'])
+        logger.info('Return %s: Grade C scrapped and closed', return_id)
+    except Exception as exc:
+        logger.exception('process_grade_c_scrap failed for %s', return_id)
+        raise self.retry(exc=exc, countdown=120)
+
+
+@shared_task(bind=True, max_retries=3)
+def generate_return_label(self, return_id: str):
+    """Generate reverse pickup label via carrier API (stub for Phase 8)."""
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_returns.models import Return
+        from django.utils import timezone
+
+        ret = Return.objects.all_tenants().get(id=return_id)
+        set_current_tenant(ret.tenant)
+
+        # Phase 8 stub — full carrier API call in Phase 11 (logistics integration)
+        ret.status = 'LABEL_GENERATED'
+        ret.label_generated_at = timezone.now()
+        ret.label_url = f'https://labels.ecomnexus.com/return/{return_id}.pdf'  # stub URL
+        ret.save(update_fields=['status', 'label_generated_at', 'label_url', 'updated_at'])
+        logger.info('Return %s: label generated (stub)', return_id)
+    except Exception as exc:
+        logger.exception('generate_return_label failed for %s', return_id)
+        raise self.retry(exc=exc, countdown=60)

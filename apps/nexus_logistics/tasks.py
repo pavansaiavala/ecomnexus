@@ -71,31 +71,49 @@ def sync_shipment_tracking(self, shipment_id: str, tenant_id: str):
 
 
 def _update_shipment_status(shipment: Shipment, event_type: str):
-    """Update shipment status based on tracking event."""
-    status_map = {
-        'PICKUP': 'PICKED_UP',
-        'IN_TRANSIT': 'IN_TRANSIT',
-        'OUT_FOR_DELIVERY': 'OUT_FOR_DELIVERY',
-        'DELIVERED': 'DELIVERED',
-        'NDR': 'NDR',
-        'RTO': 'RTO_IN_TRANSIT',
+    """Update shipment status and propagate to linked Order."""
+    from apps.nexus_orders.models import Order, OrderStatus
+
+    STATUS_MAP = {
+        'PICKUP':             'PICKED_UP',
+        'IN_TRANSIT':         'IN_TRANSIT',
+        'OUT_FOR_DELIVERY':   'OUT_FOR_DELIVERY',
+        'DELIVERED':          'DELIVERED',
+        'NDR':                'NDR',
+        'RTO':                'RTO_INITIATED',
+        'EXCEPTION':          'NDR',
+        'MANIFESTED':         'PICKED_UP',
     }
+    new_shipment_status = STATUS_MAP.get(event_type)
+    if not new_shipment_status or new_shipment_status == shipment.status:
+        return
 
-    new_status = status_map.get(event_type)
-    if new_status and new_status != shipment.status:
-        shipment.previous_status = shipment.status
-        shipment.status = new_status
+    shipment.previous_status = shipment.status
+    shipment.status = new_shipment_status
+    if event_type == 'DELIVERED':
+        from django.utils import timezone
+        shipment.delivered_at = timezone.now()
+    shipment.save(update_fields=['status', 'previous_status', 'delivered_at', 'updated_at'])
 
-        if new_status == 'DELIVERED':
-            shipment.delivered_at = timezone.now()
-            shipment.save(update_fields=['status', 'previous_status', 'delivered_at'])
-            # Update order status
-            shipment.order.transition_to('DELIVERED', automation_trigger='carrier_webhook')
-        elif new_status == 'RTO_IN_TRANSIT':
-            shipment.save(update_fields=['status', 'previous_status'])
-            shipment.order.transition_to('RTO_IN_TRANSIT', automation_trigger='carrier_webhook')
-        else:
-            shipment.save(update_fields=['status', 'previous_status'])
+    # Propagate to Order
+    ORDER_TRANSITION_MAP = {
+        'PICKED_UP':          OrderStatus.SHIPPED,
+        'IN_TRANSIT':         OrderStatus.IN_LOGISTICS,
+        'OUT_FOR_DELIVERY':   OrderStatus.OUT_FOR_DELIVERY,
+        'DELIVERED':          OrderStatus.DELIVERED,
+        'RTO_INITIATED':      OrderStatus.RTO_INITIATED,
+    }
+    new_order_status = ORDER_TRANSITION_MAP.get(new_shipment_status)
+    if new_order_status:
+        try:
+            order = Order.objects.get(id=shipment.order_id, tenant=shipment.tenant)
+            if order.status != new_order_status:
+                order.transition_to(
+                    new_order_status,
+                    automation_trigger=f'carrier_tracking_{event_type.lower()}',
+                )
+        except (Order.DoesNotExist, Exception) as e:
+            logger.exception('Failed to transition order %s on tracking event: %s', shipment.order_id, e)
 
 
 @shared_task(bind=True, max_retries=3)
@@ -355,4 +373,78 @@ def analyze_ndr(self, ndr_id: str):
         NDREngine.analyze_ndr(ndr_id)
     except Exception as exc:
         logger.exception(f"Error analyzing NDR: {exc}")
+        raise self.retry(exc=exc, countdown=60)
+
+
+@shared_task
+def poll_carrier_tracking():
+    """
+    Celery Beat — every 4 hours.
+    Polls carrier tracking API for shipments that don't support webhooks.
+    Processes in batches of 100, sorted by oldest sync_at first.
+    """
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_core.managers import set_current_tenant
+    from django.utils import timezone
+    from datetime import timedelta
+
+    cutoff = timezone.now() - timedelta(hours=4)
+    ACTIVE_STATUSES = ['CREATED', 'LABEL_GENERATED', 'PICKUP_SCHEDULED', 'PICKED_UP',
+                       'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'NDR']
+    for tenant in Tenant.objects.filter(is_active=True):
+        set_current_tenant(tenant)
+        stale_shipments = Shipment.objects.filter(
+            tenant=tenant,
+            status__in=ACTIVE_STATUSES,
+        ).filter(
+            tracking_synced_at__lt=cutoff,
+        ).order_by('tracking_synced_at')[:100]
+        for shipment in stale_shipments:
+            sync_shipment_tracking.delay(str(shipment.id), str(tenant.id))
+    logger.info('poll_carrier_tracking: queued tracking sync jobs')
+
+
+@shared_task(bind=True, max_retries=2)
+def analyse_ndr_zeron(self, ndr_id: str):
+    """AI analysis of NDR via Zeron. Sets ai_verdict, ai_recommended_action."""
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_logistics.models import NDR
+        from apps.nexus_zeron.services.router import run_inference
+
+        ndr = NDR.objects.all_tenants().get(id=ndr_id)
+        set_current_tenant(ndr.tenant)
+
+        context = {
+            'awb': ndr.shipment.awb,
+            'carrier': ndr.shipment.carrier.code,
+            'ndr_reason': ndr.reason,
+            'attempt_number': ndr.attempt_number,
+            'customer_response': ndr.customer_response,
+            'order_value_paise': str(ndr.shipment.order.grand_total_paise),
+            'is_cod': str(ndr.shipment.order.is_cod),
+            'city': ndr.shipment.order.shipping_address.get('city', ''),
+        }
+        result = run_inference(
+            task_type='ndr_analysis',
+            system_prompt=(
+                'Analyse this non-delivery report. Based on the reason and customer response, '
+                'recommend the best action. Respond with JSON: '
+                '{"verdict": "REATTEMPT|RTO|CALL_CUSTOMER|INVESTIGATE", '
+                '"confidence": 0-100, "reasoning": "...", '
+                '"recommended_action": "...", "flags": []}'
+            ),
+            user_input=str(context),
+        )
+        if result.success and isinstance(result.output, dict):
+            ndr.ai_verdict             = result.output.get('verdict', '')
+            ndr.ai_confidence          = result.output.get('confidence', 0)
+            ndr.ai_reasoning           = result.output.get('reasoning', '')
+            ndr.ai_recommended_action  = result.output.get('recommended_action', '')
+            ndr.ai_flags_json          = result.output.get('flags', [])
+            ndr.save(update_fields=['ai_verdict','ai_confidence','ai_reasoning',
+                                    'ai_recommended_action','ai_flags_json','updated_at'])
+        logger.info('NDR %s analysed: verdict=%s', ndr_id, ndr.ai_verdict)
+    except Exception as exc:
+        logger.exception('analyse_ndr_zeron failed for %s', ndr_id)
         raise self.retry(exc=exc, countdown=60)

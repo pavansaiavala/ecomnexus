@@ -70,6 +70,7 @@ SHARED_APPS = [
     'apps.nexus_hardware',
     'apps.nexus_returns',
     'apps.nexus_fast_commerce',
+    'apps.nexus_vendors',
 ]
 
 TENANT_APPS = [
@@ -96,6 +97,7 @@ TENANT_APPS = [
     'apps.nexus_hardware',
     'apps.nexus_returns',
     'apps.nexus_fast_commerce',
+    'apps.nexus_vendors',
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -242,6 +244,31 @@ CELERY_BEAT_SCHEDULE = {
     'reconcile-stock-balances': {
         'task': 'apps.nexus_inventory.tasks.reconcile_stock_balances',
         'schedule': crontab(hour=1, minute=0),
+    },
+    # Phase 5: SLA — evaluate approaching/breached deadlines every 5 minutes
+    'evaluate-sla-breaches': {
+        'task': 'apps.nexus_orders.tasks.evaluate_sla_breaches',
+        'schedule': crontab(minute='*/5'),
+    },
+    # Phase 6: WMS — wave planning for batch picking every 15 minutes
+    'plan-waves': {
+        'task': 'apps.nexus_wms.tasks.plan_waves',
+        'schedule': crontab(minute='*/15'),
+    },
+    # Phase 9: Logistics — poll carrier tracking every 4 hours
+    'poll-carrier-tracking': {
+        'task': 'apps.nexus_logistics.tasks.poll_carrier_tracking',
+        'schedule': crontab(minute=0, hour='*/4'),
+    },
+    # Phase 10: Vendors — compute vendor performance ratings nightly at 02:30
+    'vendor-performance-ratings': {
+        'task': 'apps.nexus_vendors.tasks.compute_vendor_performance_ratings',
+        'schedule': crontab(hour=2, minute=30),
+    },
+    # Phase 7: B2B — payment due alerts daily at 08:00
+    'b2b-payment-due-alerts': {
+        'task': 'apps.nexus_b2b.tasks.check_b2b_payment_due_alerts',
+        'schedule': crontab(hour=8, minute=0),
     },
 }
 

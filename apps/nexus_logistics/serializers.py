@@ -5,6 +5,7 @@ from apps.nexus_logistics.models import (
     Carrier,
     CarrierRoutingRule,
     Manifest,
+    RateCard,
     Shipment,
     ShipmentEvent,
 )
@@ -197,3 +198,17 @@ class ServiceabilityResponseSerializer(serializers.Serializer):
     cod_available = serializers.BooleanField()
     estimated_delivery_days = serializers.IntegerField()
     estimated_cost_paise = serializers.IntegerField()
+
+
+class RateCardSerializer(serializers.ModelSerializer):
+    carrier_name = serializers.CharField(source='carrier.name', read_only=True)
+
+    class Meta:
+        model = RateCard
+        fields = [
+            'id', 'carrier', 'carrier_name', 'zone', 'service_type',
+            'max_weight_g', 'base_rate_paise', 'additional_per_500g_paise',
+            'cod_charge_paise', 'fuel_surcharge_pct', 'is_active',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']

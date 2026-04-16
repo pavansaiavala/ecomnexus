@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.nexus_core.permissions import IsNexusAuthenticated
-from apps.nexus_logistics.models import NDR, Carrier, CarrierRoutingRule, Manifest, Shipment
+from apps.nexus_logistics.models import NDR, Carrier, CarrierRoutingRule, Manifest, Shipment, RateCard
 from apps.nexus_logistics.serializers import (
     CarrierListSerializer,
     CarrierRoutingRuleSerializer,
@@ -19,6 +19,7 @@ from apps.nexus_logistics.serializers import (
     NDRActionSerializer,
     NDRLiteSerializer,
     NDRSerializer,
+    RateCardSerializer,
     ServiceabilityCheckSerializer,
     ShipmentSerializer,
 )
@@ -317,3 +318,53 @@ class CarrierWebhookView(APIView):
         )
 
         return Response({'status': 'received'})
+
+
+class RateCardViewSet(viewsets.ModelViewSet):
+    """CRUD for carrier rate cards."""
+    serializer_class = RateCardSerializer
+    permission_classes = [IsNexusAuthenticated]
+    filterset_fields   = ['carrier', 'zone', 'service_type', 'is_active']
+
+    def get_queryset(self):
+        return RateCard.objects.filter(tenant=self.request.tenant).select_related('carrier')
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.tenant, created_by=self.request.user)
+
+
+class ControlTowerView(APIView):
+    """
+    GET /api/logistics/control-tower/
+    Aggregate view: active shipments, SLA breaches, NDR count, carrier performance.
+    """
+    permission_classes = [IsNexusAuthenticated]
+
+    def get(self, request):
+        from django.db.models import Count, Q
+        from django.utils import timezone
+        from datetime import timedelta
+
+        tenant = request.tenant
+        ACTIVE = ['CREATED','LABEL_GENERATED','PICKUP_SCHEDULED','PICKED_UP','IN_TRANSIT','OUT_FOR_DELIVERY']
+        active_qs = Shipment.objects.filter(tenant=tenant, status__in=ACTIVE)
+
+        today = timezone.now().date()
+        return Response({
+            'total_active_shipments': active_qs.count(),
+            'out_for_delivery':       active_qs.filter(status='OUT_FOR_DELIVERY').count(),
+            'pending_ndr':            NDR.objects.filter(tenant=tenant, status='OPEN').count(),
+            'rto_count_today':        Shipment.objects.filter(
+                                          tenant=tenant, status='RTO_INITIATED',
+                                          updated_at__date=today
+                                      ).count(),
+            'delivered_today':        Shipment.objects.filter(
+                                          tenant=tenant, status='DELIVERED',
+                                          delivered_at__date=today
+                                      ).count(),
+            'carrier_breakdown':      dict(
+                                          active_qs.values('carrier__code')
+                                          .annotate(count=Count('id'))
+                                          .values_list('carrier__code', 'count')
+                                      ),
+        })

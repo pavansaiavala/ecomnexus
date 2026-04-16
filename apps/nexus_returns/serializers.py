@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Return, ReturnLineItem, ReturnShipment
+from .models import Return, ReturnLineItem, ReturnShipment, ReturnPolicy, ReturnExchange
 
 
 class ReturnLineItemSerializer(serializers.ModelSerializer):
@@ -37,13 +37,15 @@ class ReturnSerializer(serializers.ModelSerializer):
             'id', 'tenant', 'order', 'customer', 'reason', 'reason_detail',
             'status', 'images_json', 'ai_verdict', 'ai_confidence',
             'ai_reasoning', 'approved_by', 'refund_amount_paise',
-            'qc_result', 'qc_notes', 'qc_photos_json',
+            'qc_result', 'qc_notes', 'qc_photos_json', 'qc_grade',
             'line_items', 'shipment', 'created_at', 'updated_at',
+            'label_url', 'label_generated_at', 'received_at_warehouse',
+            'closed_at', 'return_policy_id',
         ]
         read_only_fields = [
             'id', 'tenant', 'ai_verdict', 'ai_confidence', 'ai_reasoning',
-            'approved_by', 'qc_result', 'qc_notes', 'qc_photos_json',
-            'created_at', 'updated_at',
+            'approved_by', 'qc_result', 'qc_notes', 'qc_photos_json', 'qc_grade',
+            'created_at', 'updated_at', 'label_generated_at', 'closed_at',
         ]
 
 
@@ -64,3 +66,20 @@ class ReturnCreateSerializer(serializers.Serializer):
     line_items = serializers.ListField(
         child=serializers.DictField(), required=False, default=list,
     )
+
+
+class ReturnPolicySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReturnPolicy
+        fields = ['id', 'tenant', 'name', 'return_window_days', 'reason_overrides_json',
+                  'max_returns_per_order', 'auto_approve_below_paise', 'grade_b_refund_pct',
+                  'allow_exchange', 'is_active', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+
+class ReturnExchangeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReturnExchange
+        fields = ['id', 'return_request', 'replacement_order', 'replacement_sku',
+                  'replacement_size', 'status', 'notes', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
