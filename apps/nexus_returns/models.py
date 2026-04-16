@@ -44,6 +44,7 @@ class Return(NexusBaseModel):
     ai_verdict = models.CharField(max_length=30, blank=True)
     ai_confidence = models.IntegerField(default=0)
     ai_reasoning = models.TextField(blank=True)
+    ai_flags_json = models.JSONField(default=list)
 
     # Operator
     approved_by = models.ForeignKey(

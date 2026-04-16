@@ -37,19 +37,23 @@ def analyse_return(self, return_id: str):
         result = run_inference(
             task_type='return_analysis',
             system_prompt=(
-                "Analyse this return request. Respond with JSON: "
+                "Analyse this return request. Look at the images provided to verify product condition and reason. "
+                "Respond with JSON: "
                 '{"verdict": "APPROVE|REJECT|INVESTIGATE", '
-                '"confidence": 0-100, "reasoning": "..."}'
+                '"confidence": 0-100, "reasoning": "...", '
+                '"flags": ["wrong_item", "damaged", "seal_broken", "used"]}'
             ),
             user_input=str(context),
+            image_urls=ret.images_json,
         )
 
         if result.success and isinstance(result.output, dict):
             ret.ai_verdict = result.output.get('verdict', '')
             ret.ai_confidence = result.output.get('confidence', 0)
             ret.ai_reasoning = result.output.get('reasoning', '')
+            ret.ai_flags_json = result.output.get('flags', [])
             ret.save(update_fields=[
-                'ai_verdict', 'ai_confidence', 'ai_reasoning', 'updated_at',
+                'ai_verdict', 'ai_confidence', 'ai_reasoning', 'ai_flags_json', 'updated_at',
             ])
 
         logger.info("Return %s analysed: verdict=%s confidence=%d",
@@ -83,12 +87,12 @@ def process_qc_pass(self, return_id: str):
             except Exception:
                 logger.warning("Could not trigger refund for return %s", return_id)
 
-        # 2. Restock inventory
+        # 2. Restock inventory (Partial return support)
         try:
             from apps.nexus_orders.services.inventory_service import InventoryService
-            InventoryService.return_to_stock(ret.order)
-        except Exception:
-            logger.warning("Could not restock for return %s", return_id)
+            InventoryService.return_to_stock(ret.order, line_items=ret.line_items.all())
+        except Exception as inv_err:
+            logger.warning("Could not restock for return %s: %s", return_id, inv_err)
 
         # 3. Mark as refunded
         ret.status = 'REFUNDED'

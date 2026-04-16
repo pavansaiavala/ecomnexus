@@ -239,15 +239,18 @@ class InventoryService:
 
     @classmethod
     @transaction.atomic
-    def return_to_stock(cls, order: Order) -> None:
+    def return_to_stock(cls, order: Order, line_items=None) -> None:
         """
-        Called on RTO_DELIVERED.
+        Called on RTO_DELIVERED or QC_PASS.
         Increments AVAILABLE (goods returned to warehouse).
-        Creates RETURNED transaction record.
+        Can be for the whole order (RTO) or specific line items (Customer Return).
         """
         from apps.nexus_inventory.models import InventoryTransaction, StockBucket
 
-        for item in order.line_items.filter(is_deleted=False):
+        # Use provided items or default to all non-deleted items in order
+        items_to_process = line_items if line_items is not None else order.line_items.filter(is_deleted=False)
+
+        for item in items_to_process:
             # Increment AVAILABLE
             available, _ = StockBucket.objects.get_or_create(
                 tenant=order.tenant,
@@ -256,7 +259,13 @@ class InventoryService:
                 bucket_type='AVAILABLE',
                 defaults={'quantity': 0}
             )
-            available.quantity += item.effective_quantity
+            
+            # Use effective quantity if it's an OrderLineItem, or .quantity if it's a ReturnLineItem
+            qty = getattr(item, 'effective_quantity', getattr(item, 'quantity', 0))
+            if qty <= 0:
+                continue
+
+            available.quantity += qty
             available.save(update_fields=['quantity', 'updated_at'])
 
             # Create transaction record
@@ -266,8 +275,8 @@ class InventoryService:
                 variant=item.variant,
                 from_bucket=None,
                 to_bucket=available,
-                quantity=item.effective_quantity,
-                reason='RTO_RETURNED_TO_STOCK',
+                quantity=qty,
+                reason='RETURN_TO_STOCK',
                 reference_type='ORDER',
                 reference_id=str(order.id),
             )
