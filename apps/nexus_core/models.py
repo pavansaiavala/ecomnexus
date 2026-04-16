@@ -716,3 +716,309 @@ class SubscriptionPlan(NexusBaseModel):
 
     def __str__(self):
         return f'{self.display_name} ({self.plan_code})'
+
+
+# ──────────────────────────────────────────────────────────────────
+# PHASE 2: Workflow Automation Engine
+# ──────────────────────────────────────────────────────────────────
+
+
+# ─── WorkflowRule ───────────────────────────────────────────────
+
+class WorkflowRule(NexusBaseModel):
+    """
+    Defines a single trigger-condition-action automation rule.
+    The engine evaluates all active rules for a tenant against every
+    platform event published to the event bus.
+    """
+
+    TRIGGER_EVENT_CHOICES = [
+        ('order.created', 'Order Created'),
+        ('order.confirmed', 'Order Confirmed'),
+        ('order.packed', 'Order Packed'),
+        ('order.shipped', 'Order Shipped'),
+        ('order.delivered', 'Order Delivered'),
+        ('order.cancelled', 'Order Cancelled'),
+        ('order.on_hold', 'Order Put On Hold'),
+        ('order.sla_breach_warning', 'Order SLA Breach Warning (T-30min)'),
+        ('order.sla_breached', 'Order SLA Breached'),
+        ('inventory.low_stock', 'Inventory Low Stock'),
+        ('inventory.out_of_stock', 'Inventory Out of Stock'),
+        ('inventory.reorder_triggered', 'Inventory Reorder Triggered'),
+        ('shipment.ndr_received', 'Shipment NDR Received'),
+        ('shipment.rto_initiated', 'Shipment RTO Initiated'),
+        ('payment.captured', 'Payment Captured'),
+        ('payment.failed', 'Payment Failed'),
+        ('payment.refund_processed', 'Refund Processed'),
+    ]
+
+    CONDITION_LOGIC_CHOICES = [
+        ('AND', 'All conditions must be true'),
+        ('OR', 'Any condition must be true'),
+    ]
+
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    trigger_event = models.CharField(
+        max_length=60,
+        choices=TRIGGER_EVENT_CHOICES,
+        db_index=True,
+    )
+    conditions = models.JSONField(
+        default=list,
+        help_text='List of {field, operator, value} objects',
+    )
+    condition_logic = models.CharField(
+        max_length=3,
+        choices=CONDITION_LOGIC_CHOICES,
+        default='AND',
+    )
+    actions = models.JSONField(
+        default=list,
+        help_text='List of {type, params} objects in execution order',
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    priority = models.IntegerField(
+        default=100,
+        help_text='Lower number = higher priority. Rules execute in ascending priority order.',
+    )
+    execution_count = models.BigIntegerField(default=0)
+    last_triggered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        ordering = ['priority', 'created_at']
+        indexes = [
+            models.Index(fields=['tenant', 'trigger_event', 'is_active']),
+            models.Index(fields=['tenant', 'priority']),
+        ]
+
+    def __str__(self):
+        status = 'active' if self.is_active else 'inactive'
+        return f'[{self.trigger_event}] {self.name} (priority={self.priority}, {status})'
+
+
+# ─── WorkflowRuleVersion ────────────────────────────────────────
+
+class WorkflowRuleVersion(NexusBaseModel):
+    """
+    Immutable snapshot of a WorkflowRule at each save.
+    Created automatically by a post_save signal on WorkflowRule.
+    Enables rule change audit trail and rollback.
+    """
+    rule = models.ForeignKey(
+        WorkflowRule,
+        on_delete=models.CASCADE,
+        related_name='versions',
+    )
+    version_number = models.PositiveIntegerField()
+    rule_snapshot = models.JSONField(
+        help_text='Full serialisation of the WorkflowRule at this version',
+    )
+    change_summary = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'rule', 'version_number')
+        ordering = ['-version_number']
+
+    def __str__(self):
+        return f'{self.rule.name} v{self.version_number}'
+
+
+# ─── WorkflowExecution ──────────────────────────────────────────
+
+class WorkflowExecution(NexusBaseModel):
+    """
+    Immutable log of every WorkflowRule evaluation attempt.
+    One row per (rule × event). Created by the EventBusConsumer task.
+    Never updated after creation — append-only enforced by overriding save().
+    """
+    rule = models.ForeignKey(
+        WorkflowRule,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='executions',
+    )
+    trigger_event = models.CharField(max_length=60, db_index=True)
+    entity_type = models.CharField(
+        max_length=50,
+        help_text='e.g. Order, Shipment, PlatformInventory',
+    )
+    entity_id = models.CharField(max_length=36, db_index=True)
+    conditions_passed = models.BooleanField()
+    actions_executed = models.JSONField(
+        default=list,
+        help_text='List of {type, status, result, error} per executed action',
+    )
+    total_duration_ms = models.IntegerField(default=0)
+    had_failures = models.BooleanField(default=False)
+    event_payload_snapshot = models.JSONField(
+        default=dict,
+        help_text='Snapshot of the event payload at execution time',
+    )
+    skip_reason = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Why conditions were skipped (e.g. rule inactive, no conditions match)',
+    )
+
+    class Meta:
+        app_label = 'nexus_core'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['tenant', 'trigger_event', 'created_at']),
+            models.Index(fields=['tenant', 'rule', 'created_at']),
+            models.Index(fields=['tenant', 'entity_type', 'entity_id']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise IntegrityError('WorkflowExecution records are immutable.')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        rule_name = self.rule.name if self.rule else 'deleted rule'
+        result = 'PASSED' if self.conditions_passed else 'SKIPPED'
+        return f'[{result}] {rule_name} → {self.trigger_event} on {self.entity_type}:{self.entity_id}'
+
+
+# ─── WebhookEndpoint ────────────────────────────────────────────
+
+class WebhookEndpoint(NexusBaseModel):
+    """
+    Outbound webhook destination configured by tenants.
+    The platform sends POST requests to this URL when subscribed events fire.
+    Secret is stored as SHA-256 hash — used to sign payloads (HMAC-SHA256).
+    Auto-disabled after 10 consecutive failures.
+    """
+    name = models.CharField(max_length=255)
+    url = models.URLField(
+        max_length=1000,
+        help_text='Must be HTTPS in production',
+    )
+    secret_hash = models.CharField(
+        max_length=128,
+        blank=True,
+        help_text='SHA-256 of the webhook signing secret',
+    )
+    subscribed_events = models.JSONField(
+        default=list,
+        help_text='List of event strings from WorkflowRule.TRIGGER_EVENT_CHOICES',
+    )
+    is_active = models.BooleanField(default=True)
+    consecutive_failure_count = models.IntegerField(default=0)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_failure_at = models.DateTimeField(null=True, blank=True)
+    last_failure_reason = models.TextField(blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['tenant', 'is_active']),
+        ]
+
+    def __str__(self):
+        status = 'active' if self.is_active else 'disabled'
+        return f'{self.name} → {self.url} ({status})'
+
+    def record_success(self):
+        self.consecutive_failure_count = 0
+        self.last_success_at = timezone.now()
+        self.save(update_fields=[
+            'consecutive_failure_count', 'last_success_at', 'updated_at'
+        ])
+
+    def record_failure(self, reason: str):
+        self.consecutive_failure_count += 1
+        self.last_failure_at = timezone.now()
+        self.last_failure_reason = reason[:500]
+        if self.consecutive_failure_count >= 10:
+            self.is_active = False
+        self.save(update_fields=[
+            'consecutive_failure_count', 'last_failure_at',
+            'last_failure_reason', 'is_active', 'updated_at'
+        ])
+
+
+# ─── WebhookDeliveryLog ─────────────────────────────────────────
+
+class WebhookDeliveryLog(NexusBaseModel):
+    """
+    Per-attempt delivery log for outbound webhooks.
+    One row per HTTP attempt (including retries).
+    Retained for 30 days.
+    """
+    endpoint = models.ForeignKey(
+        WebhookEndpoint,
+        on_delete=models.CASCADE,
+        related_name='delivery_logs',
+    )
+    event_type = models.CharField(max_length=60)
+    payload_hash = models.CharField(max_length=64)     # SHA-256 of payload
+    attempt_number = models.IntegerField(default=1)
+    http_status_code = models.IntegerField(null=True, blank=True)
+    response_body = models.TextField(blank=True)
+    latency_ms = models.IntegerField(default=0)
+    success = models.BooleanField(default=False)
+    error_message = models.TextField(blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['tenant', 'endpoint', 'created_at']),
+            models.Index(fields=['tenant', 'event_type', 'success']),
+        ]
+
+    def __str__(self):
+        result = 'OK' if self.success else f'FAIL({self.http_status_code})'
+        return f'{self.endpoint.name} [{result}] attempt {self.attempt_number}'
+
+
+# ─── InvoiceCounter ─────────────────────────────────────────────
+
+class InvoiceCounter(models.Model):
+    """
+    Atomic invoice sequence counter per tenant per year/month.
+    Replaces the Redis-only inv_seq cache key in nexus_finance.tasks.
+    Uses SELECT FOR UPDATE for true atomicity under concurrent invoice generation.
+
+    This is NOT a NexusBaseModel — it's a plain model with its own tenant FK.
+    The counter must survive soft-delete cycles.
+    """
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        db_index=True,
+    )
+    year = models.IntegerField()
+    month = models.IntegerField()
+    last_sequence = models.IntegerField(default=0)
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'year', 'month')
+
+    @classmethod
+    def next_number(cls, tenant, year: int, month: int) -> int:
+        """
+        Atomically increment and return the next sequence number.
+        Uses SELECT FOR UPDATE to prevent race conditions.
+        Must be called inside a transaction.atomic() block.
+        Returns an integer e.g. 1, 2, 3...
+        """
+        from django.db import transaction
+        with transaction.atomic():
+            counter, _ = cls.objects.select_for_update().get_or_create(
+                tenant=tenant,
+                year=year,
+                month=month,
+                defaults={'last_sequence': 0},
+            )
+            counter.last_sequence += 1
+            counter.save(update_fields=['last_sequence'])
+            return counter.last_sequence
+
+    def __str__(self):
+        return f'Invoice counter {self.tenant.name} {self.year}/{self.month:02d}: {self.last_sequence}'
