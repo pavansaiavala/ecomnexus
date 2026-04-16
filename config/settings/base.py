@@ -218,6 +218,16 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_marketplace.tasks.calculate_daily_pnl',
         'schedule': crontab(hour=1, minute=0),
     },
+    # Phase 2: Workflow Engine — fan out event bus consumption every 10 seconds
+    'workflow-event-bus-fan-out': {
+        'task': 'apps.nexus_core.tasks.fan_out_event_bus_consumers',
+        'schedule': 10.0,  # seconds (not crontab — every 10 seconds)
+    },
+    # Phase 2: Workflow Engine — sweep old rule versions weekly Sunday 04:00
+    'sweep-old-workflow-versions': {
+        'task': 'apps.nexus_core.tasks.sweep_old_workflow_versions',
+        'schedule': crontab(day_of_week=0, hour=4, minute=0),
+    },
 }
 
 # --- Channels ---

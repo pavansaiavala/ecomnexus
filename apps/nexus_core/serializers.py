@@ -15,6 +15,11 @@ from .models import (
     User,
     UserInvite,
     UserSession,
+    WebhookDeliveryLog,
+    WebhookEndpoint,
+    WorkflowExecution,
+    WorkflowRule,
+    WorkflowRuleVersion,
 )
 
 
@@ -197,3 +202,147 @@ class SecurityAlertSerializer(serializers.ModelSerializer):
             'id', 'tenant', 'alert_type', 'severity', 'source_ip', 'user',
             'user_email', 'details', 'created_at',
         ]
+
+
+# ─────────────────────────────────────────────────────────────────
+# PHASE 2: Workflow Automation Serializers
+# ─────────────────────────────────────────────────────────────────
+
+
+class WorkflowRuleSerializer(serializers.ModelSerializer):
+    """Serializer for WorkflowRule with validation."""
+    execution_count = serializers.IntegerField(read_only=True)
+    last_triggered_at = serializers.DateTimeField(read_only=True)
+    version_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WorkflowRule
+        fields = [
+            'id', 'tenant', 'name', 'description', 'trigger_event',
+            'conditions', 'condition_logic', 'actions', 'is_active',
+            'priority', 'execution_count', 'last_triggered_at',
+            'version_count', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'tenant', 'execution_count', 'last_triggered_at',
+            'version_count', 'created_at', 'updated_at',
+        ]
+
+    def get_version_count(self, obj):
+        return obj.versions.count()
+
+    def validate_conditions(self, value):
+        """Validate each condition has field, operator, and value."""
+        if not isinstance(value, list):
+            raise serializers.ValidationError('conditions must be a list')
+        VALID_OPERATORS = {
+            'equals', 'not_equals', 'greater_than', 'less_than',
+            'greater_than_or_equal', 'less_than_or_equal',
+            'contains', 'in_list', 'not_in_list', 'is_null', 'not_null',
+        }
+        for i, condition in enumerate(value):
+            if not isinstance(condition, dict):
+                raise serializers.ValidationError(f'condition[{i}] must be a dict')
+            if 'field' not in condition:
+                raise serializers.ValidationError(f'condition[{i}] missing field')
+            if 'operator' not in condition:
+                raise serializers.ValidationError(f'condition[{i}] missing operator')
+            if condition['operator'] not in VALID_OPERATORS:
+                raise serializers.ValidationError(
+                    f'condition[{i}].operator must be one of {VALID_OPERATORS}'
+                )
+        return value
+
+    def validate_actions(self, value):
+        """Validate each action has a type."""
+        if not isinstance(value, list):
+            raise serializers.ValidationError('actions must be a list')
+        VALID_ACTION_TYPES = {
+            'hold_for_approval', 'auto_confirm', 'auto_cancel',
+            'send_notification', 'send_webhook', 'create_ticket',
+            'update_order_field', 'flag_fraud', 'assign_carrier',
+            'add_order_tag', 'notify_ops', 'trigger_report',
+            'generate_po', 'escalate_to_manager',
+        }
+        for i, action in enumerate(value):
+            if not isinstance(action, dict):
+                raise serializers.ValidationError(f'action[{i}] must be a dict')
+            if 'type' not in action:
+                raise serializers.ValidationError(f'action[{i}] missing type')
+            if action['type'] not in VALID_ACTION_TYPES:
+                raise serializers.ValidationError(
+                    f'action[{i}].type must be one of {VALID_ACTION_TYPES}'
+                )
+        return value
+
+    def validate_trigger_event(self, value):
+        valid = [choice[0] for choice in WorkflowRule.TRIGGER_EVENT_CHOICES]
+        if value not in valid:
+            raise serializers.ValidationError(
+                f'trigger_event must be one of: {valid}'
+            )
+        return value
+
+
+class WorkflowRuleVersionSerializer(serializers.ModelSerializer):
+    """Serializer for immutable WorkflowRuleVersion snapshots."""
+    rule_name = serializers.CharField(source='rule.name', read_only=True)
+
+    class Meta:
+        model = WorkflowRuleVersion
+        fields = [
+            'id', 'rule', 'rule_name', 'version_number',
+            'rule_snapshot', 'change_summary', 'created_at',
+        ]
+        read_only_fields = fields
+
+
+class WorkflowExecutionSerializer(serializers.ModelSerializer):
+    """Serializer for immutable WorkflowExecution audit logs."""
+    rule_name = serializers.CharField(source='rule.name', read_only=True, default=None)
+
+    class Meta:
+        model = WorkflowExecution
+        fields = [
+            'id', 'rule', 'rule_name', 'trigger_event', 'entity_type',
+            'entity_id', 'conditions_passed', 'actions_executed',
+            'total_duration_ms', 'had_failures', 'skip_reason', 'created_at',
+        ]
+        read_only_fields = fields
+
+
+class WebhookEndpointSerializer(serializers.ModelSerializer):
+    """Serializer for WebhookEndpoint with validation."""
+
+    class Meta:
+        model = WebhookEndpoint
+        fields = [
+            'id', 'tenant', 'name', 'url', 'subscribed_events', 'is_active',
+            'consecutive_failure_count', 'last_success_at', 'last_failure_at',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'tenant', 'consecutive_failure_count',
+            'last_success_at', 'last_failure_at', 'created_at', 'updated_at',
+        ]
+
+    def validate_url(self, value):
+        if not value.startswith(('https://', 'http://localhost', 'http://127.')):
+            raise serializers.ValidationError(
+                'Webhook URLs must use HTTPS (http://localhost and 127.x allowed for dev)'
+            )
+        return value
+
+
+class WebhookDeliveryLogSerializer(serializers.ModelSerializer):
+    """Serializer for audit log of webhook deliveries."""
+    endpoint_name = serializers.CharField(source='endpoint.name', read_only=True)
+
+    class Meta:
+        model = WebhookDeliveryLog
+        fields = [
+            'id', 'endpoint', 'endpoint_name', 'event_type', 'attempt_number',
+            'http_status_code', 'response_body', 'latency_ms', 'success',
+            'error_message', 'created_at',
+        ]
+        read_only_fields = fields

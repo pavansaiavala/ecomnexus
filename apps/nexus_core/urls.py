@@ -10,6 +10,10 @@ from .views import (
     SecurityAlertViewSet,
     TenantSettingsViewSet,
     UserViewSet,
+    WebhookEndpointViewSet,
+    WorkflowExecutionViewSet,
+    WorkflowRuleVersionViewSet,
+    WorkflowRuleViewSet,
 )
 
 router = DefaultRouter()
@@ -23,5 +27,10 @@ router.register('audit-logs', AuditLogViewSet, basename='audit-log')
 router.register('permissions', PermissionViewSet, basename='permission')
 router.register('role-permissions', RolePermissionViewSet, basename='role-permission')
 router.register('security-alerts', SecurityAlertViewSet, basename='security-alert')
+# Phase 2: Workflow Automation
+router.register('workflow-rules', WorkflowRuleViewSet, basename='workflow-rule')
+router.register('workflow-rule-versions', WorkflowRuleVersionViewSet, basename='workflow-rule-version')
+router.register('workflow-executions', WorkflowExecutionViewSet, basename='workflow-execution')
+router.register('webhook-endpoints', WebhookEndpointViewSet, basename='webhook-endpoint')
 
 urlpatterns = router.urls

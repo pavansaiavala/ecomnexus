@@ -17,6 +17,11 @@ from .models import (
     TenantSettings,
     User,
     UserSession,
+    WebhookDeliveryLog,
+    WebhookEndpoint,
+    WorkflowExecution,
+    WorkflowRule,
+    WorkflowRuleVersion,
 )
 from .permissions import (
     IsITAdminOrAbove,
@@ -39,6 +44,11 @@ from .serializers import (
     TenantSettingsSerializer,
     UserSerializer,
     UserSessionSerializer,
+    WebhookDeliveryLogSerializer,
+    WebhookEndpointSerializer,
+    WorkflowExecutionSerializer,
+    WorkflowRuleSerializer,
+    WorkflowRuleVersionSerializer,
 )
 from .services.auth_service import AuthService
 from .services.invite_service import InviteService
@@ -644,3 +654,186 @@ class SecurityAlertViewSet(viewsets.ModelViewSet):
             update_kwargs['resolved_by'] = self.request.user
             update_kwargs['resolved_at'] = timezone.now()
         serializer.save(**update_kwargs)
+
+
+# ─────────────────────────────────────────────────────────────────
+# PHASE 2: Workflow Automation ViewSets
+# ─────────────────────────────────────────────────────────────────
+
+
+class WorkflowRuleViewSet(viewsets.ModelViewSet):
+    """
+    Manage workflow automation rules.
+
+    GET    /api/workflow-rules/           — list rules
+    POST   /api/workflow-rules/           — create rule
+    GET    /api/workflow-rules/:id/       — retrieve rule
+    PATCH  /api/workflow-rules/:id/       — update rule
+    DELETE /api/workflow-rules/:id/       — soft-delete rule
+    POST   /api/workflow-rules/:id/toggle/  — toggle is_active
+    POST   /api/workflow-rules/:id/test/  — dry-run rule against payload
+    """
+    serializer_class = WorkflowRuleSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['trigger_event', 'is_active']
+    search_fields = ['name', 'description']
+    ordering_fields = ['priority', 'created_at', 'execution_count']
+    ordering = ['priority']
+
+    def get_queryset(self):
+        return WorkflowRule.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
+        )
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(user=self.request.user)
+        AuditLog.objects.create(
+            tenant=self.request.nexus_tenant,
+            user=self.request.user,
+            action='DELETE',
+            model_name='WorkflowRule',
+            object_id=str(instance.pk),
+        )
+
+    @action(detail=True, methods=['post'], url_path='toggle')
+    def toggle(self, request, pk=None):
+        """Toggle WorkflowRule.is_active."""
+        rule = self.get_object()
+        rule.is_active = not rule.is_active
+        rule.save(update_fields=['is_active', 'updated_at'])
+        AuditLog.objects.create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='UPDATE',
+            model_name='WorkflowRule',
+            object_id=str(rule.pk),
+            after_json={'is_active': rule.is_active},
+        )
+        return Response({
+            'id': str(rule.id),
+            'is_active': rule.is_active,
+            'message': f'Rule {"activated" if rule.is_active else "deactivated"}.',
+        })
+
+    @action(detail=True, methods=['post'], url_path='test')
+    def test_rule(self, request, pk=None):
+        """
+        Dry-run a rule against a provided test payload.
+        Body: {payload: {...}}
+        Returns: {conditions_passed, actions_that_would_run}
+        Does NOT execute actions — evaluation only.
+        """
+        rule = self.get_object()
+        test_payload = request.data.get('payload', {})
+
+        from .services.condition_evaluator import ConditionEvaluator
+        conditions_passed = ConditionEvaluator.evaluate(
+            conditions=rule.conditions,
+            condition_logic=rule.condition_logic,
+            payload=test_payload,
+        )
+
+        return Response({
+            'rule_id': str(rule.id),
+            'rule_name': rule.name,
+            'conditions_passed': conditions_passed,
+            'conditions_evaluated': len(rule.conditions),
+            'actions_that_would_run': rule.actions if conditions_passed else [],
+            'condition_logic': rule.condition_logic,
+            'note': 'This is a dry-run. No actions were executed.',
+        })
+
+
+class WorkflowRuleVersionViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Audit trail of WorkflowRule changes.
+
+    GET /api/workflow-rule-versions/      — list versions
+    GET /api/workflow-rule-versions/:id/  — retrieve version with full snapshot
+    """
+    serializer_class = WorkflowRuleVersionSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['rule']
+    ordering = ['-version_number']
+
+    def get_queryset(self):
+        return WorkflowRuleVersion.objects.filter(
+            tenant=self.request.nexus_tenant,
+        ).select_related('rule')
+
+
+class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Immutable audit log of workflow rule executions.
+
+    GET /api/workflow-executions/     — list executions
+    GET /api/workflow-executions/:id/ — retrieve execution detail
+    """
+    serializer_class = WorkflowExecutionSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['trigger_event', 'conditions_passed', 'had_failures', 'rule']
+    search_fields = ['entity_id', 'trigger_event']
+    ordering = ['-created_at']
+
+    def get_queryset(self):
+        return WorkflowExecution.objects.filter(
+            tenant=self.request.nexus_tenant,
+        ).select_related('rule')
+
+
+class WebhookEndpointViewSet(viewsets.ModelViewSet):
+    """
+    Manage webhook endpoints for event delivery.
+
+    GET    /api/webhook-endpoints/        — list endpoints
+    POST   /api/webhook-endpoints/        — create endpoint
+    PATCH  /api/webhook-endpoints/:id/    — update endpoint
+    DELETE /api/webhook-endpoints/:id/    — soft-delete endpoint
+    GET    /api/webhook-endpoints/:id/logs/ — delivery logs for this endpoint
+    POST   /api/webhook-endpoints/:id/replay/ — re-enable disabled endpoint
+    """
+    serializer_class = WebhookEndpointSerializer
+    permission_classes = [IsITAdminOrAbove]
+    filterset_fields = ['is_active']
+    ordering = ['-created_at']
+
+    def get_queryset(self):
+        return WebhookEndpoint.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
+        )
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(user=self.request.user)
+
+    @action(detail=True, methods=['get'], url_path='logs')
+    def logs(self, request, pk=None):
+        """Return last 50 delivery attempts for this endpoint."""
+        endpoint = self.get_object()
+        qs = WebhookDeliveryLog.objects.filter(
+            tenant=request.nexus_tenant,
+            endpoint=endpoint,
+        ).order_by('-created_at')[:50]
+        serializer = WebhookDeliveryLogSerializer(qs, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='replay')
+    def replay(self, request, pk=None):
+        """Re-enable a disabled endpoint and reset failure counter."""
+        endpoint = self.get_object()
+        endpoint.consecutive_failure_count = 0
+        endpoint.is_active = True
+        endpoint.save(update_fields=[
+            'consecutive_failure_count', 'is_active', 'updated_at'
+        ])
+        return Response({
+            'message': f'Endpoint {endpoint.name} re-enabled.',
+            'consecutive_failure_count': 0,
+        })
