@@ -105,6 +105,7 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 MIDDLEWARE = [
     'django_tenants.middleware.main.TenantMainMiddleware',
     'apps.nexus_core.middleware.NexusTenantMiddleware',
+    'apps.nexus_core.services.rate_limit_middleware.RateLimitMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',

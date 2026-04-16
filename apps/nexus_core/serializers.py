@@ -5,10 +5,16 @@ from .models import (
     ApiKey,
     AuditLog,
     FeatureFlag,
+    MFABackupCode,
+    Permission,
     PluginConfig,
+    RolePermission,
+    SecurityAlert,
     Tenant,
     TenantSettings,
     User,
+    UserInvite,
+    UserSession,
 )
 
 
@@ -136,3 +142,58 @@ class AuditLogSerializer(serializers.ModelSerializer):
             'user_agent', 'created_at',
         ]
         read_only_fields = fields
+
+
+# ────────────────────────────────────────────────────────────────
+# PHASE 1: RBAC & Security Serializers
+# ────────────────────────────────────────────────────────────────
+
+class UserSessionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserSession
+        fields = [
+            'id', 'user', 'ip_address', 'user_agent', 'device_fingerprint',
+            'is_active', 'last_activity_at', 'expires_at', 'created_at',
+        ]
+        read_only_fields = fields
+
+
+class UserInviteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserInvite
+        fields = [
+            'id', 'tenant', 'email', 'role', 'invited_by', 'expires_at',
+            'accepted_at', 'is_active', 'created_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'invited_by', 'accepted_at', 'created_at']
+
+
+class PermissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Permission
+        fields = ['id', 'module', 'resource', 'action', 'codename', 'description']
+        read_only_fields = ['id', 'codename']
+
+
+class RolePermissionSerializer(serializers.ModelSerializer):
+    permission_codename = serializers.CharField(source='permission.codename', read_only=True)
+
+    class Meta:
+        model = RolePermission
+        fields = ['id', 'role', 'permission', 'permission_codename', 'granted', 'created_at']
+        read_only_fields = ['id', 'permission_codename', 'created_at']
+
+
+class SecurityAlertSerializer(serializers.ModelSerializer):
+    user_email = serializers.EmailField(source='user.email', read_only=True, default=None)
+
+    class Meta:
+        model = SecurityAlert
+        fields = [
+            'id', 'tenant', 'alert_type', 'severity', 'source_ip', 'user',
+            'user_email', 'details', 'status', 'resolved_by', 'resolved_at', 'created_at',
+        ]
+        read_only_fields = [
+            'id', 'tenant', 'alert_type', 'severity', 'source_ip', 'user',
+            'user_email', 'details', 'created_at',
+        ]

@@ -6,7 +6,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import ApiKey, AuditLog, FeatureFlag, PluginConfig, TenantSettings, User
+from .models import (
+    ApiKey,
+    AuditLog,
+    FeatureFlag,
+    Permission,
+    PluginConfig,
+    RolePermission,
+    SecurityAlert,
+    TenantSettings,
+    User,
+    UserSession,
+)
 from .permissions import (
     IsITAdminOrAbove,
     IsNexusAuthenticated,
@@ -20,11 +31,19 @@ from .serializers import (
     AuditLogSerializer,
     FeatureFlagSerializer,
     NexusTokenObtainPairSerializer,
+    PermissionSerializer,
     PluginConfigSerializer,
+    RolePermissionSerializer,
+    SecurityAlertSerializer,
     TenantSerializer,
     TenantSettingsSerializer,
     UserSerializer,
+    UserSessionSerializer,
 )
+from .services.auth_service import AuthService
+from .services.invite_service import InviteService
+from .services.mfa_service import MFAService
+from .services.security_service import SecurityService
 
 
 class NexusTokenObtainPairView(TokenObtainPairView):
@@ -229,3 +248,399 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         if date_to:
             qs = qs.filter(created_at__lte=date_to)
         return qs
+
+
+# ────────────────────────────────────────────────────────────────
+# PHASE 1: Auth & Security Views
+# ────────────────────────────────────────────────────────────────
+
+
+class InviteCreateView(APIView):
+    """
+    POST /api/auth/invite/
+    Body: {email, role}
+    Permission: IsOwnerOrSuperAdmin
+    Creates invite, sends email via nexus_notifications.
+    """
+    permission_classes = [IsOwnerOrSuperAdmin]
+
+    def post(self, request):
+        email = request.data.get('email', '').strip().lower()
+        role = request.data.get('role', 'READ_ONLY')
+
+        if not email:
+            return Response({'error': 'email is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        valid_roles = [c[0] for c in User.ROLE_CHOICES]
+        if role not in valid_roles:
+            return Response(
+                {'error': f'Invalid role. Valid options: {valid_roles}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        invite, raw_token = InviteService.create_invite(
+            tenant=request.nexus_tenant,
+            email=email,
+            role=role,
+            invited_by=request.user,
+        )
+
+        # Queue invite email
+        try:
+            from apps.nexus_notifications.tasks import send_notification
+            from apps.nexus_notifications.models import NotificationTemplate
+            template = NotificationTemplate.objects.filter(
+                tenant=request.nexus_tenant,
+                event_type='USER_INVITE',
+                channel='EMAIL',
+            ).first()
+            if template:
+                send_notification.delay(
+                    tenant_id=str(request.nexus_tenant.id),
+                    template_id=str(template.id),
+                    recipient_email=email,
+                    context={
+                        'invite_token': raw_token,
+                        'inviter_name': request.user.full_name,
+                        'role': role,
+                        'expires_hours': 72,
+                    },
+                )
+        except Exception:
+            pass  # Notification failure should not block invite creation
+
+        AuditLog.objects.create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='CREATE',
+            model_name='UserInvite',
+            object_id=str(invite.pk),
+            after_json={'email': email, 'role': role},
+        )
+
+        return Response({
+            'invite_id': str(invite.id),
+            'email': email,
+            'role': role,
+            'expires_at': invite.expires_at.isoformat(),
+            'message': 'Invite created. Email sent if notification template configured.',
+        }, status=status.HTTP_201_CREATED)
+
+
+class InviteAcceptView(APIView):
+    """
+    POST /api/auth/invite/accept/
+    Body: {token, password, first_name, last_name}
+    No authentication required — public endpoint for accepting invitations.
+    """
+    permission_classes = []
+    authentication_classes = []
+
+    def post(self, request):
+        token = request.data.get('token', '')
+        password = request.data.get('password', '')
+        first_name = request.data.get('first_name', '')
+        last_name = request.data.get('last_name', '')
+
+        if not all([token, password, first_name]):
+            return Response(
+                {'error': 'token, password, and first_name are required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(password) < 8:
+            return Response(
+                {'error': 'Password must be at least 8 characters'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user, error = InviteService.accept_invite(
+            raw_token=token,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+        )
+
+        if error:
+            error_messages = {
+                'INVALID_TOKEN': 'Invalid or expired invitation token.',
+                'TOKEN_EXPIRED': 'This invitation has expired. Please request a new one.',
+                'EMAIL_ALREADY_REGISTERED': 'This email address is already registered.',
+            }
+            return Response(
+                {'error': error_messages.get(error, error)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response({
+            'message': 'Account created successfully. You can now log in.',
+            'email': user.email,
+        }, status=status.HTTP_201_CREATED)
+
+
+class MFAEnrolView(APIView):
+    """
+    POST /api/auth/mfa/enrol/
+    Step 1: GET → returns secret + QR URI for authenticator app
+    Step 2: POST with {otp_code} to complete enrolment and get backup codes
+    """
+    permission_classes = [IsNexusAuthenticated]
+
+    def get(self, request):
+        """Return TOTP secret and QR URI for the authenticator app."""
+        if request.user.mfa_enabled:
+            return Response({'error': 'MFA is already enabled'}, status=status.HTTP_400_BAD_REQUEST)
+
+        secret = MFAService.generate_totp_secret()
+        qr_uri = MFAService.get_totp_uri(request.user, secret)
+
+        # Store pending secret in Redis temporarily (10-min TTL)
+        from django.core.cache import cache
+        cache.set(
+            f'mfa_pending:{request.user.id}',
+            secret,
+            timeout=600,
+        )
+
+        return Response({
+            'secret': secret,
+            'qr_uri': qr_uri,
+            'instructions': 'Scan the QR code with your authenticator app, then POST with otp_code to complete enrolment.',
+        })
+
+    def post(self, request):
+        """Complete enrolment by verifying the first OTP code."""
+        otp_code = request.data.get('otp_code', '')
+        if not otp_code:
+            return Response({'error': 'otp_code is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        from django.core.cache import cache
+        raw_secret = cache.get(f'mfa_pending:{request.user.id}')
+        if not raw_secret:
+            return Response(
+                {'error': 'No pending MFA enrolment found. Start with a GET request.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        success, result = MFAService.enrol_mfa(request.user, otp_code, raw_secret)
+        if not success:
+            return Response({'error': 'Invalid OTP code. Please try again.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        cache.delete(f'mfa_pending:{request.user.id}')
+
+        AuditLog.objects.create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='UPDATE',
+            model_name='User',
+            object_id=str(request.user.pk),
+            after_json={'mfa_enabled': True},
+        )
+
+        return Response({
+            'message': 'MFA enabled successfully.',
+            'backup_codes': result,
+            'warning': 'Save these backup codes securely. Each can only be used once and they will not be shown again.',
+        })
+
+
+class MFADisableView(APIView):
+    """DELETE /api/auth/mfa/ — Disable MFA. Requires OTP verification."""
+    permission_classes = [IsNexusAuthenticated]
+
+    def delete(self, request):
+        if not request.user.mfa_enabled:
+            return Response({'error': 'MFA is not enabled'}, status=status.HTTP_400_BAD_REQUEST)
+
+        otp_code = request.data.get('otp_code', '')
+        if not otp_code:
+            return Response({'error': 'otp_code is required to disable MFA'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not MFAService.verify_totp(request.user, otp_code):
+            return Response({'error': 'Invalid OTP code'}, status=status.HTTP_400_BAD_REQUEST)
+
+        MFAService.disable_mfa(request.user)
+
+        AuditLog.objects.create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='UPDATE',
+            model_name='User',
+            object_id=str(request.user.pk),
+            after_json={'mfa_enabled': False},
+        )
+
+        return Response({'message': 'MFA disabled successfully.'})
+
+
+class PasswordChangeView(APIView):
+    """
+    POST /api/auth/password/change/
+    Body: {current_password, new_password, new_password_confirm}
+    On success: revoke all other sessions (force re-login on all devices).
+    """
+    permission_classes = [IsNexusAuthenticated]
+
+    def post(self, request):
+        current = request.data.get('current_password', '')
+        new_pw = request.data.get('new_password', '')
+        confirm = request.data.get('new_password_confirm', '')
+
+        if not all([current, new_pw, confirm]):
+            return Response(
+                {'error': 'current_password, new_password, and new_password_confirm are required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if new_pw != confirm:
+            return Response({'error': 'new_password and new_password_confirm do not match'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if len(new_pw) < 8:
+            return Response({'error': 'Password must be at least 8 characters'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not request.user.check_password(current):
+            return Response({'error': 'Current password is incorrect'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if current == new_pw:
+            return Response({'error': 'New password must be different from current password'}, status=status.HTTP_400_BAD_REQUEST)
+
+        request.user.set_password(new_pw)
+        request.user.password_changed_at = timezone.now()
+        request.user.save(update_fields=['password', 'password_changed_at', 'updated_at'])
+
+        # Revoke all other sessions
+        AuthService.revoke_all_sessions(request.user, reason='PASSWORD_CHANGE')
+
+        AuditLog.objects.create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='UPDATE',
+            model_name='User',
+            object_id=str(request.user.pk),
+            after_json={'password_changed': True},
+        )
+
+        return Response({'message': 'Password changed successfully. All other sessions have been revoked.'})
+
+
+class SessionListView(APIView):
+    """GET /api/auth/sessions/ — List current user's active sessions."""
+    permission_classes = [IsNexusAuthenticated]
+
+    def get(self, request):
+        sessions = UserSession.objects.filter(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            is_active=True,
+        ).order_by('-last_activity_at')
+        serializer = UserSessionSerializer(sessions, many=True)
+        return Response(serializer.data)
+
+    def delete(self, request):
+        """DELETE /api/auth/sessions/ — Revoke all sessions (logout everywhere)."""
+        AuthService.revoke_all_sessions(request.user, reason='LOGOUT')
+        AuditLog.objects.create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='LOGOUT',
+            model_name='UserSession',
+            object_id=str(request.user.pk),
+            after_json={'revoked_all': True},
+        )
+        return Response({'message': 'All sessions revoked.'})
+
+
+class SessionRevokeView(APIView):
+    """DELETE /api/auth/sessions/:session_id/ — Revoke a specific session."""
+    permission_classes = [IsNexusAuthenticated]
+
+    def delete(self, request, session_id):
+        try:
+            session = UserSession.objects.get(
+                id=session_id,
+                tenant=request.nexus_tenant,
+                user=request.user,
+                is_active=True,
+            )
+        except UserSession.DoesNotExist:
+            return Response({'error': 'Session not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        session.revoke(reason='LOGOUT')
+        return Response({'message': 'Session revoked.'})
+
+
+class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
+    """GET /api/permissions/ — List all permissions. Read-only."""
+    serializer_class = PermissionSerializer
+    permission_classes = [IsOwnerOrSuperAdmin]
+
+    def get_queryset(self):
+        qs = Permission.objects.filter(tenant=self.request.nexus_tenant)
+        module = self.request.query_params.get('module')
+        if module:
+            qs = qs.filter(module=module)
+        return qs
+
+
+class RolePermissionViewSet(viewsets.ModelViewSet):
+    """
+    GET/POST /api/role-permissions/
+    PATCH /api/role-permissions/:id/
+    Manage which roles have which permissions.
+    On any change, invalidate the permission cache for affected role.
+    """
+    serializer_class = RolePermissionSerializer
+    permission_classes = [IsOwnerOrSuperAdmin]
+    filterset_fields = ['role', 'permission', 'granted']
+
+    def get_queryset(self):
+        return RolePermission.objects.filter(
+            tenant=self.request.nexus_tenant,
+        ).select_related('permission')
+
+    def perform_create(self, serializer):
+        obj = serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
+        )
+        AuthService.invalidate_permission_cache(
+            self.request.nexus_tenant.id, obj.role
+        )
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        AuthService.invalidate_permission_cache(
+            self.request.nexus_tenant.id, obj.role
+        )
+
+    def perform_destroy(self, instance):
+        role = instance.role
+        instance.soft_delete(user=self.request.user)
+        AuthService.invalidate_permission_cache(
+            self.request.nexus_tenant.id, role
+        )
+
+
+class SecurityAlertViewSet(viewsets.ModelViewSet):
+    """
+    GET /api/security-alerts/ — List security alerts.
+    PATCH /api/security-alerts/:id/ — Update status (resolve/investigate).
+    """
+    serializer_class = SecurityAlertSerializer
+    permission_classes = [IsOwnerOrSuperAdmin]
+    filterset_fields = ['alert_type', 'severity', 'status']
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        return SecurityAlert.objects.filter(
+            tenant=self.request.nexus_tenant,
+        ).select_related('user', 'resolved_by').order_by('-created_at')
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        new_status = serializer.validated_data.get('status')
+        update_kwargs = {}
+        if new_status == 'RESOLVED' and not instance.resolved_at:
+            update_kwargs['resolved_by'] = self.request.user
+            update_kwargs['resolved_at'] = timezone.now()
+        serializer.save(**update_kwargs)

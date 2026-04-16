@@ -7,6 +7,7 @@ class Customer(NexusBaseModel):
     RFM_SEGMENT_CHOICES = [
         ('CHAMPION', 'Champion'),
         ('LOYAL', 'Loyal'),
+        ('POTENTIAL', 'Potential'),
         ('AT_RISK', 'At Risk'),
         ('LOST', 'Lost'),
         ('NEW', 'New'),

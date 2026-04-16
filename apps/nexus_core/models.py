@@ -37,6 +37,15 @@ class Tenant(TenantMixin):
     timezone = models.CharField(max_length=100, default='Asia/Kolkata')
     currency = models.CharField(max_length=3, default='INR')
     auto_create_schema = models.BooleanField(default=True)
+    # Phase 1: Tenancy Extension
+    plan_overrides = models.JSONField(default=dict, blank=True)
+    brand_logo_url = models.URLField(max_length=1000, blank=True)
+    brand_primary_color = models.CharField(max_length=7, blank=True)
+    platform_name_override = models.CharField(max_length=100, blank=True)
+    email_from_name = models.CharField(max_length=100, blank=True, default='')
+    max_users = models.IntegerField(default=5)
+    max_skus = models.IntegerField(default=500)
+    max_orders_per_month = models.IntegerField(default=1000)
 
     class Meta:
         app_label = 'nexus_core'
@@ -142,6 +151,19 @@ class User(AbstractBaseUser, PermissionsMixin):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     last_login_at = models.DateTimeField(null=True, blank=True)
+    # Phase 1: RBAC & Security
+    status = models.CharField(
+        max_length=20,
+        choices=[('ACTIVE', 'Active'), ('INACTIVE', 'Inactive'), ('LOCKED', 'Locked'), ('INVITED', 'Invited')],
+        default='ACTIVE',
+    )
+    invite_token_hash = models.CharField(max_length=128, blank=True)
+    invite_expires_at = models.DateTimeField(null=True, blank=True)
+    mfa_enabled = models.BooleanField(default=False)
+    mfa_secret_encrypted = models.TextField(blank=True)
+    failed_login_count = models.IntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    password_changed_at = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['first_name']
@@ -374,3 +396,323 @@ class AuditLog(models.Model):
 
     def delete(self, *args, **kwargs):
         raise IntegrityError("AuditLog records are immutable and cannot be deleted.")
+
+
+# ──────────────────────────────────────────────────────────────────
+# PHASE 1: RBAC, Security Hardening & Tenancy Extension
+# ──────────────────────────────────────────────────────────────────
+
+
+# ─── Permission ──────────────────────────────────────────────────
+
+class Permission(NexusBaseModel):
+    """
+    DB-driven permission registry. Seeded by management command.
+    One row per module × resource × action combination.
+    """
+    MODULE_CHOICES = [
+        ('orders', 'Orders'),
+        ('inventory', 'Inventory'),
+        ('wms', 'Warehouse Management'),
+        ('logistics', 'Logistics'),
+        ('returns', 'Returns & QC'),
+        ('payments', 'Payments'),
+        ('customers', 'Customers'),
+        ('vendors', 'Vendors'),
+        ('b2b', 'B2B'),
+        ('settings', 'Settings'),
+        ('users', 'Users'),
+        ('reports', 'Reports'),
+        ('integrations', 'Integrations'),
+        ('promotions', 'Promotions'),
+        ('storefront', 'Storefront'),
+        ('audit_logs', 'Audit Logs'),
+        ('procurement', 'Procurement'),
+        ('finance', 'Finance'),
+        ('notifications', 'Notifications'),
+        ('workflow', 'Workflow'),
+        ('zeron', 'AI / Zeron'),
+        ('api_keys', 'API Keys'),
+        ('plugins', 'Plugins'),
+        ('security', 'Security'),
+    ]
+    ACTION_CHOICES = [
+        ('read', 'Read'),
+        ('create', 'Create'),
+        ('update', 'Update'),
+        ('delete', 'Delete'),
+        ('approve', 'Approve'),
+        ('export', 'Export'),
+        ('configure', 'Configure'),
+    ]
+
+    module = models.CharField(max_length=50, choices=MODULE_CHOICES)
+    resource = models.CharField(max_length=100)      # e.g. 'order', 'sku', 'carrier'
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    description = models.CharField(max_length=255, blank=True)
+    codename = models.CharField(max_length=100)      # e.g. 'orders.order.read' — auto-computed
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'codename')
+        indexes = [
+            models.Index(fields=['tenant', 'module']),
+        ]
+
+    def save(self, *args, **kwargs):
+        self.codename = f'{self.module}.{self.resource}.{self.action}'
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.codename
+
+
+# ─── RolePermission ──────────────────────────────────────────────
+
+class RolePermission(NexusBaseModel):
+    """
+    Maps a role string to a Permission. Replaces hardcoded permission
+    classes with DB-driven grants.
+    One row = one role has (or explicitly does not have) one permission.
+    """
+    role = models.CharField(
+        max_length=50,
+        choices=User.ROLE_CHOICES,
+        db_index=True,
+    )
+    permission = models.ForeignKey(
+        Permission,
+        on_delete=models.CASCADE,
+        related_name='role_assignments',
+    )
+    granted = models.BooleanField(default=True)   # False = explicit deny
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'role', 'permission')
+        indexes = [
+            models.Index(fields=['tenant', 'role']),
+        ]
+
+    def __str__(self):
+        verb = 'GRANT' if self.granted else 'DENY'
+        return f'{self.role} → {verb} → {self.permission.codename}'
+
+
+# ─── UserSession ─────────────────────────────────────────────────
+
+class UserSession(NexusBaseModel):
+    """
+    Tracks all active JWT sessions for a user.
+    On logout or revocation, is_active is set to False and the JWT is
+    blacklisted in Redis. Concurrent session limit enforced at login.
+    """
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='sessions',
+    )
+    access_token_hash = models.CharField(max_length=128, db_index=True)
+    refresh_token_hash = models.CharField(max_length=128, db_index=True)
+    device_fingerprint = models.CharField(max_length=255, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=500, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.CharField(
+        max_length=50,
+        blank=True,
+        choices=[
+            ('LOGOUT', 'Logout'),
+            ('PASSWORD_CHANGE', 'Password Change'),
+            ('ADMIN_REVOKE', 'Admin Revocation'),
+            ('SECURITY_ALERT', 'Security Alert'),
+            ('SESSION_LIMIT', 'Concurrent Session Limit'),
+        ]
+    )
+    last_activity_at = models.DateTimeField(auto_now=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['tenant', 'user', 'is_active']),
+            models.Index(fields=['access_token_hash']),
+        ]
+
+    def __str__(self):
+        return f'Session {str(self.id)[:8]} for {self.user.email} ({"active" if self.is_active else "revoked"})'
+
+    def revoke(self, reason='LOGOUT'):
+        """Revoke this session and add token to Redis blacklist."""
+        from django.core.cache import cache
+        from django.utils import timezone
+        self.is_active = False
+        self.revoked_at = timezone.now()
+        self.revoked_reason = reason
+        self.save(update_fields=['is_active', 'revoked_at', 'revoked_reason', 'updated_at'])
+        # Blacklist in Redis for remaining token TTL
+        cache.set(
+            f'token_blacklist:{self.access_token_hash}',
+            '1',
+            timeout=int((self.expires_at - timezone.now()).total_seconds()) + 60,
+        )
+
+
+# ─── UserInvite ──────────────────────────────────────────────────
+
+class UserInvite(NexusBaseModel):
+    """
+    Email-based invite system. Token is a URL-safe secret shown ONCE
+    in the invite email. Stored as SHA-256 hash.
+    """
+    email = models.EmailField(db_index=True)
+    role = models.CharField(max_length=50, choices=User.ROLE_CHOICES, default='READ_ONLY')
+    invited_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sent_invites',
+    )
+    token_hash = models.CharField(max_length=128, db_index=True)
+    expires_at = models.DateTimeField()           # created_at + 72 hours
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='accepted_invites',
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['tenant', 'email', 'is_active']),
+        ]
+
+    @property
+    def is_expired(self):
+        from django.utils import timezone
+        return timezone.now() > self.expires_at
+
+    def __str__(self):
+        status = 'accepted' if self.accepted_at else ('expired' if self.is_expired else 'pending')
+        return f'Invite for {self.email} ({status})'
+
+
+# ─── MFABackupCode ──────────────────────────────────────────────
+
+class MFABackupCode(NexusBaseModel):
+    """
+    Single-use MFA backup codes. 8 codes generated on MFA enrolment.
+    Each code stored as SHA-256 hash. Used codes are soft-deleted.
+    """
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='mfa_backup_codes',
+    )
+    code_hash = models.CharField(max_length=128, db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['user', 'is_deleted']),
+        ]
+
+    def __str__(self):
+        return f'Backup code for {self.user.email} ({"used" if self.used_at else "unused"})'
+
+
+# ─── SecurityAlert ──────────────────────────────────────────────
+
+class SecurityAlert(NexusBaseModel):
+    """
+    Security incidents detected by the platform. Fed into security dashboard.
+    Written by: login failure monitor, anomaly detector, rate limit breaches.
+    """
+    ALERT_TYPE_CHOICES = [
+        ('BRUTE_FORCE', 'Brute Force Login Attempt'),
+        ('ACCOUNT_LOCKED', 'Account Locked'),
+        ('SUSPICIOUS_IP', 'Suspicious IP Activity'),
+        ('CONCURRENT_SESSION_LIMIT', 'Concurrent Session Limit Exceeded'),
+        ('MFA_BYPASS_ATTEMPT', 'MFA Bypass Attempt'),
+        ('API_KEY_ABUSE', 'API Key Abuse'),
+        ('RATE_LIMIT_EXCEEDED', 'Rate Limit Exceeded'),
+        ('PRIVILEGE_ESCALATION', 'Privilege Escalation Attempt'),
+        ('DATA_EXPORT_ANOMALY', 'Unusual Data Export'),
+        ('UNKNOWN', 'Unknown'),
+    ]
+    SEVERITY_CHOICES = [
+        ('LOW', 'Low'),
+        ('MEDIUM', 'Medium'),
+        ('HIGH', 'High'),
+        ('CRITICAL', 'Critical'),
+    ]
+    STATUS_CHOICES = [
+        ('OPEN', 'Open'),
+        ('INVESTIGATING', 'Investigating'),
+        ('RESOLVED', 'Resolved'),
+        ('FALSE_POSITIVE', 'False Positive'),
+    ]
+
+    alert_type = models.CharField(max_length=50, choices=ALERT_TYPE_CHOICES, db_index=True)
+    severity = models.CharField(max_length=10, choices=SEVERITY_CHOICES, default='MEDIUM')
+    source_ip = models.GenericIPAddressField(null=True, blank=True)
+    user = models.ForeignKey(
+        User, null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='security_alerts',
+    )
+    details = models.JSONField(default=dict)     # flexible metadata per alert type
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='OPEN')
+    resolved_by = models.ForeignKey(
+        User, null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='resolved_alerts',
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['tenant', 'status', 'severity']),
+            models.Index(fields=['tenant', 'alert_type', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f'{self.alert_type} [{self.severity}] — {self.status}'
+
+
+# ─── SubscriptionPlan ───────────────────────────────────────────
+
+class SubscriptionPlan(NexusBaseModel):
+    """
+    Platform-level plan definition. Not tenant-scoped to data, but each
+    tenant references a plan. Stored in the public schema.
+    """
+    PLAN_CHOICES = [
+        ('STARTER', 'Starter'),
+        ('GROWTH', 'Growth'),
+        ('BUSINESS', 'Business'),
+        ('ENTERPRISE', 'Enterprise'),
+    ]
+
+    plan_code = models.CharField(max_length=50, choices=PLAN_CHOICES, unique=True)
+    display_name = models.CharField(max_length=100)
+    max_users = models.IntegerField(default=5)
+    max_skus = models.IntegerField(default=500)
+    max_orders_per_month = models.IntegerField(default=1000)
+    features = models.JSONField(default=dict)    # feature_flag_name → bool
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+
+    def __str__(self):
+        return f'{self.display_name} ({self.plan_code})'
