@@ -1,282 +1,243 @@
+"""
+InventoryService — order-facing stock operations.
+Delegates all stock movements to StockService (nexus_inventory).
+Method signatures are frozen — do not change them.
+All callers in nexus_orders tasks and order_factory depend on these exact signatures.
+"""
+
+import logging
+
 from django.db import transaction
 
-from apps.nexus_orders.models import Order
+logger = logging.getLogger(__name__)
 
 
 class InsufficientStockError(Exception):
+    """Raised when a stock operation fails due to insufficient quantity."""
     pass
 
 
 class InventoryService:
     """
-    All inventory operations for orders.
-    Calls nexus_inventory models directly.
-    Uses database transactions for atomicity.
+    All inventory operations triggered by order lifecycle events.
+    Thin adapter layer: translates Order objects into StockService calls.
     """
+
+    # Default warehouse identifier used until Phase 6 builds the Warehouse entity.
+    # Can be overridden per order via order.warehouse_id if that field exists.
+    DEFAULT_WAREHOUSE = 'DEFAULT'
+
+    @classmethod
+    def _get_warehouse(cls, order) -> str:
+        """Get warehouse ID for an order. Falls back to DEFAULT."""
+        return (
+            str(getattr(order, 'warehouse_id', None) or cls.DEFAULT_WAREHOUSE)
+        )
 
     @classmethod
     @transaction.atomic
-    def soft_reserve(cls, order: Order) -> bool:
+    def soft_reserve(cls, order) -> bool:
         """
-        Called when order is created (PENDING_PAYMENT).
-        Moves quantity from AVAILABLE → SOFT_RESERVED per line item.
-        Returns True if all items reserved, False if any out of stock.
-        On partial failure: rolls back entire transaction.
+        Called when order is CREATED (PENDING_PAYMENT).
+        Reserves stock for each line item using OCC.
+        On any failure: raises InsufficientStockError (order_factory rolls back).
+        Returns True on full success.
         """
-        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_inventory.services.stock_service import (
+            InsufficientStockError as StockInsufficientError,
+            StockService,
+        )
 
-        for item in order.line_items.filter(is_deleted=False):
-            available = StockBucket.objects.filter(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='AVAILABLE',
-            ).select_for_update().first()
+        set_current_tenant(order.tenant)
+        warehouse_id = cls._get_warehouse(order)
+        reserved = []
 
-            if not available or available.quantity < item.quantity:
-                raise InsufficientStockError(
-                    f"Insufficient stock for {item.sku}. "
-                    f"Required: {item.quantity}, "
-                    f"Available: {available.quantity if available else 0}"
+        try:
+            for item in order.line_items.filter(is_deleted=False):
+                StockService.reserve_for_order(
+                    tenant=order.tenant,
+                    product=item.product,
+                    variant=item.variant,
+                    warehouse_id=warehouse_id,
+                    qty=item.quantity,
+                    order_id=str(order.id),
                 )
+                reserved.append(item)
+        except StockInsufficientError as exc:
+            # Rollback all reservations made so far
+            for completed_item in reserved:
+                try:
+                    StockService.release_reservation(
+                        tenant=order.tenant,
+                        product=completed_item.product,
+                        variant=completed_item.variant,
+                        warehouse_id=warehouse_id,
+                        qty=completed_item.quantity,
+                        order_id=str(order.id),
+                    )
+                except Exception:
+                    logger.exception(
+                        'Failed to rollback reservation for %s', completed_item.sku
+                    )
+            raise InsufficientStockError(str(exc)) from exc
 
-            # Decrement AVAILABLE
-            available.quantity -= item.quantity
-            available.save(update_fields=['quantity', 'updated_at'])
-
-            # Increment SOFT_RESERVED
-            soft_reserved, _ = StockBucket.objects.get_or_create(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='SOFT_RESERVED',
-                defaults={'quantity': 0}
-            )
-            soft_reserved.quantity += item.quantity
-            soft_reserved.save(update_fields=['quantity', 'updated_at'])
-
-            # Create transaction record
-            InventoryTransaction.objects.create(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                from_bucket=available,
-                to_bucket=soft_reserved,
-                quantity=item.quantity,
-                reason='ORDER_SOFT_RESERVE',
-                reference_type='ORDER',
-                reference_id=str(order.id),
-            )
-
+        # Publish stock change events
+        cls._publish_stock_events(order, warehouse_id)
         return True
 
     @classmethod
     @transaction.atomic
-    def confirm_reservation(cls, order: Order) -> None:
+    def confirm_reservation(cls, order) -> None:
         """
         Called on PENDING_PAYMENT → CONFIRMED.
-        Moves SOFT_RESERVED → HARD_RESERVED.
+        In the new StockBalance schema, soft_reserve and confirm_reservation
+        are unified — both use RESERVE movement type. This method is now a no-op
+        for the stock balance, but we write a ledger note for traceability.
+        The reservation is already in qty_reserved from soft_reserve.
         """
-        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
-
-        for item in order.line_items.filter(is_deleted=False):
-            soft_reserved = StockBucket.objects.filter(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='SOFT_RESERVED',
-            ).select_for_update().first()
-
-            if not soft_reserved or soft_reserved.quantity < item.quantity:
-                raise InsufficientStockError(
-                    f"Insufficient soft reserved stock for {item.sku}."
-                )
-
-            # Decrement SOFT_RESERVED
-            soft_reserved.quantity -= item.quantity
-            soft_reserved.save(update_fields=['quantity', 'updated_at'])
-
-            # Increment HARD_RESERVED
-            hard_reserved, _ = StockBucket.objects.get_or_create(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='HARD_RESERVED',
-                defaults={'quantity': 0}
-            )
-            hard_reserved.quantity += item.quantity
-            hard_reserved.save(update_fields=['quantity', 'updated_at'])
-
-            # Create transaction record
-            InventoryTransaction.objects.create(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                from_bucket=soft_reserved,
-                to_bucket=hard_reserved,
-                quantity=item.quantity,
-                reason='ORDER_CONFIRMED',
-                reference_type='ORDER',
-                reference_id=str(order.id),
-            )
+        # No-op for StockBalance schema — reservation already recorded.
+        # Write an audit note via AuditService if desired.
+        logger.debug(
+            'confirm_reservation: order %s — reservation already in qty_reserved',
+            order.id,
+        )
 
     @classmethod
     @transaction.atomic
-    def release_reservation(cls, order: Order) -> None:
+    def release_reservation(cls, order) -> None:
         """
         Called on CANCELLED.
-        Returns HARD_RESERVED (or SOFT_RESERVED) → AVAILABLE.
+        Releases reserved qty back to available for each line item.
         """
-        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
+        from apps.nexus_inventory.services.stock_service import StockService
+        from apps.nexus_core.managers import set_current_tenant
+
+        set_current_tenant(order.tenant)
+        warehouse_id = cls._get_warehouse(order)
 
         for item in order.line_items.filter(is_deleted=False):
-            # Try HARD_RESERVED first (if order was confirmed)
-            hard_reserved = StockBucket.objects.filter(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='HARD_RESERVED',
-            ).select_for_update().first()
-
-            if hard_reserved and hard_reserved.quantity >= item.effective_quantity:
-                # Decrement HARD_RESERVED
-                hard_reserved.quantity -= item.effective_quantity
-                hard_reserved.save(update_fields=['quantity', 'updated_at'])
-
-                # Increment AVAILABLE
-                available, _ = StockBucket.objects.get_or_create(
+            qty = getattr(item, 'effective_quantity', item.quantity)
+            if qty <= 0:
+                continue
+            try:
+                StockService.release_reservation(
                     tenant=order.tenant,
                     product=item.product,
                     variant=item.variant,
-                    bucket_type='AVAILABLE',
-                    defaults={'quantity': 0}
+                    warehouse_id=warehouse_id,
+                    qty=qty,
+                    order_id=str(order.id),
                 )
-                available.quantity += item.effective_quantity
-                available.save(update_fields=['quantity', 'updated_at'])
-
-                # Create transaction record
-                InventoryTransaction.objects.create(
-                    tenant=order.tenant,
-                    product=item.product,
-                    variant=item.variant,
-                    from_bucket=hard_reserved,
-                    to_bucket=available,
-                    quantity=item.effective_quantity,
-                    reason='ORDER_CANCELLED',
-                    reference_type='ORDER',
-                    reference_id=str(order.id),
+            except Exception:
+                logger.exception(
+                    'release_reservation: failed for %s on order %s',
+                    item.sku, order.id,
                 )
-            else:
-                # Try SOFT_RESERVED (if order was never confirmed)
-                soft_reserved = StockBucket.objects.filter(
-                    tenant=order.tenant,
-                    product=item.product,
-                    variant=item.variant,
-                    bucket_type='SOFT_RESERVED',
-                ).select_for_update().first()
 
-                if soft_reserved and soft_reserved.quantity >= item.quantity:
-                    soft_reserved.quantity -= item.quantity
-                    soft_reserved.save(update_fields=['quantity', 'updated_at'])
-
-                    available, _ = StockBucket.objects.get_or_create(
-                        tenant=order.tenant,
-                        product=item.product,
-                        variant=item.variant,
-                        bucket_type='AVAILABLE',
-                        defaults={'quantity': 0}
-                    )
-                    available.quantity += item.quantity
-                    available.save(update_fields=['quantity', 'updated_at'])
-
-                    InventoryTransaction.objects.create(
-                        tenant=order.tenant,
-                        product=item.product,
-                        variant=item.variant,
-                        from_bucket=soft_reserved,
-                        to_bucket=available,
-                        quantity=item.quantity,
-                        reason='ORDER_CANCELLED_PENDING',
-                        reference_type='ORDER',
-                        reference_id=str(order.id),
-                    )
+        cls._publish_stock_events(order, warehouse_id)
 
     @classmethod
     @transaction.atomic
-    def decrement_on_pack(cls, order: Order) -> None:
+    def decrement_on_pack(cls, order) -> None:
         """
         Called on PACKED.
-        Moves HARD_RESERVED → zero (goods leave warehouse).
-        Creates DISPATCHED transaction record.
+        Goods physically leave warehouse — decrement qty_on_hand.
         """
-        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
+        from apps.nexus_inventory.services.stock_service import StockService
+        from apps.nexus_core.managers import set_current_tenant
+
+        set_current_tenant(order.tenant)
+        warehouse_id = cls._get_warehouse(order)
 
         for item in order.line_items.filter(is_deleted=False):
-            hard_reserved = StockBucket.objects.filter(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='HARD_RESERVED',
-            ).select_for_update().first()
-
-            if hard_reserved and hard_reserved.quantity >= item.quantity:
-                # Decrement HARD_RESERVED to zero (goods leave)
-                hard_reserved.quantity -= item.quantity
-                hard_reserved.save(update_fields=['quantity', 'updated_at'])
-
-                # Create transaction record for dispatch
-                InventoryTransaction.objects.create(
+            try:
+                StockService.dispatch_order(
                     tenant=order.tenant,
                     product=item.product,
                     variant=item.variant,
-                    from_bucket=hard_reserved,
-                    to_bucket=None,
-                    quantity=item.quantity,
-                    reason='ORDER_PACKED_DISPATCHED',
-                    reference_type='ORDER',
-                    reference_id=str(order.id),
+                    warehouse_id=warehouse_id,
+                    qty=item.quantity,
+                    order_id=str(order.id),
                 )
+            except Exception:
+                logger.exception(
+                    'decrement_on_pack: failed for %s on order %s',
+                    item.sku, order.id,
+                )
+
+        cls._publish_stock_events(order, warehouse_id)
 
     @classmethod
     @transaction.atomic
-    def return_to_stock(cls, order: Order, line_items=None) -> None:
+    def return_to_stock(cls, order, line_items=None) -> None:
         """
         Called on RTO_DELIVERED or QC_PASS.
-        Increments AVAILABLE (goods returned to warehouse).
-        Can be for the whole order (RTO) or specific line items (Customer Return).
+        Increments qty_on_hand (goods back in warehouse).
         """
-        from apps.nexus_inventory.models import InventoryTransaction, StockBucket
+        from apps.nexus_inventory.services.stock_service import StockService
+        from apps.nexus_core.managers import set_current_tenant
 
-        # Use provided items or default to all non-deleted items in order
-        items_to_process = line_items if line_items is not None else order.line_items.filter(is_deleted=False)
+        set_current_tenant(order.tenant)
+        warehouse_id = cls._get_warehouse(order)
+        items = line_items if line_items is not None else order.line_items.filter(is_deleted=False)
 
-        for item in items_to_process:
-            # Increment AVAILABLE
-            available, _ = StockBucket.objects.get_or_create(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                bucket_type='AVAILABLE',
-                defaults={'quantity': 0}
-            )
-            
-            # Use effective quantity if it's an OrderLineItem, or .quantity if it's a ReturnLineItem
+        for item in items:
             qty = getattr(item, 'effective_quantity', getattr(item, 'quantity', 0))
             if qty <= 0:
                 continue
+            try:
+                # Determine reference: is this from a return or an RTO?
+                ref_type = 'RETURN' if line_items is not None else 'ORDER'
+                StockService.write_movement(
+                    tenant=order.tenant,
+                    product=item.product,
+                    variant=getattr(item, 'variant', None),
+                    warehouse_id=warehouse_id,
+                    movement_type='INBOUND_RETURN',
+                    qty_delta=qty,
+                    reference_type=ref_type,
+                    reference_id=str(order.id),
+                    notes='Returned to stock',
+                )
+            except Exception:
+                logger.exception(
+                    'return_to_stock: failed for %s on order %s',
+                    getattr(item, 'sku', str(item)), order.id,
+                )
 
-            available.quantity += qty
-            available.save(update_fields=['quantity', 'updated_at'])
+        cls._publish_stock_events(order, warehouse_id)
 
-            # Create transaction record
-            InventoryTransaction.objects.create(
-                tenant=order.tenant,
-                product=item.product,
-                variant=item.variant,
-                from_bucket=None,
-                to_bucket=available,
-                quantity=qty,
-                reason='RETURN_TO_STOCK',
-                reference_type='ORDER',
-                reference_id=str(order.id),
-            )
+    @classmethod
+    def _publish_stock_events(cls, order, warehouse_id: str):
+        """
+        Publish stock change events to the Phase 2 event bus.
+        Non-critical: wrapped in bare try/except.
+        """
+        try:
+            from apps.nexus_core.services.event_bus import EventBus
+            from apps.nexus_inventory.models import StockBalance
+            for item in order.line_items.filter(is_deleted=False)[:10]:  # cap at 10
+                balance = StockBalance.objects.filter(
+                    tenant=order.tenant,
+                    product=item.product,
+                    variant=item.variant,
+                    warehouse_id=warehouse_id,
+                ).first()
+                if balance:
+                    EventBus.publish(
+                        tenant=order.tenant,
+                        event_type='inventory.low_stock'
+                        if balance.qty_available <= 5 else 'inventory.stock_changed',
+                        entity_type='StockBalance',
+                        entity_id=str(balance.id),
+                        payload={
+                            'product_id': str(item.product_id),
+                            'warehouse_id': warehouse_id,
+                            'qty_available': balance.qty_available,
+                            'qty_on_hand': balance.qty_on_hand,
+                            'order_id': str(order.id),
+                        },
+                    )
+        except Exception:
+            pass

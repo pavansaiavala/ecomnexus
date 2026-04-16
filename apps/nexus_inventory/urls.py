@@ -1,10 +1,15 @@
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    ChannelInventoryRuleViewSet,
     InventoryTransactionViewSet,
     PlatformInventoryViewSet,
     PlatformThresholdViewSet,
+    ReorderRuleViewSet,
+    StockAdjustmentView,
+    StockBalanceViewSet,
     StockBucketViewSet,
+    StockLedgerViewSet,
     TransferOrderViewSet,
 )
 
@@ -14,5 +19,12 @@ router.register('platform-inventory', PlatformInventoryViewSet, basename='platfo
 router.register('inventory-transactions', InventoryTransactionViewSet, basename='inventory-transaction')
 router.register('transfer-orders', TransferOrderViewSet, basename='transfer-order')
 router.register('platform-thresholds', PlatformThresholdViewSet, basename='platform-threshold')
+
+# Phase 4: New schema
+router.register('stock-balances', StockBalanceViewSet, basename='stock-balance')
+router.register('stock-ledger', StockLedgerViewSet, basename='stock-ledger')
+router.register('adjustments', StockAdjustmentView, basename='stock-adjustment')
+router.register('reorder-rules', ReorderRuleViewSet, basename='reorder-rule')
+router.register('channel-rules', ChannelInventoryRuleViewSet, basename='channel-rule')
 
 urlpatterns = router.urls

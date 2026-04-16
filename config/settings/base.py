@@ -233,6 +233,16 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_core.tasks.sweep_audit_logs',
         'schedule': crontab(day_of_week=0, hour=3, minute=0),
     },
+    # Phase 4: Inventory — check reorder rules every 15 minutes
+    'check-reorder-rules': {
+        'task': 'apps.nexus_inventory.tasks.check_reorder_rules',
+        'schedule': crontab(minute='*/15'),
+    },
+    # Phase 4: Inventory — nightly stock balance reconciliation at 01:00
+    'reconcile-stock-balances': {
+        'task': 'apps.nexus_inventory.tasks.reconcile_stock_balances',
+        'schedule': crontab(hour=1, minute=0),
+    },
 }
 
 # --- Channels ---
