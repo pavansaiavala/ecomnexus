@@ -97,3 +97,24 @@ def on_order_created(sender, order, **kwargs):
         tasks.auto_confirm_paid_order.delay(
             str(order.id), str(order.tenant_id)
         )
+
+    # Publish order.created event to workflow engine
+    try:
+        from apps.nexus_core.services.event_bus import EventBus
+        EventBus.publish(
+            tenant=order.tenant,
+            event_type='order.created',
+            entity_type='Order',
+            entity_id=str(order.id),
+            payload={
+                'order_number': order.order_number,
+                'grand_total_paise': order.grand_total_paise,
+                'payment_method': order.payment_method,
+                'is_cod': order.is_cod,
+                'channel': order.channel,
+                'customer_id': str(order.customer_id),
+                'ai_risk_score': getattr(order, 'ai_risk_score', 0),
+            },
+        )
+    except Exception:
+        pass  # Event bus failure must never break order creation

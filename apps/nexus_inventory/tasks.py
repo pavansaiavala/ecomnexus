@@ -36,6 +36,26 @@ def check_platform_thresholds():
                         item.confirmed_qty,
                         item.reorder_point,
                     )
+
+                    # Publish low_stock event to workflow engine
+                    try:
+                        from apps.nexus_core.services.event_bus import EventBus
+                        EventBus.publish(
+                            tenant=tenant,
+                            event_type='inventory.low_stock',
+                            entity_type='PlatformInventory',
+                            entity_id=str(item.id),
+                            payload={
+                                'product_id': str(item.product_id),
+                                'platform': item.platform,
+                                'confirmed_qty': item.confirmed_qty,
+                                'reorder_point': item.reorder_point,
+                                'days_of_supply': getattr(item, 'days_of_supply', 0),
+                            },
+                        )
+                    except Exception:
+                        pass  # Never let event bus break inventory monitoring
+
                     alert_count += 1
         except Exception as e:
             logger.error(

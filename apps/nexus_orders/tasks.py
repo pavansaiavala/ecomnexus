@@ -50,6 +50,28 @@ def on_order_confirmed(self, order_id: str, tenant_id: str):
         except ImportError:
             logger.debug(f"Order {order_id}: nexus_logistics not installed, skipping carrier assignment")
 
+        # 4. Publish to event bus for workflow rules
+        try:
+            from apps.nexus_core.services.event_bus import EventBus
+            EventBus.publish(
+                tenant=order.tenant,
+                event_type='order.confirmed',
+                entity_type='Order',
+                entity_id=str(order.id),
+                payload={
+                    'order_number': order.order_number,
+                    'grand_total_paise': order.grand_total_paise,
+                    'payment_method': order.payment_method,
+                    'is_cod': order.is_cod,
+                    'channel': order.channel,
+                    'customer_id': str(order.customer_id),
+                    'ai_risk_score': getattr(order, 'ai_risk_score', 0),
+                    'fulfillment_type': getattr(order, 'fulfillment_type', ''),
+                },
+            )
+        except Exception:
+            logger.debug('EventBus publish failed for order.confirmed — non-critical')
+
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_confirmed")
         return
@@ -88,6 +110,25 @@ def on_order_cancelled(self, order_id: str, tenant_id: str):
                     logger.info(f"Order {order_id}: Refund initiated")
             except ImportError:
                 logger.debug(f"Order {order_id}: nexus_payments tasks not available")
+
+        # 3. Publish to event bus for workflow rules
+        try:
+            from apps.nexus_core.services.event_bus import EventBus
+            EventBus.publish(
+                tenant=order.tenant,
+                event_type='order.cancelled',
+                entity_type='Order',
+                entity_id=str(order.id),
+                payload={
+                    'order_number': order.order_number,
+                    'cancellation_reason': str(getattr(order, 'cancellation_reason', '')),
+                    'grand_total_paise': order.grand_total_paise,
+                    'is_cod': order.is_cod,
+                    'payment_status': order.payment_status,
+                },
+            )
+        except Exception:
+            logger.debug('EventBus publish failed for order.cancelled — non-critical')
 
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_cancelled")

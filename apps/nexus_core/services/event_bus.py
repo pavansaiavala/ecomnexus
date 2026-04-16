@@ -27,7 +27,73 @@ BLOCK_MS = 0             # non-blocking reads (Celery Beat drives consumption)
 class EventBus:
     """
     Publishes platform events to per-tenant Redis Streams.
+    Caches active rules by tenant+trigger_event for fast lookups.
     """
+
+    RULE_CACHE_TTL = 300  # 5 minutes
+
+    @classmethod
+    def get_cached_rules(cls, tenant_id: str, event_type: str) -> list:
+        """
+        Get active rules for this event_type, cached by tenant+event.
+        Cache key: rules:{tenant_id}:{event_type}
+        Returns: list of rule dicts sorted by priority
+        """
+        try:
+            from django.core.cache import caches
+            redis_client = caches['default'].client.get_client()
+            cache_key = f'rules:{tenant_id}:{event_type}'
+
+            # Try cache first
+            cached = redis_client.get(cache_key)
+            if cached:
+                import json
+                return json.loads(cached)
+
+            # Cache miss — fetch from DB
+            from apps.nexus_core.models import WorkflowRule
+            rules = list(
+                WorkflowRule.objects.filter(
+                    tenant_id=tenant_id,
+                    trigger_event=event_type,
+                    is_active=True,
+                ).values('id', 'name', 'trigger_event', 'conditions',
+                         'condition_logic', 'actions', 'priority',
+                         'execution_count', 'last_triggered_at',
+                         'created_by_id').order_by('priority')
+            )
+
+            # Store in cache
+            redis_client.setex(cache_key, cls.RULE_CACHE_TTL, json.dumps(rules, default=str))
+            return rules
+
+        except Exception:
+            logger.exception('get_cached_rules failed for %s:%s', tenant_id, event_type)
+            return []
+
+    @classmethod
+    def invalidate_rule_cache(cls, tenant_id: str, event_type: str = None):
+        """
+        Invalidate rule cache for tenant+event (all events if event_type=None).
+        Called from WorkflowRule post_save signal.
+        """
+        try:
+            from django.core.cache import caches
+            redis_client = caches['default'].client.get_client()
+
+            if event_type:
+                cache_key = f'rules:{tenant_id}:{event_type}'
+                redis_client.delete(cache_key)
+                logger.debug('Invalidated rule cache: %s', cache_key)
+            else:
+                # Invalidate all rules for this tenant
+                pattern = f'rules:{tenant_id}:*'
+                for key in redis_client.scan_iter(match=pattern):
+                    redis_client.delete(key)
+                logger.debug('Invalidated all rule caches for tenant %s', tenant_id)
+
+        except Exception:
+            logger.exception('invalidate_rule_cache failed')
 
     @classmethod
     def publish(
