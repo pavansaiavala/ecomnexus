@@ -313,3 +313,112 @@ def sweep_old_workflow_versions():
     ).delete()
     logger.info('sweep_old_workflow_versions: deleted %d records', deleted)
     return deleted
+
+
+# ─────────────────────────────────────────────────────────────────
+# PHASE 3: Audit Logs & Traceability
+# ─────────────────────────────────────────────────────────────────
+
+
+@shared_task(bind=True, max_retries=3)
+def write_audit_log_async(
+    self,
+    tenant_id: str,
+    action: str,
+    model_name: str,
+    object_id: str = '',
+    user_id: str = None,
+    log_type: str = 'data',
+    resource_type: str = '',
+    resource_label: str = '',
+    before_json: dict = None,
+    after_json: dict = None,
+    ip_address: str = None,
+    error_message: str = '',
+):
+    """
+    Full async audit log write with all Phase 3 fields.
+    Called by AuditService.log_async() and directly by Celery tasks.
+    """
+    try:
+        from apps.nexus_core.models import AuditLog, Tenant, User
+        from apps.nexus_core.managers import set_current_tenant
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        user = None
+        actor_name = ''
+        actor_role = ''
+        if user_id:
+            user = User.objects.filter(id=user_id).first()
+            if user:
+                actor_name = user.full_name or user.email
+                actor_role = getattr(user, 'role', '')
+
+        AuditLog.objects.create(
+            tenant=tenant,
+            user=user,
+            action=action,
+            log_type=log_type,
+            model_name=model_name,
+            object_id=str(object_id),
+            resource_type=resource_type or model_name,
+            resource_label=resource_label,
+            actor_name=actor_name,
+            actor_role=actor_role,
+            before_json=before_json,
+            after_json=after_json,
+            ip_address=ip_address or None,
+            error_message=error_message or '',
+        )
+    except Exception as exc:
+        logger.exception('write_audit_log_async failed: action=%s tenant=%s', action, tenant_id)
+        raise self.retry(exc=exc, countdown=60)
+
+
+@shared_task
+def sweep_audit_logs():
+    """
+    Celery Beat — runs weekly Sunday 03:00 UTC.
+    Deletes AuditLog rows older than tenant-configured retention_days.
+    Default: 365 days. Min enforced: 90 days.
+
+    Deletion is done in chunks of 5,000 rows to avoid long-running
+    transactions that could lock the table.
+    """
+    from apps.nexus_core.models import AuditLog, Tenant, TenantSettings
+    from django.utils import timezone
+    from datetime import timedelta
+
+    total_deleted = 0
+    for tenant in Tenant.objects.filter(is_active=True):
+        try:
+            retention_days = int(
+                TenantSettings.get(tenant, 'audit_log_retention_days', 365)
+            )
+            retention_days = max(90, min(retention_days, 3650))  # clamp 90–3650
+            cutoff = timezone.now() - timedelta(days=retention_days)
+
+            # Chunked deletion — 5,000 rows at a time
+            while True:
+                ids = list(
+                    AuditLog.objects.filter(
+                        tenant=tenant,
+                        created_at__lt=cutoff,
+                    ).values_list('id', flat=True)[:5000]
+                )
+                if not ids:
+                    break
+                deleted_count, _ = AuditLog.objects.filter(id__in=ids).delete()
+                total_deleted += deleted_count
+                if deleted_count < 5000:
+                    break
+
+        except Exception:
+            logger.exception(
+                'sweep_audit_logs: error for tenant %s', tenant.schema_name
+            )
+
+    logger.info('sweep_audit_logs: deleted %d records total', total_deleted)
+    return total_deleted

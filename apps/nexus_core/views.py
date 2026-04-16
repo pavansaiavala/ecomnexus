@@ -51,6 +51,7 @@ from .serializers import (
     WorkflowRuleVersionSerializer,
 )
 from .services.auth_service import AuthService
+from .services.audit_service import AuditService
 from .services.invite_service import InviteService
 from .services.mfa_service import MFAService
 from .services.security_service import SecurityService
@@ -96,13 +97,16 @@ class UserViewSet(viewsets.ModelViewSet):
         user = self.get_object()
         user.is_active = False
         user.save(update_fields=['is_active', 'updated_at'])
-        AuditLog.objects.create(
+        AuditService.log(
             tenant=request.nexus_tenant,
             user=request.user,
             action='UPDATE',
             model_name='User',
             object_id=str(user.pk),
+            resource_type='User',
+            resource_label=user.email,
             after_json={'is_active': False},
+            ip_address=AuditService.get_ip(request),
         )
         return Response({'status': 'user deactivated'})
 
@@ -119,14 +123,18 @@ class UserViewSet(viewsets.ModelViewSet):
         old_role = user.role
         user.role = new_role
         user.save(update_fields=['role', 'updated_at'])
-        AuditLog.objects.create(
+        AuditService.log(
             tenant=request.nexus_tenant,
             user=request.user,
             action='ROLE_CHANGE',
+            log_type='access',
             model_name='User',
             object_id=str(user.pk),
+            resource_type='User',
+            resource_label=user.email,
             before_json={'role': old_role},
             after_json={'role': new_role},
+            ip_address=AuditService.get_ip(request),
         )
         return Response({'status': 'role updated', 'role': new_role})
 
@@ -179,12 +187,15 @@ class ApiKeyViewSet(viewsets.ModelViewSet):
             created_by=request.user,
         )
 
-        AuditLog.objects.create(
+        AuditService.log(
             tenant=request.nexus_tenant,
             user=request.user,
             action='API_KEY_CREATE',
+            log_type='access',
             model_name='ApiKey',
             object_id=str(api_key.pk),
+            resource_label=api_key.name,
+            ip_address=AuditService.get_ip(request),
         )
 
         data = ApiKeySerializer(api_key).data
@@ -193,12 +204,15 @@ class ApiKeyViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         instance.soft_delete(user=self.request.user)
-        AuditLog.objects.create(
+        AuditService.log(
             tenant=self.request.nexus_tenant,
             user=self.request.user,
             action='API_KEY_REVOKE',
+            log_type='access',
             model_name='ApiKey',
             object_id=str(instance.pk),
+            resource_label=instance.name,
+            ip_address=AuditService.get_ip(self.request),
         )
 
 
@@ -245,19 +259,250 @@ class FeatureFlagViewSet(viewsets.ModelViewSet):
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    GET  /api/audit-logs/              — list with rich filtering
+    GET  /api/audit-logs/:id/          — detail
+    GET  /api/audit-logs/export/       — streaming CSV or JSON export
+    POST /api/audit-logs/security-ai/  — Security AI analysis via Gemini
+    """
     serializer_class = AuditLogSerializer
     permission_classes = [IsOwnerOrSuperAdmin]
-    filterset_fields = ['action', 'model_name', 'user']
+    filterset_fields = ['action', 'log_type', 'model_name', 'actor_role', 'resource_type']
+    search_fields = ['resource_label', 'actor_name', 'model_name', 'object_id']
+    ordering_fields = ['created_at']
+    ordering = ['-created_at']
 
     def get_queryset(self):
         qs = AuditLog.objects.filter(tenant=self.request.nexus_tenant)
+
+        # Date range filtering — safe with index on (tenant, created_at)
         date_from = self.request.query_params.get('date_from')
         date_to = self.request.query_params.get('date_to')
         if date_from:
             qs = qs.filter(created_at__gte=date_from)
         if date_to:
             qs = qs.filter(created_at__lte=date_to)
-        return qs
+
+        # User filter
+        user_id = self.request.query_params.get('user_id')
+        if user_id:
+            qs = qs.filter(user_id=user_id)
+
+        # Cursor-based pagination using created_at + id
+        before = self.request.query_params.get('before')
+        if before:
+            qs = qs.filter(created_at__lt=before)
+
+        return qs.select_related('user')[:2000]  # Hard cap for list view
+
+    @action(detail=False, methods=['get'], url_path='export')
+    def export(self, request):
+        """
+        GET /api/audit-logs/export/?format=csv&date_from=...&date_to=...
+
+        Streaming export of audit logs. Max window: 90 days.
+        Formats: csv (default), json.
+        Logs the export as an audit event itself.
+        """
+        import csv
+        import json as json_lib
+        from datetime import timedelta
+        from django.http import StreamingHttpResponse
+        from django.utils import timezone
+
+        fmt = request.query_params.get('format', 'csv').lower()
+        date_from = request.query_params.get('date_from')
+        date_to = request.query_params.get('date_to')
+
+        # Enforce 90-day max window
+        if not date_from:
+            date_from = (timezone.now() - timedelta(days=7)).isoformat()
+        if not date_to:
+            date_to = timezone.now().isoformat()
+
+        from_dt = timezone.datetime.fromisoformat(date_from)
+        to_dt = timezone.datetime.fromisoformat(date_to)
+        if (to_dt - from_dt).days > 90:
+            return Response(
+                {'error': 'Export window cannot exceed 90 days.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        qs = AuditLog.objects.filter(
+            tenant=request.nexus_tenant,
+            created_at__range=(from_dt, to_dt),
+        ).select_related('user').order_by('created_at').iterator(chunk_size=500)
+
+        # Log the export event
+        AuditService.log(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            action='EXPORT_CREATED',
+            log_type='data',
+            model_name='AuditLog',
+            resource_label=f'{date_from} to {date_to}',
+            after_json={'format': fmt, 'date_from': date_from, 'date_to': date_to},
+            ip_address=AuditService.get_ip(request),
+        )
+
+        if fmt == 'json':
+            def generate_json():
+                yield '[\n'
+                first = True
+                for log in qs:
+                    entry = {
+                        'id': str(log.id),
+                        'action': log.action,
+                        'log_type': log.log_type,
+                        'model_name': log.model_name,
+                        'resource_label': log.resource_label,
+                        'actor_name': log.actor_name,
+                        'actor_role': log.actor_role,
+                        'ip_address': str(log.ip_address) if log.ip_address else None,
+                        'created_at': log.created_at.isoformat(),
+                    }
+                    if not first:
+                        yield ',\n'
+                    yield json_lib.dumps(entry)
+                    first = False
+                yield '\n]'
+
+            response = StreamingHttpResponse(
+                generate_json(),
+                content_type='application/json',
+            )
+            response['Content-Disposition'] = 'attachment; filename="audit_logs.json"'
+            return response
+
+        else:  # CSV
+            HEADERS = [
+                'id', 'created_at', 'action', 'log_type', 'model_name',
+                'resource_type', 'resource_label', 'object_id',
+                'actor_name', 'actor_role', 'ip_address', 'error_message',
+            ]
+
+            class EchoPseudoBuffer:
+                def write(self, value):
+                    return value
+
+            writer = csv.writer(EchoPseudoBuffer())
+
+            def generate_csv():
+                yield writer.writerow(HEADERS)
+                for log in qs:
+                    yield writer.writerow([
+                        str(log.id), log.created_at.isoformat(),
+                        log.action, log.log_type, log.model_name,
+                        log.resource_type, log.resource_label,
+                        log.object_id, log.actor_name, log.actor_role,
+                        str(log.ip_address) if log.ip_address else '', log.error_message,
+                    ])
+
+            response = StreamingHttpResponse(
+                generate_csv(),
+                content_type='text/csv',
+            )
+            response['Content-Disposition'] = 'attachment; filename="audit_logs.csv"'
+            return response
+
+    @action(detail=False, methods=['post'], url_path='security-ai')
+    def security_ai(self, request):
+        """
+        POST /api/audit-logs/security-ai/
+        Body: {period_hours: 24}  (default 24, max 168)
+
+        Sends the last N hours of security-type audit events to Gemini via
+        ZeronRouter and returns categorised findings.
+
+        Feature-gated: requires 'ai_sales_intelligence' feature flag (Growth+).
+        """
+        from apps.nexus_core.services.security_service import SecurityService
+
+        if not SecurityService.is_feature_enabled(request.nexus_tenant, 'ai_sales_intelligence'):
+            return Response(
+                {'error': 'Security AI requires Growth plan or above.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        period_hours = min(int(request.data.get('period_hours', 24)), 168)
+        from django.utils import timezone
+        from datetime import timedelta
+        since = timezone.now() - timedelta(hours=period_hours)
+
+        # Collect security-relevant events
+        events = list(
+            AuditLog.objects.filter(
+                tenant=request.nexus_tenant,
+                log_type__in=['auth', 'security', 'access'],
+                created_at__gte=since,
+            ).order_by('-created_at')
+            .values(
+                'action', 'log_type', 'actor_name', 'actor_role',
+                'ip_address', 'resource_label', 'error_message', 'created_at',
+            )[:200]  # limit events sent to AI
+        )
+
+        if not events:
+            return Response({
+                'findings': [],
+                'summary': 'No security events in the selected period.',
+                'period_hours': period_hours,
+            })
+
+        # Prepare events for ZeronRouter (serialize created_at)
+        serialised_events = []
+        for ev in events:
+            ev_copy = dict(ev)
+            ev_copy['created_at'] = ev_copy['created_at'].isoformat()
+            serialised_events.append(ev_copy)
+
+        try:
+            from apps.nexus_zeron.services.router import ZeronRouter
+            result = ZeronRouter.run_task(
+                tenant=request.nexus_tenant,
+                task_type='security_audit_analysis',
+                input_data={
+                    'events': serialised_events,
+                    'period_hours': period_hours,
+                    'tenant_name': request.nexus_tenant.name,
+                },
+                requested_by=request.user,
+            )
+
+            AuditService.log(
+                tenant=request.nexus_tenant,
+                user=request.user,
+                action='SECURITY_AI_QUERIED',
+                log_type='security',
+                model_name='AuditLog',
+                resource_label=f'{period_hours}h window, {len(events)} events',
+                ip_address=AuditService.get_ip(request),
+            )
+
+            if result and result.status == 'COMPLETED':
+                return Response({
+                    'findings': result.output_json,
+                    'event_count': len(events),
+                    'period_hours': period_hours,
+                    'zeron_task_id': str(result.id),
+                })
+            else:
+                return Response(
+                    {'error': 'AI analysis failed. Please try again.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+        except ImportError:
+            return Response(
+                {'error': 'Zeron AI service not available.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except Exception as exc:
+            logger.exception('security_ai panel error: %s', exc)
+            return Response(
+                {'error': 'An error occurred during AI analysis.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 # ────────────────────────────────────────────────────────────────

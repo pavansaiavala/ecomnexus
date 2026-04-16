@@ -228,6 +228,11 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_core.tasks.sweep_old_workflow_versions',
         'schedule': crontab(day_of_week=0, hour=4, minute=0),
     },
+    # Phase 3: Audit Logs — retention sweep weekly Sunday 03:00 UTC
+    'sweep-audit-logs': {
+        'task': 'apps.nexus_core.tasks.sweep_audit_logs',
+        'schedule': crontab(day_of_week=0, hour=3, minute=0),
+    },
 }
 
 # --- Channels ---

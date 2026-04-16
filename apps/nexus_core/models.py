@@ -349,6 +349,7 @@ class FeatureFlag(NexusBaseModel):
 
 class AuditLog(models.Model):
     ACTION_CHOICES = [
+        # Original
         ('CREATE', 'Create'),
         ('UPDATE', 'Update'),
         ('DELETE', 'Delete'),
@@ -361,6 +362,35 @@ class AuditLog(models.Model):
         ('API_KEY_CREATE', 'API Key Create'),
         ('API_KEY_REVOKE', 'API Key Revoke'),
         ('ROLE_CHANGE', 'Role Change'),
+        # Phase 3 additions
+        ('LOGIN_FAILED', 'Login Failed'),
+        ('ACCOUNT_LOCKED', 'Account Locked'),
+        ('INVITE_CREATED', 'Invite Created'),
+        ('INVITE_ACCEPTED', 'Invite Accepted'),
+        ('MFA_ENROLLED', 'MFA Enrolled'),
+        ('MFA_DISABLED', 'MFA Disabled'),
+        ('PASSWORD_CHANGED', 'Password Changed'),
+        ('SESSION_REVOKED', 'Session Revoked'),
+        ('PERMISSION_GRANTED', 'Permission Granted'),
+        ('PERMISSION_REVOKED', 'Permission Revoked'),
+        ('WORKFLOW_RULE_CREATED', 'Workflow Rule Created'),
+        ('WORKFLOW_RULE_UPDATED', 'Workflow Rule Updated'),
+        ('WORKFLOW_RULE_DELETED', 'Workflow Rule Deleted'),
+        ('WEBHOOK_CREATED', 'Webhook Endpoint Created'),
+        ('WEBHOOK_DELETED', 'Webhook Endpoint Deleted'),
+        ('EXPORT_CREATED', 'Audit Log Export'),
+        ('SECURITY_AI_QUERIED', 'Security AI Panel Queried'),
+    ]
+
+    LOG_TYPE_CHOICES = [
+        ('auth', 'Authentication'),
+        ('access', 'Access Control'),
+        ('data', 'Data Modification'),
+        ('system', 'System Event'),
+        ('financial', 'Financial'),
+        ('security', 'Security Alert'),
+        ('inventory', 'Inventory'),
+        ('workflow', 'Workflow Automation'),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -375,6 +405,40 @@ class AuditLog(models.Model):
     after_json = models.JSONField(null=True, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=500, blank=True)
+
+    # ── Phase 3 additions ──────────────────────────────────────────
+    log_type = models.CharField(
+        max_length=20,
+        choices=LOG_TYPE_CHOICES,
+        default='data',
+        db_index=True,
+    )
+    actor_name = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Snapshot of user full_name at write time',
+    )
+    actor_role = models.CharField(
+        max_length=50,
+        blank=True,
+        help_text='Snapshot of user role at write time',
+    )
+    resource_type = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Human-readable entity type, e.g. "Order", "Shipment"',
+    )
+    resource_label = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+        help_text='Human-readable identifier, e.g. "NXS-2026-000042"',
+    )
+    error_message = models.TextField(
+        blank=True,
+        help_text='Failure reason for error-type events',
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -383,6 +447,9 @@ class AuditLog(models.Model):
         indexes = [
             models.Index(fields=['tenant', 'created_at']),
             models.Index(fields=['tenant', 'model_name']),
+            models.Index(fields=['tenant', 'log_type', 'created_at']),
+            models.Index(fields=['tenant', 'actor_role', 'created_at']),
+            models.Index(fields=['tenant', 'resource_type', 'created_at']),
         ]
 
     def __str__(self):
