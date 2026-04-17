@@ -71,6 +71,7 @@ SHARED_APPS = [
     'apps.nexus_returns',
     'apps.nexus_fast_commerce',
     'apps.nexus_vendors',
+    'django_celery_beat',
 ]
 
 TENANT_APPS = [
@@ -155,6 +156,7 @@ AUTH_PASSWORD_VALIDATORS = [
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.nexus_core.api_key_auth.ApiKeyAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -302,6 +304,11 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_finance.tasks.refresh_kpi_snapshots',
         'schedule': crontab(minute='*/5'),
     },
+    # Finance — evaluate scheduled reports every 15 minutes
+    'schedule-reports': {
+        'task': 'apps.nexus_finance.tasks.schedule_reports',
+        'schedule': crontab(minute='*/15'),
+    },
 }
 
 # --- Channels ---
@@ -331,6 +338,15 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 KAFKA_BOOTSTRAP_SERVERS = config('KAFKA_BOOTSTRAP_SERVERS', default='localhost:9092')
 OLLAMA_BASE_URL = config('OLLAMA_BASE_URL', default='http://localhost:11434')
 FLOWISE_BASE_URL = config('FLOWISE_BASE_URL', default='http://localhost:3001')
+
+# --- ChromaDB ---
+CHROMADB_PERSIST_DIR = config('CHROMADB_PERSIST_DIR', default='/var/lib/nexus/chromadb')
+
+# --- MinIO / S3 object storage ---
+MINIO_ENDPOINT_URL  = config('MINIO_ENDPOINT_URL',  default='')
+MINIO_ACCESS_KEY    = config('MINIO_ACCESS_KEY',     default='')
+MINIO_SECRET_KEY    = config('MINIO_SECRET_KEY',     default='')
+MINIO_BUCKET_NAME   = config('MINIO_BUCKET_NAME',    default='nexus-files')
 
 # --- CORS ---
 CORS_ALLOW_ALL_ORIGINS = False

@@ -100,6 +100,24 @@ class Command(BaseCommand):
                 defaults={'is_enabled': is_enabled, 'rollout_percentage': 100},
             )
 
+        # Trigger RAG reindex — queues indexing for all orders, products, tickets
+        try:
+            from apps.nexus_zeron.tasks import bulk_reindex_tenant
+            bulk_reindex_tenant.delay(str(tenant.id))
+            self.stdout.write('  Queued RAG reindex for tenant')
+        except ImportError:
+            self.stdout.write('  nexus_zeron not installed — RAG reindex skipped')
+        except Exception as e:
+            self.stdout.write(f'  WARNING: RAG reindex dispatch failed: {e}')
+
+        # Seed RBAC permissions for all roles
+        try:
+            from django.core.management import call_command
+            call_command('seed_permissions', tenant=options['schema'])
+            self.stdout.write('  RBAC permissions seeded')
+        except Exception as e:
+            self.stdout.write(f'  WARNING: seed_permissions failed: {e}')
+
         self.stdout.write(self.style.SUCCESS(
             f'✓ Tenant {tenant.name} onboarded with plan {options["plan"]}'
         ))

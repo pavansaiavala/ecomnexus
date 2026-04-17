@@ -14,20 +14,45 @@ def sync_all_platforms():
     """
     from apps.nexus_core.models import Tenant
     from apps.nexus_core.managers import set_current_tenant
-    synced_orders = synced_inventory = 0
+    from apps.nexus_orders.ingest.marketplace import MarketplaceIngest
+
+    synced_marketplace_orders = 0
+    synced_oms_orders = 0
+
     for tenant in Tenant.objects.filter(is_active=True):
         set_current_tenant(tenant)
         try:
-            # Amazon order pull
             from apps.nexus_marketplace.services.amazon_sync import pull_orders
             amazon_orders = pull_orders(tenant)
+
             for ao in amazon_orders:
+                # Always upsert the MarketplaceOrder record
                 _upsert_marketplace_order(tenant, 'AMAZON_IN', ao)
-                synced_orders += 1
+                synced_marketplace_orders += 1
+
+                # For MFN orders, also create nexus_orders.Order
+                fulfilment_channel = ao.get('FulfillmentChannel', 'MFN')
+                if fulfilment_channel == 'MFN':
+                    try:
+                        _ingest_amazon_oms_order(tenant, ao)
+                        synced_oms_orders += 1
+                    except Exception:
+                        logger.exception(
+                            'OMS order creation failed for Amazon order %s',
+                            ao.get('AmazonOrderId'),
+                        )
+
         except Exception:
-            logger.exception('sync_all_platforms: Amazon pull failed for tenant %s', tenant.id)
-    logger.info('sync_all_platforms: %d orders, %d inventory syncs', synced_orders, synced_inventory)
-    return {'synced_orders': synced_orders, 'synced_inventory': synced_inventory}
+            logger.exception('sync_all_platforms: Amazon sync failed for tenant %s', tenant.id)
+
+    logger.info(
+        'sync_all_platforms: %d marketplace orders, %d OMS orders created',
+        synced_marketplace_orders, synced_oms_orders,
+    )
+    return {
+        'synced_marketplace_orders': synced_marketplace_orders,
+        'synced_oms_orders': synced_oms_orders,
+    }
 
 
 def _upsert_marketplace_order(tenant, platform: str, order_data: dict):
@@ -46,6 +71,29 @@ def _upsert_marketplace_order(tenant, platform: str, order_data: dict):
             'order_date': timezone.now(),
         }
     )
+
+
+def _ingest_amazon_oms_order(tenant, amazon_order: dict):
+    """
+    Create a nexus_orders.Order for an Amazon MFN order.
+    Idempotent: checks external_order_id before creating.
+    """
+    from apps.nexus_orders.models import Order
+    amazon_order_id = amazon_order.get('AmazonOrderId', '')
+    if not amazon_order_id:
+        return
+
+    # Idempotency: don't create duplicate
+    if Order.objects.filter(
+        tenant=tenant, external_order_id=amazon_order_id, is_deleted=False
+    ).exists():
+        return
+
+    # Pull order items from SP-API (separate call needed)
+    # For now, ingest with empty items — items will be filled by a separate task
+    # Full item pull requires: GET /orders/v0/orders/{orderId}/orderItems
+    from apps.nexus_orders.ingest.marketplace import MarketplaceIngest
+    MarketplaceIngest.ingest_amazon_order(tenant, amazon_order)
 
 
 @shared_task
@@ -146,3 +194,136 @@ def check_channel_health():
                     )
             except Exception:
                 logger.exception('check_channel_health: error for %s on tenant %s', platform, tenant.id)
+
+
+@shared_task(bind=True, max_retries=3)
+def push_awb_to_marketplace(self, order_id: str, tenant_id: str):
+    """
+    Push AWB (shipment tracking number) back to the originating marketplace
+    when an order is marked as shipped.
+
+    Handles:
+    - Amazon: SP-API confirmShipment
+    - Shopify: fulfillment creation via REST API
+    - Flipkart: manifest shipment API (future)
+
+    Called by: on_order_shipped in nexus_orders.tasks
+    """
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_orders.models import Order, OrderChannel
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        order = Order.objects.get(id=order_id, tenant=tenant)
+
+        # Only relevant for marketplace-sourced orders
+        marketplace_channels = {
+            OrderChannel.AMAZON,
+            OrderChannel.FLIPKART,
+            OrderChannel.MEESHO,
+            OrderChannel.BLINKIT,
+            OrderChannel.ZEPTO,
+            OrderChannel.SWIGGY,
+        }
+        if order.channel not in marketplace_channels:
+            logger.debug('Order %s channel=%s — not a marketplace order, skipping AWB push',
+                         order.order_number, order.channel)
+            return
+
+        # Get AWB from most recent shipment
+        awb = ''
+        carrier_code = ''
+        try:
+            from apps.nexus_logistics.models import Shipment
+            shipment = Shipment.objects.filter(
+                order=order, tenant=tenant, is_deleted=False
+            ).order_by('-created_at').first()
+            if shipment:
+                awb = shipment.awb or ''
+                carrier_code = shipment.carrier.code if shipment.carrier else ''
+        except Exception:
+            logger.warning('Could not retrieve shipment for order %s', order_id)
+
+        if not awb:
+            logger.warning('No AWB found for order %s — cannot push to marketplace', order_id)
+            return
+
+        # Dispatch to channel-specific handler
+        if order.channel == OrderChannel.AMAZON:
+            _push_awb_to_amazon(tenant, order, awb, carrier_code)
+        elif order.channel == OrderChannel.FLIPKART:
+            logger.info('Flipkart AWB push stub for order %s AWB %s — implement when Flipkart API ready',
+                        order.order_number, awb)
+        else:
+            logger.info('AWB push not implemented for channel=%s order=%s AWB=%s',
+                        order.channel, order.order_number, awb)
+
+    except Exception as exc:
+        logger.exception('push_awb_to_marketplace failed for order %s', order_id)
+        raise self.retry(exc=exc, countdown=120)
+
+
+def _push_awb_to_amazon(tenant, order, awb: str, carrier_code: str):
+    """
+    Confirm shipment to Amazon via SP-API.
+    POST /orders/v0/orders/{amazonOrderId}/shipment
+    """
+    import requests
+    from apps.nexus_marketplace.services.amazon_sync import _get_valid_access_token
+    from apps.nexus_core.models import TenantSettings
+
+    access_token = _get_valid_access_token(tenant)
+    marketplace_id = TenantSettings.get(tenant, 'amazon_marketplace_id', 'A21TJRUUN4KGV')
+
+    if not access_token:
+        logger.warning('Amazon SP-API not configured for tenant %s — AWB push skipped', tenant.id)
+        return
+
+    # Get Amazon order ID from source_metadata
+    source_meta = order.source_metadata or {}
+    amazon_order_id = source_meta.get('amazon_order_id') or order.external_order_id or ''
+    if not amazon_order_id:
+        logger.warning('No amazon_order_id for order %s — skipping AWB push', order.order_number)
+        return
+
+    # Map Nexus carrier codes to Amazon carrier codes
+    CARRIER_MAP = {
+        'SHIPROCKET': 'Other',
+        'DELHIVERY': 'Delhivery',
+        'BLUEDART': 'Blue Dart',
+        'FEDEX': 'FedEx',
+        'DTDC': 'DTDC',
+        'ECOM_EXPRESS': 'Ecom Express',
+    }
+    amazon_carrier = CARRIER_MAP.get(carrier_code.upper(), 'Other')
+
+    url = f'https://sellingpartnerapi-fe.amazon.com/orders/v0/orders/{amazon_order_id}/shipment'
+    headers = {
+        'x-amz-access-token': access_token,
+        'Content-Type': 'application/json',
+        'x-amz-marketplace-id': marketplace_id,
+    }
+    payload = {
+        'marketplaceId': marketplace_id,
+        'carrierCode': amazon_carrier,
+        'trackingNumber': awb,
+        'shippingMethod': 'Standard',
+        'orderItems': [
+            {
+                'orderItemId': item.get('amazon_order_item_id', ''),
+                'quantity': item.get('quantity', 1),
+            }
+            for item in (order.source_metadata or {}).get('order_items', [])
+        ],
+    }
+
+    try:
+        r = requests.post(url, json=payload, headers=headers, timeout=20)
+        r.raise_for_status()
+        logger.info('AWB %s pushed to Amazon for order %s', awb, order.order_number)
+    except Exception as exc:
+        logger.error('Amazon AWB push failed for order %s: %s', order.order_number, exc)
+        raise

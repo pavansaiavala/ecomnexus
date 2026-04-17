@@ -98,11 +98,10 @@ services:
 
   web:
     build: .
-    command: >
-      sh -c "python manage.py migrate_schemas --shared &&
-             python manage.py runserver 0.0.0.0:8000"
+    command: uvicorn config.routing:application --host 0.0.0.0 --port 8000 --workers 2 --log-level info
     volumes:
       - .:/app
+      - chromadb_data:/var/lib/nexus/chromadb
     ports:
       - "8000:8000"
     environment:
@@ -112,6 +111,11 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OLLAMA_BASE_URL: http://ollama:11434
       FLOWISE_BASE_URL: http://flowise:3001
+      CHROMADB_PERSIST_DIR: /var/lib/nexus/chromadb
+      MINIO_ENDPOINT_URL: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET_NAME: nexus-files
     depends_on:
       db:
         condition: service_healthy
@@ -119,10 +123,17 @@ services:
         condition: service_healthy
     env_file:
       - .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
-  celery:
+  celery-worker:
     build: .
-    command: celery -A config worker -l info -c 4
+    command: celery -A config worker -l info -c 4 -Q default,high_priority
     volumes:
       - .:/app
     environment:
@@ -134,6 +145,23 @@ services:
       - redis
     env_file:
       - .env
+    restart: unless-stopped
+
+  celery-beat:
+    build: .
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - .:/app
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DB_HOST: db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - db
+      - redis
+    env_file:
+      - .env
+    restart: unless-stopped
 
 volumes:
   postgres_data:
@@ -142,3 +170,4 @@ volumes:
   minio_data:
   ollama_data:
   flowise_data:
+  chromadb_data:

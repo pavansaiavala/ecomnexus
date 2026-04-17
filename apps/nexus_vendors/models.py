@@ -247,6 +247,10 @@ class GRN(NexusBaseModel):
                                         null=True, related_name='received_grns')
     notes          = models.TextField(blank=True)
     received_at    = models.DateTimeField(null=True, blank=True)
+    wms_grn_id = models.CharField(
+        max_length=36, blank=True, db_index=True,
+        help_text='UUID of the nexus_wms.GRN that triggered this vendor GRN (if auto-created)',
+    )
 
     class Meta:
         app_label = 'nexus_vendors'
@@ -277,6 +281,13 @@ class VendorInvoice(NexusBaseModel):
         ('PAID', 'Paid'), ('CANCELLED', 'Cancelled'),
     ]
 
+    MATCH_STATUS_CHOICES = [
+        ('PENDING',     'Pending Match'),
+        ('PENDING_GRN', 'Awaiting GRN Completion'),
+        ('MATCHED',     '3-Way Match Passed'),
+        ('DISCREPANCY', '3-Way Match Discrepancy'),
+    ]
+
     vendor          = models.ForeignKey(Vendor, on_delete=models.PROTECT, related_name='invoices')
     purchase_order  = models.ForeignKey(PurchaseOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='vendor_invoices')
     invoice_number  = models.CharField(max_length=100)
@@ -287,6 +298,17 @@ class VendorInvoice(NexusBaseModel):
     due_date        = models.DateField(null=True, blank=True)
     paid_at         = models.DateTimeField(null=True, blank=True)
     payment_ref     = models.CharField(max_length=100, blank=True)
+
+    # 3-way match fields
+    match_status       = models.CharField(max_length=15, choices=MATCH_STATUS_CHOICES, default='PENDING', db_index=True)
+    matched_at         = models.DateTimeField(null=True, blank=True)
+    discrepancy_paise  = models.BigIntegerField(default=0)
+    match_notes        = models.TextField(blank=True)
+
+    @property
+    def invoice_amount_paise(self):
+        """Total invoice amount including tax for 3-way match calculations."""
+        return self.total_paise + self.tax_paise
 
     class Meta:
         app_label = 'nexus_vendors'
@@ -301,6 +323,7 @@ class VendorFinancialLedger(NexusBaseModel):
     ENTRY_TYPE_CHOICES = [
         ('PO_DEBIT',      'PO Raised — Amount Payable'),
         ('GRN_ADJUST',    'GRN Received — Amount Finalised'),
+        ('INVOICE_APPROVED', 'Invoice Approved for Payment'),
         ('PAYMENT',       'Payment Made to Vendor'),
         ('CREDIT_NOTE',   'Credit Note from Vendor'),
         ('DEBIT_NOTE',    'Debit Note — short/damaged goods'),

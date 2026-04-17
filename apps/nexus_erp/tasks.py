@@ -211,15 +211,15 @@ def sync_payment_entry_to_erp(self, tenant_id: str, remittance_id: str):
         from apps.nexus_core.models import Tenant
         from apps.nexus_erp.models import ERPMapping, ERPSyncLog
         from apps.nexus_erp.services.frappe_client import FrappeClient
-        from apps.nexus_payments.models import Remittance
+        from apps.nexus_payments.models import CODRemittance
 
         tenant  = Tenant.objects.get(id=tenant_id)
         set_current_tenant(tenant)
-        remittance = Remittance.objects.get(id=remittance_id, tenant=tenant)
+        remittance = CODRemittance.objects.get(id=remittance_id, tenant=tenant)
 
         # Idempotency: skip if already synced
         existing = ERPMapping.objects.filter(
-            tenant=tenant, nexus_model='Remittance', nexus_id=str(remittance.id)
+            tenant=tenant, nexus_model='CODRemittance', nexus_id=str(remittance.id)
         ).first()
         if existing and existing.erp_name and not existing.erp_name.startswith('PE-PENDING'):
             logger.info('Remittance %s already synced to ERP as %s', remittance.id, existing.erp_name)
@@ -256,7 +256,7 @@ def sync_payment_entry_to_erp(self, tenant_id: str, remittance_id: str):
         erp_name = response.get('name', f'PE-{remittance.id}')
 
         ERPMapping.objects.update_or_create(
-            tenant=tenant, nexus_model='Remittance', nexus_id=str(remittance.id),
+            tenant=tenant, nexus_model='CODRemittance', nexus_id=str(remittance.id),
             defaults={'erp_doctype': 'Payment Entry', 'erp_name': erp_name},
         )
 

@@ -134,6 +134,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         ('MARKETING', 'Marketing'),
         ('IT_ADMIN', 'IT Admin'),
         ('READ_ONLY', 'Read Only'),
+        ('VENDOR', 'Vendor Portal User'),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -145,6 +146,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     first_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150, blank=True)
     role = models.CharField(max_length=50, choices=ROLE_CHOICES, default='READ_ONLY')
+    vendor = models.ForeignKey(
+        'nexus_vendors.Vendor',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='portal_users',
+        help_text='Set only for VENDOR role users — links to their Vendor record',
+    )
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     is_settings_admin = models.BooleanField(default=False)

@@ -11,38 +11,17 @@ def advance_production_job(self, job_id: str, tenant_id: str, new_status: str):
     Advance a ProductionJob through its state machine.
     Valid transitions: QUEUED→DESIGN_APPROVAL→IN_PRODUCTION→QC→READY→DISPATCHED
     """
-    VALID_TRANSITIONS = {
-        'QUEUED':          'DESIGN_APPROVAL',
-        'DESIGN_APPROVAL': 'IN_PRODUCTION',
-        'IN_PRODUCTION':   'QC',
-        'QC':              'READY',
-        'READY':           'DISPATCHED',
-    }
     try:
         from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_core.models import Tenant
         from apps.nexus_custom_products.models import ProductionJob
+        from apps.nexus_custom_products.services.production_service import ProductionService
 
         tenant = Tenant.objects.get(id=tenant_id)
         set_current_tenant(tenant)
         job = ProductionJob.objects.get(id=job_id, tenant=tenant)
 
-        allowed = VALID_TRANSITIONS.get(job.status)
-        if new_status != allowed:
-            raise ValueError(f'Cannot transition {job.status} → {new_status}. Allowed: {allowed}')
-
-        update_fields = ['status', 'updated_at']
-        job.status = new_status
-
-        if new_status == 'IN_PRODUCTION':
-            job.started_at = timezone.now()
-            update_fields.append('started_at')
-        elif new_status == 'DISPATCHED':
-            job.completed_at = timezone.now()
-            update_fields.append('completed_at')
-
-        job.save(update_fields=update_fields)
-        logger.info('ProductionJob %s advanced to %s', job_id, new_status)
+        ProductionService.advance(job, new_status)
 
     except Exception as exc:
         logger.exception('advance_production_job failed: %s → %s', job_id, new_status)

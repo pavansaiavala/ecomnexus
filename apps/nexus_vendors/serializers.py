@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import GRN, PurchaseOrder, Vendor, VendorDocument, VendorProduct
+from .models import GRN, PurchaseOrder, Vendor, VendorDocument, VendorProduct, VendorInvoice
 
 
 class VendorListSerializer(serializers.ModelSerializer):
@@ -46,3 +46,19 @@ class GRNSerializer(serializers.ModelSerializer):
         model = GRN
         fields = ['id','tenant','purchase_order','grn_number','status','notes','received_at','created_at']
         read_only_fields = ['id','tenant','grn_number','created_at']
+
+
+class VendorInvoiceSerializer(serializers.ModelSerializer):
+    vendor_name = serializers.CharField(source='vendor.name', read_only=True)
+    po_number = serializers.CharField(source='purchase_order.po_number', read_only=True)
+    invoice_amount_paise = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = VendorInvoice
+        fields = ['id','tenant','vendor','vendor_name','purchase_order','po_number',
+                  'invoice_number','invoice_date','total_paise','tax_paise',
+                  'invoice_amount_paise','status','match_status','matched_at',
+                  'discrepancy_paise','match_notes','due_date','paid_at',
+                  'payment_ref','created_at','updated_at']
+        read_only_fields = ['id','tenant','match_status','matched_at',
+                            'discrepancy_paise','match_notes','created_at','updated_at']

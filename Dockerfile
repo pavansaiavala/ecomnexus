@@ -19,7 +19,9 @@ RUN python manage.py collectstatic --noinput --settings=config.settings.prod || 
 
 EXPOSE 8000
 
-CMD ["gunicorn", "config.wsgi:application", \
-     "--bind", "0.0.0.0:8000", \
+CMD ["uvicorn", "config.routing:application", \
+     "--host", "0.0.0.0", \
+     "--port", "8000", \
      "--workers", "4", \
-     "--timeout", "120"]
+     "--timeout-keep-alive", "120", \
+     "--log-level", "info"]

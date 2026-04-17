@@ -32,8 +32,7 @@ def dispatch_print_job(self, print_job_id: str, tenant_id: str):
         from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_core.models import Tenant
         from apps.nexus_hardware.models import PrintJob
-        from django.core.cache import cache
-        import json
+        from apps.nexus_hardware.services.bridge_service import BridgeService
 
         tenant = Tenant.objects.get(id=tenant_id)
         set_current_tenant(tenant)
@@ -42,21 +41,9 @@ def dispatch_print_job(self, print_job_id: str, tenant_id: str):
         if job.status != 'QUEUED':
             return
 
-        # Publish to Redis channel that the bridge agent subscribes to
-        message = json.dumps({
-            'job_id':    str(job.id),
-            'job_type':  job.job_type,
-            'device_id': str(job.device_id),
-            'payload':   job.payload,
-        })
-
-        channel_key = f'bridge:{job.device.store}:print_jobs'
-        try:
-            from django.core.cache import caches
-            redis_client = caches['default'].client.get_client()
-            redis_client.publish(channel_key, message)
-        except Exception:
-            logger.warning('Redis pub/sub unavailable for print job %s — marking SENT anyway', print_job_id)
+        published = BridgeService.dispatch_print_job(tenant, job)
+        if not published:
+            logger.warning('No bridge agents subscribed for store %s', job.device.store)
 
         job.status  = 'SENT'
         job.sent_at = timezone.now()

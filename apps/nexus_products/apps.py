@@ -6,3 +6,6 @@ class NexusProductsConfig(AppConfig):
     name = 'apps.nexus_products'
     label = 'nexus_products'
     verbose_name = 'Nexus Products'
+
+    def ready(self):
+        import apps.nexus_products.signals  # noqa: F401 — registers signal receivers

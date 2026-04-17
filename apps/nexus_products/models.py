@@ -62,6 +62,12 @@ class Product(NexusBaseModel):
     is_custom_product = models.BooleanField(default=False)
     production_sla_hours = models.IntegerField(null=True, blank=True)
 
+    # Warranty
+    warranty_months = models.IntegerField(
+        default=0,
+        help_text='0 = no warranty. Creates WarrantyRecord on delivery when WARRANTY plugin active.',
+    )
+
     class Meta:
         app_label = 'nexus_products'
         unique_together = ('tenant', 'sku')

@@ -1,11 +1,84 @@
 """
-Amazon SP-API inventory sync and order pull.
-Credentials: TenantSettings 'amazon_seller_id', 'amazon_marketplace_id',
-             'amazon_access_key', 'amazon_secret_key', 'amazon_role_arn'
+Amazon SP-API integration with automatic LWA token refresh.
+Credentials stored in TenantSettings:
+  amazon_seller_id          — SP-API Seller ID
+  amazon_marketplace_id     — default 'A21TJRUUN4KGV' (India)
+  amazon_sp_access_token    — short-lived access token (cached, refreshed automatically)
+  amazon_sp_refresh_token   — long-lived refresh token (set once by ops admin)
+  amazon_sp_client_id       — LWA App client ID
+  amazon_sp_client_secret   — LWA App client secret
+  amazon_sp_token_expiry    — Unix timestamp when access token expires
 """
 import logging
+import time
 
 logger = logging.getLogger(__name__)
+
+SP_API_HOST = 'https://sellingpartnerapi-fe.amazon.com'
+LWA_TOKEN_URL = 'https://api.amazon.com/auth/o2/token'
+TOKEN_BUFFER_SECONDS = 300  # Refresh 5 minutes before expiry
+
+
+def _get_valid_access_token(tenant) -> str:
+    """
+    Returns a valid SP-API access token, refreshing via LWA if expired or near expiry.
+    Stores refreshed token in TenantSettings.
+    """
+    from apps.nexus_core.models import TenantSettings
+    import requests
+
+    access_token = TenantSettings.get(tenant, 'amazon_sp_access_token', '')
+    token_expiry = TenantSettings.get(tenant, 'amazon_sp_token_expiry', 0)
+
+    # Check if token is valid and not expiring soon
+    now = int(time.time())
+    if access_token and token_expiry and (int(token_expiry) - now) > TOKEN_BUFFER_SECONDS:
+        return access_token
+
+    # Need to refresh
+    refresh_token = TenantSettings.get(tenant, 'amazon_sp_refresh_token', '')
+    client_id = TenantSettings.get(tenant, 'amazon_sp_client_id', '')
+    client_secret = TenantSettings.get(tenant, 'amazon_sp_client_secret', '')
+
+    if not all([refresh_token, client_id, client_secret]):
+        logger.warning(
+            'Amazon SP-API refresh credentials not configured for tenant %s '
+            '— set amazon_sp_refresh_token, amazon_sp_client_id, amazon_sp_client_secret in TenantSettings',
+            tenant.id,
+        )
+        return access_token  # Return stale token; let caller handle 401
+
+    try:
+        r = requests.post(
+            LWA_TOKEN_URL,
+            data={
+                'grant_type': 'refresh_token',
+                'refresh_token': refresh_token,
+                'client_id': client_id,
+                'client_secret': client_secret,
+            },
+            timeout=15,
+        )
+        r.raise_for_status()
+        data = r.json()
+
+        new_token = data.get('access_token', '')
+        expires_in = data.get('expires_in', 3600)
+        new_expiry = int(time.time()) + expires_in
+
+        # Persist refreshed token
+        TenantSettings.set(tenant, 'amazon_sp_access_token', new_token, 'STRING')
+        TenantSettings.set(tenant, 'amazon_sp_token_expiry', str(new_expiry), 'INTEGER')
+
+        logger.info(
+            'Amazon SP-API token refreshed for tenant %s (expires in %ds)',
+            tenant.id, expires_in,
+        )
+        return new_token
+
+    except Exception as exc:
+        logger.error('Amazon SP-API token refresh failed for tenant %s: %s', tenant.id, exc)
+        return access_token  # Return stale token
 
 
 def push_inventory(tenant, seller_sku: str, qty: int) -> bool:
@@ -14,15 +87,17 @@ def push_inventory(tenant, seller_sku: str, qty: int) -> bool:
     PATCH /listings/2021-08-01/items/{sellerId}/{sku}
     Credentials via TenantSettings. Returns True on success.
     """
-    from apps.nexus_core.models import TenantSettings
     import requests
+    from apps.nexus_core.models import TenantSettings
+
     seller_id = TenantSettings.get(tenant, 'amazon_seller_id', '')
-    marketplace_id = TenantSettings.get(tenant, 'amazon_marketplace_id', 'A21TJRUUN4KGV')  # India default
-    access_key = TenantSettings.get(tenant, 'amazon_sp_access_token', '')
+    marketplace_id = TenantSettings.get(tenant, 'amazon_marketplace_id', 'A21TJRUUN4KGV')
+    access_key = _get_valid_access_token(tenant)
+
     if not all([seller_id, access_key]):
         return False
     try:
-        url = f'https://sellingpartnerapi-fe.amazon.com/listings/2021-08-01/items/{seller_id}/{seller_sku}'
+        url = f'{SP_API_HOST}/listings/2021-08-01/items/{seller_id}/{seller_sku}'
         headers = {
             'x-amz-access-token': access_key,
             'Content-Type': 'application/json',
@@ -46,18 +121,24 @@ def push_inventory(tenant, seller_sku: str, qty: int) -> bool:
 
 def pull_orders(tenant) -> list[dict]:
     """Pull recent Amazon orders via SP-API orders endpoint. Returns list of order dicts."""
-    from apps.nexus_core.models import TenantSettings
     import requests
     from datetime import datetime, timedelta, timezone as tz
-    access_token = TenantSettings.get(tenant, 'amazon_sp_access_token', '')
+    from apps.nexus_core.models import TenantSettings
+
+    access_token = _get_valid_access_token(tenant)
     marketplace_id = TenantSettings.get(tenant, 'amazon_marketplace_id', 'A21TJRUUN4KGV')
+
     if not access_token:
         return []
     try:
         created_after = (datetime.now(tz.utc) - timedelta(hours=2)).isoformat()
-        url = 'https://sellingpartnerapi-fe.amazon.com/orders/v0/orders'
+        url = f'{SP_API_HOST}/orders/v0/orders'
         headers = {'x-amz-access-token': access_token}
-        params = {'MarketplaceIds': marketplace_id, 'CreatedAfter': created_after, 'OrderStatuses': 'Unshipped'}
+        params = {
+            'MarketplaceIds': marketplace_id,
+            'CreatedAfter': created_after,
+            'OrderStatuses': 'Unshipped',
+        }
         r = requests.get(url, headers=headers, params=params, timeout=20)
         r.raise_for_status()
         return r.json().get('payload', {}).get('Orders', [])
@@ -70,14 +151,17 @@ def ping(tenant) -> tuple[bool, int, str]:
     """Ping Amazon SP-API. Returns (reachable, ms, error)."""
     import time
     import requests
-    from apps.nexus_core.models import TenantSettings
-    token = TenantSettings.get(tenant, 'amazon_sp_access_token', '')
+
+    token = _get_valid_access_token(tenant)
     if not token:
         return False, 0, 'Not configured'
     start = time.time()
     try:
-        r = requests.get('https://sellingpartnerapi-fe.amazon.com/sellers/v1/marketplaceParticipations',
-                         headers={'x-amz-access-token': token}, timeout=10)
+        r = requests.get(
+            f'{SP_API_HOST}/sellers/v1/marketplaceParticipations',
+            headers={'x-amz-access-token': token},
+            timeout=10
+        )
         ms = int((time.time() - start) * 1000)
         return r.status_code in (200, 403), ms, ''  # 403 = auth but reachable
     except Exception as e:

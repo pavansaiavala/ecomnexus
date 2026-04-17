@@ -1,5 +1,6 @@
 from django.utils import timezone
 from rest_framework import status, viewsets
+from rest_framework.permissions import AllowAny
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -55,6 +56,67 @@ from .services.audit_service import AuditService
 from .services.invite_service import InviteService
 from .services.mfa_service import MFAService
 from .services.security_service import SecurityService
+
+
+class HealthCheckView(APIView):
+    """
+    GET /api/health/
+    Returns 200 OK with basic system status.
+    Used by: load balancers, Kubernetes readiness/liveness probes, monitoring.
+
+    Does NOT require authentication — callers are infrastructure, not users.
+    Checks: database connectivity, Redis connectivity, Celery worker availability.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from django.db import connections
+        from django.core.cache import cache
+        import time
+
+        status = 'ok'
+        checks = {}
+        start = time.time()
+
+        # Database check
+        try:
+            connections['default'].ensure_connection()
+            connections['default'].cursor().execute('SELECT 1')
+            checks['database'] = 'ok'
+        except Exception as exc:
+            checks['database'] = f'error: {exc}'
+            status = 'degraded'
+
+        # Redis / Cache check
+        try:
+            cache.set('health_probe', '1', timeout=10)
+            val = cache.get('health_probe')
+            checks['redis'] = 'ok' if val == '1' else 'error: value mismatch'
+        except Exception as exc:
+            checks['redis'] = f'error: {exc}'
+            status = 'degraded'
+
+        # ChromaDB check (optional — non-critical)
+        try:
+            from django.conf import settings
+            import os
+            chroma_dir = getattr(settings, 'CHROMADB_PERSIST_DIR', '/tmp/nexus_chromadb')
+            checks['chromadb'] = 'ok' if os.path.exists(chroma_dir) else 'dir_missing'
+        except Exception:
+            checks['chromadb'] = 'skipped'
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        http_status = 200 if status == 'ok' else 503
+        return Response(
+            {
+                'status': status,
+                'checks': checks,
+                'elapsed_ms': elapsed_ms,
+            },
+            status=http_status,
+        )
 
 
 class NexusTokenObtainPairView(TokenObtainPairView):

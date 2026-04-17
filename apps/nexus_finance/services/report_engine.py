@@ -162,6 +162,29 @@ class ReportEngine:
                           'cgst_paise','sgst_paise','igst_paise','created_at')
                   .order_by('-created_at')[:5000]
         )
+
+        # Add marketplace P&L summary
+        marketplace_pnl = {}
+        try:
+            from apps.nexus_marketplace.models import MarketplacePnL
+            pnl_qs = MarketplacePnL.objects.filter(
+                tenant=tenant, period='DAILY', period_date__range=(start.date(), end.date())
+            )
+            from django.db.models import Sum
+            pnl_agg = pnl_qs.aggregate(
+                total_revenue=Sum('revenue_paise'),
+                total_commission=Sum('commission_paise'),
+                total_fulfilment=Sum('fulfilment_fee_paise'),
+                total_storage=Sum('storage_fee_paise'),
+                total_margin=Sum('true_margin_paise'),
+            )
+            marketplace_pnl = {k: v or 0 for k, v in pnl_agg.items()}
+        except Exception:
+            pass
+
+        # Merge into summary
+        summary.update({'marketplace_pnl': marketplace_pnl})
+
         return {
             'columns': ['number','order_id','grand_total_paise','cgst_paise','sgst_paise','igst_paise','created_at'],
             'rows': rows,

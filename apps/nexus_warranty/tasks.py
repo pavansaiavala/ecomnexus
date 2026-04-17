@@ -16,7 +16,7 @@ def create_warranty_record(self, order_id: str, tenant_id: str):
         from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_core.models import Tenant
         from apps.nexus_orders.models import Order
-        from apps.nexus_warranty.models import WarrantyRecord
+        from apps.nexus_warranty.services.warranty_service import WarrantyService
 
         tenant = Tenant.objects.get(id=tenant_id)
         set_current_tenant(tenant)
@@ -25,41 +25,8 @@ def create_warranty_record(self, order_id: str, tenant_id: str):
         if not order.delivered_at:
             order.refresh_from_db()
 
-        start_date  = (order.delivered_at or timezone.now()).date()
-        created_count = 0
-
-        for line in order.line_items.filter(is_deleted=False):
-            product = getattr(line, 'product', None)
-            if not product:
-                continue
-            warranty_months = getattr(product, 'warranty_months', 0) or 0
-            if warranty_months <= 0:
-                continue
-
-            # Idempotent check
-            if WarrantyRecord.objects.filter(
-                tenant=tenant, order_line_item_id=line.id
-            ).exists():
-                continue
-
-            from datetime import date
-            from dateutil.relativedelta import relativedelta
-            expiry = start_date + relativedelta(months=warranty_months)
-
-            WarrantyRecord.objects.create(
-                tenant=tenant,
-                order_line_item_id=line.id,
-                customer=order.customer,
-                product=product,
-                serial_number=getattr(line, 'serial_number', ''),
-                warranty_months=warranty_months,
-                start_date=start_date,
-                expiry_date=expiry,
-                is_active=True,
-            )
-            created_count += 1
-
-        logger.info('Created %d warranty records for order %s', created_count, order_id)
+        created_ids = WarrantyService.create_for_order(tenant, order)
+        logger.info('Created %d warranty records for order %s', len(created_ids), order_id)
 
     except Exception as exc:
         logger.exception('create_warranty_record failed for order %s', order_id)

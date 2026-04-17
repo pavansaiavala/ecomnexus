@@ -2,9 +2,10 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
-from apps.nexus_core.views import GlobalSearchView
+from apps.nexus_core.views import GlobalSearchView, HealthCheckView
 
 urlpatterns = [
+    path('api/health/', HealthCheckView.as_view(), name='health-check'),
     path('django-admin/', admin.site.urls),
     path('api/auth/', include('apps.nexus_core.auth_urls')),
     path('api/', include('apps.nexus_core.urls')),

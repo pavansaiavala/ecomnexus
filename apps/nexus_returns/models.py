@@ -22,6 +22,7 @@ class Return(NexusBaseModel):
         ('REFUNDED', 'Refunded'),
         ('REPLACEMENT_DISPATCHED', 'Replacement Dispatched'),
         ('CLOSED', 'Closed'),
+        ('LABEL_GENERATION_FAILED', 'Label Generation Failed'),
         # Legacy aliases (keep for existing DB rows)
         ('PICKUP_SCHEDULED', 'Pickup Scheduled (legacy)'),
         ('QC_PASS', 'QC Pass (legacy)'),

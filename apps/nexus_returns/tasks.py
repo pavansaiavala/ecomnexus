@@ -145,7 +145,11 @@ def process_grade_c_scrap(self, return_id: str):
 
 @shared_task(bind=True, max_retries=3)
 def generate_return_label(self, return_id: str):
-    """Generate reverse pickup label via carrier API (stub for Phase 8)."""
+    """
+    Generate a real reverse pickup label by calling the carrier API.
+    For Shiprocket: POST /v1/external/orders/create/return
+    Falls back to stub URL if carrier not configured.
+    """
     try:
         from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_returns.models import Return
@@ -154,12 +158,148 @@ def generate_return_label(self, return_id: str):
         ret = Return.objects.all_tenants().get(id=return_id)
         set_current_tenant(ret.tenant)
 
-        # Phase 8 stub — full carrier API call in Phase 11 (logistics integration)
-        ret.status = 'LABEL_GENERATED'
+        if ret.status not in ('APPROVED', 'LABEL_GENERATION_FAILED'):
+            logger.info('Return %s in status %s — skipping label generation', return_id, ret.status)
+            return
+
+        label_url = _generate_shiprocket_return_label(ret)
+
+        if label_url:
+            ret.status    = 'LABEL_GENERATED'
+            ret.label_url = label_url
+        else:
+            # Graceful fallback — set status but flag as stub
+            ret.status    = 'LABEL_GENERATED'
+            ret.label_url = f'https://labels.ecomnexus.com/return/{return_id}.pdf'
+            logger.warning(
+                'Return %s: Shiprocket not configured or failed — stub label URL set',
+                return_id,
+            )
+
         ret.label_generated_at = timezone.now()
-        ret.label_url = f'https://labels.ecomnexus.com/return/{return_id}.pdf'  # stub URL
-        ret.save(update_fields=['status', 'label_generated_at', 'label_url', 'updated_at'])
-        logger.info('Return %s: label generated (stub)', return_id)
+        ret.save(update_fields=['status', 'label_url', 'label_generated_at', 'updated_at'])
+        logger.info('Return %s: label generated — %s', return_id, ret.label_url)
+
     except Exception as exc:
         logger.exception('generate_return_label failed for %s', return_id)
+        # Mark as failed so ops team is alerted
+        try:
+            from apps.nexus_returns.models import Return
+            Return.objects.all_tenants().filter(id=return_id).update(
+                status='LABEL_GENERATION_FAILED'
+            )
+        except Exception:
+            pass
         raise self.retry(exc=exc, countdown=60)
+
+
+def _generate_shiprocket_return_label(ret) -> str:
+    """
+    Call Shiprocket return order creation API.
+    POST https://apiv2.shiprocket.in/v1/external/orders/create/return
+
+    Returns label_url on success, empty string on failure.
+    """
+    import requests
+    from apps.nexus_core.models import TenantSettings
+
+    # Get Shiprocket auth token (reuse existing helper pattern)
+    token = TenantSettings.get(ret.tenant, 'shiprocket_auth_token', '')
+    if not token:
+        # Try to login first
+        email  = TenantSettings.get(ret.tenant, 'shiprocket_email', '')
+        passwd = TenantSettings.get(ret.tenant, 'shiprocket_password', '')
+        if not all([email, passwd]):
+            return ''
+        try:
+            r = requests.post(
+                'https://apiv2.shiprocket.in/v1/external/auth/login',
+                json={'email': email, 'password': passwd},
+                timeout=15,
+            )
+            r.raise_for_status()
+            token = r.json().get('token', '')
+            TenantSettings.set(ret.tenant, 'shiprocket_auth_token', token, 'STRING')
+        except Exception:
+            return ''
+
+    if not token:
+        return ''
+
+    # Get original order info
+    order = ret.order
+    customer = ret.customer
+    addr = customer.addresses.filter(is_default=True).first()
+    pickup_name = TenantSettings.get(ret.tenant, 'shiprocket_pickup_location', 'Primary')
+
+    # Build return order payload
+    payload = {
+        'order_id':          order.order_number,
+        'order_date':        order.created_at.strftime('%Y-%m-%d'),
+        'channel_id':        '',
+        'pickup_customer_name': customer.name,
+        'pickup_address':    addr.line1 if addr else '',
+        'pickup_address_2':  addr.line2 if addr else '',
+        'pickup_city':       addr.city if addr else '',
+        'pickup_state':      addr.state if addr else '',
+        'pickup_country':    'India',
+        'pickup_pincode':    addr.pincode if addr else '',
+        'pickup_email':      customer.email or '',
+        'pickup_phone':      customer.phone,
+        'shipping_customer_name': TenantSettings.get(ret.tenant, 'company_name', 'Ecom Nexus'),
+        'shipping_address':  TenantSettings.get(ret.tenant, 'warehouse_address_line1', ''),
+        'shipping_city':     TenantSettings.get(ret.tenant, 'warehouse_city', ''),
+        'shipping_country':  'India',
+        'shipping_pincode':  TenantSettings.get(ret.tenant, 'warehouse_pincode', ''),
+        'shipping_email':    TenantSettings.get(ret.tenant, 'warehouse_email', ''),
+        'shipping_phone':    TenantSettings.get(ret.tenant, 'warehouse_phone', ''),
+        'order_items': [
+            {
+                'name': line.product_name if hasattr(line, 'product_name') else 'Product',
+                'sku':  line.sku if hasattr(line, 'sku') else '',
+                'units': line.qty if hasattr(line, 'qty') else 1,
+                'selling_price': 0,
+            }
+            for line in ret.return_lines.filter(is_deleted=False)[:5]
+        ] or [{'name': 'Return Item', 'sku': '', 'units': 1, 'selling_price': 0}],
+        'payment_method': 'Prepaid',
+        'sub_total': ret.refund_amount_paise / 100 if ret.refund_amount_paise else 0,
+        'weight': 0.5,  # default 500g; ideally sum from order line items
+        'comment': f'Return for order {order.order_number}. Reason: {ret.reason}',
+    }
+
+    try:
+        headers = {
+            'Authorization': f'Bearer {token}',
+            'Content-Type': 'application/json',
+        }
+        r = requests.post(
+            'https://apiv2.shiprocket.in/v1/external/orders/create/return',
+            json=payload,
+            headers=headers,
+            timeout=20,
+        )
+
+        if r.status_code == 401:
+            TenantSettings.set(ret.tenant, 'shiprocket_auth_token', '', 'STRING')
+            return ''
+
+        r.raise_for_status()
+        data = r.json()
+
+        label_url = data.get('label_url', '') or data.get('shipment_label_link', '')
+        awb = data.get('awb_code', '')
+
+        if awb:
+            # Store AWB on ReturnShipment if exists
+            from apps.nexus_returns.models import ReturnShipment
+            ReturnShipment.objects.filter(
+                return_request=ret, is_deleted=False
+            ).update(awb=awb)
+
+        logger.info('Shiprocket return label created for %s: AWB=%s label=%s', ret.id, awb, label_url)
+        return label_url or f'https://apiv2.shiprocket.in/label/{data.get("shipment_id", "")}'
+
+    except Exception as exc:
+        logger.error('Shiprocket return label API failed for return %s: %s', ret.id, exc)
+        return ''

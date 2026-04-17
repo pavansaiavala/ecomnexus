@@ -327,6 +327,17 @@ def run_report(self, report_run_id: str):
         ReportTemplate.objects.filter(pk=run.template.pk).update(last_run_at=timezone.now())
         logger.info('Report run %s completed: %d rows', report_run_id, run.row_count)
 
+        # Email CSV to scheduled recipients (if this was triggered by schedule)
+        if run.template.recipients_json and run.result_url:
+            try:
+                _email_report_to_recipients(run)
+            except Exception:
+                logger.exception(
+                    'Report email delivery failed for run %s — CSV is still at %s',
+                    run.id, run.result_url,
+                )
+                # Non-fatal: report was generated and uploaded, just not emailed
+
     except Exception as exc:
         logger.exception('run_report failed: %s', report_run_id)
         try:
@@ -358,6 +369,122 @@ def _upload_report_file(tenant, filename: str, content: bytes, content_type: str
     except Exception as e:
         logger.error('Report file upload failed: %s', e)
         return ''
+
+
+def _email_report_to_recipients(run):
+    """
+    Email the completed report CSV/PDF to all addresses in ReportTemplate.recipients_json.
+    Uses Django's core mail backend (configured in settings).
+    """
+    from django.core.mail import send_mail, EmailMessage
+    from django.conf import settings
+    import requests
+
+    recipients = run.template.recipients_json or []
+    if not recipients:
+        return
+
+    subject = f'[Ecom Nexus] {run.template.name} — {run.template.domain} Report'
+    body = (
+        f'Your scheduled {run.template.domain} report has been generated.\n\n'
+        f'Report: {run.template.name}\n'
+        f'Rows: {run.row_count}\n'
+        f'Generated at: {run.completed_at}\n\n'
+        f'Download: {run.result_url}\n\n'
+        f'— Ecom Nexus Reporting'
+    )
+
+    # Try to attach the CSV directly (download from MinIO)
+    email = EmailMessage(
+        subject=subject,
+        body=body,
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@ecomnexus.com'),
+        to=recipients,
+    )
+
+    # Attach CSV if URL is reachable and file is small enough (< 10 MB)
+    if run.result_url and run.template.output_format == 'CSV':
+        try:
+            r = requests.get(run.result_url, timeout=30)
+            if r.ok and len(r.content) < 10 * 1024 * 1024:
+                email.attach(
+                    filename=f'{run.template.name}_{run.completed_at.date()}.csv',
+                    content=r.content,
+                    mimetype='text/csv',
+                )
+        except Exception:
+            pass  # Include link in body instead of attachment
+
+    email.send(fail_silently=False)
+    logger.info(
+        'Report run %s emailed to %d recipients: %s',
+        run.id, len(recipients), recipients,
+    )
+
+
+@shared_task
+def schedule_reports():
+    """
+    Celery Beat — runs every 15 minutes.
+    Evaluates all active ReportTemplates with a schedule_cron expression.
+    If the cron expression matches the current time window, triggers run_report.
+
+    Cron expressions support standard 5-field format:
+    minute hour day-of-month month day-of-week
+    e.g. '0 8 * * 1' = every Monday at 08:00
+    """
+    from croniter import croniter
+    from datetime import datetime, timedelta
+    from apps.nexus_finance.models import ReportTemplate, ReportRun
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_core.managers import set_current_tenant
+
+    now = datetime.now()
+    # Check window: last 15 minutes (matching our Beat frequency)
+    window_start = now - timedelta(minutes=15)
+
+    triggered_count = 0
+
+    for tenant in Tenant.objects.filter(is_active=True):
+        set_current_tenant(tenant)
+        templates = ReportTemplate.objects.filter(
+            tenant=tenant,
+            is_active=True,
+            is_deleted=False,
+        ).exclude(schedule_cron='').exclude(recipients_json=[])
+
+        for template in templates:
+            try:
+                cron = croniter(template.schedule_cron, window_start)
+                next_run = cron.get_next(datetime)
+                if next_run <= now:
+                    # Idempotency: don't trigger if a run already started in this window
+                    recent_run = ReportRun.objects.filter(
+                        tenant=tenant,
+                        template=template,
+                        triggered_by='SCHEDULE',
+                        created_at__gte=window_start,
+                    ).exists()
+                    if not recent_run:
+                        run = ReportRun.objects.create(
+                            tenant=tenant,
+                            template=template,
+                            triggered_by='SCHEDULE',
+                            filters_snapshot=template.filters_json,
+                        )
+                        run_report.delay(str(run.id))
+                        triggered_count += 1
+                        logger.info(
+                            'Scheduled report triggered: %s for tenant %s',
+                            template.name, tenant.name,
+                        )
+            except Exception:
+                logger.exception(
+                    'schedule_reports: failed for template %s tenant %s',
+                    template.id, tenant.id,
+                )
+
+    return {'triggered': triggered_count}
 
 
 @shared_task

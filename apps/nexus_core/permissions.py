@@ -10,6 +10,7 @@ ROLE_HIERARCHY = {
     'CSR': 4,
     'WAREHOUSE_OPERATOR': 3,
     'READ_ONLY': 1,
+    'VENDOR': 2,
 }
 
 
@@ -125,3 +126,26 @@ class IsPluginActive(BasePermission):
             (cls,),
             {'plugin_name': plugin_name},
         )
+
+
+class IsVendorUser(BasePermission):
+    """
+    Grants access only to authenticated users with role=VENDOR.
+    These users can only access their own vendor's data (vendor_id scoped).
+    """
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        return request.user.role == 'VENDOR'
+
+
+class IsOpsManagerOrVendor(IsNexusAuthenticated):
+    """
+    Allows both Ops Managers (and above) AND vendor portal users.
+    Used for endpoints that vendors should see read-only views of.
+    """
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        role = request.user.role
+        return ROLE_HIERARCHY.get(role, 0) >= 7 or role == 'VENDOR'

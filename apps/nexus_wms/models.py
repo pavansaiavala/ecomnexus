@@ -232,3 +232,67 @@ class OperatorShift(NexusBaseModel):
 
     def __str__(self):
         return f"{self.operator.username} - {self.shift_date} {self.shift_type}"
+
+
+# ── InboundReceipt (Goods Receipt Note) for WMS ─────────────────────────────────────────
+
+
+class InboundReceipt(NexusBaseModel):
+    """
+    Inbound Receipt at WMS level (WMS-side GRN).
+    Links inbound dock receipts to vendor POs for 3-way match bridging.
+    """
+    STATUS_CHOICES = [
+        ('PENDING',   'Pending'),
+        ('IN_PROGRESS', 'In Progress'),
+        ('COMPLETED', 'Completed'),
+        ('DISPUTED',  'Disputed'),
+    ]
+
+    receipt_number = models.CharField(max_length=50, db_index=True)
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='PENDING')
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name='inbound_receipts')
+    
+    # Link to vendor PO
+    purchase_order_id = models.CharField(
+        max_length=36, blank=True, db_index=True,
+        help_text='UUID of nexus_vendors.PurchaseOrder this inbound relates to',
+    )
+    source_reference_json = models.JSONField(
+        default=dict, blank=True,
+        help_text='{"vendor_po_id": "...", "vendor_id": "..."} for bridging to vendor system',
+    )
+    
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='wms_received_receipts',
+    )
+    notes = models.TextField(blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+        unique_together = ('tenant', 'receipt_number')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"InboundReceipt {self.receipt_number} ({self.status})"
+
+
+class InboundReceiptLineItem(NexusBaseModel):
+    """Line items for Inbound Receipt — tracks received qty per SKU."""
+    receipt = models.ForeignKey(InboundReceipt, on_delete=models.CASCADE, related_name='line_items')
+    product_id = models.UUIDField(db_index=True)
+    sku = models.CharField(max_length=100)
+    ordered_qty = models.IntegerField(default=0)
+    received_qty = models.IntegerField(default=0)
+    accepted_qty = models.IntegerField(default=0)
+    rejected_qty = models.IntegerField(default=0)
+    qc_notes = models.TextField(blank=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+
+    def __str__(self):
+        return f"{self.sku} x{self.accepted_qty} (Receipt {self.receipt.receipt_number})"

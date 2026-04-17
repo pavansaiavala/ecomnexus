@@ -33,6 +33,7 @@ class NexusTokenObtainPairSerializer(TokenObtainPairSerializer):
         token['email'] = user.email
         token['full_name'] = f"{user.first_name} {user.last_name}".strip()
         token['is_staff'] = user.is_staff
+        token['vendor_id'] = str(user.vendor_id) if user.vendor_id else None
         return token
 
 
