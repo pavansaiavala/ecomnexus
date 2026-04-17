@@ -1,51 +1,39 @@
+/* Nexus OMS - Main Styles */
+
+/* Import theme variables */
+@import './styles/theme.css';
+
+/* Tailwind CSS v4 */
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+/* Custom utility classes */
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
 
-  --color-primary-50: oklch(0.97 0.02 277);
-  --color-primary-100: oklch(0.94 0.04 277);
-  --color-primary-200: oklch(0.87 0.08 277);
-  --color-primary-300: oklch(0.78 0.13 277);
-  --color-primary-400: oklch(0.67 0.17 277);
-  --color-primary-500: oklch(0.59 0.20 277);
-  --color-primary-600: oklch(0.51 0.22 277);
-  --color-primary-700: oklch(0.46 0.20 277);
-  --color-primary-800: oklch(0.39 0.17 277);
-  --color-primary-900: oklch(0.34 0.14 277);
-
-  --animate-fade-in: fade-in 0.3s ease-out;
+/* Animation classes */
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
 }
 
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@layer components {
-  .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
-  .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-  }
-  .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
-  }
-  .badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-
-body {
-  font-family: var(--font-sans);
-  background-color: #f8fafc;
-  color: #0f172a;
+/* Ensure full height */
+html, body, #root {
+  min-height: 100vh;
 }

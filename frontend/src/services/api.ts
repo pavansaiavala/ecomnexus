@@ -32,6 +32,7 @@ import type {
   ZeronTask,
   ZeronUsage,
   OrderStatus,
+  SLAAlertsResponse,
 } from '../types';
 
 const TOKEN_KEY = 'nexus_access_token';
@@ -183,6 +184,7 @@ export const orders = {
   transitionOrder: (id: number, status: OrderStatus) => post<Order>(`/orders/${id}/transition/`, { status }),
   cancelOrder: (id: number, reason?: string) => post<Order>(`/orders/${id}/cancel/`, { reason }),
   getOrderStats: () => get<DashboardStats>('/orders/stats/'),
+  getSLAAlerts: () => get<SLAAlertsResponse>('/orders/sla-alerts/'),
 };
 
 // --- Products ---
@@ -227,14 +229,20 @@ export const logistics = {
   getShipments: (params?: Params) => get<PaginatedResponse<Shipment>>('/logistics/shipments/', params),
   getCarriers: (params?: Params) => get<PaginatedResponse<Carrier>>('/logistics/carriers/', params),
   getManifests: (params?: Params) => get<PaginatedResponse<Manifest>>('/logistics/manifests/', params),
-  getNDRs: (params?: Params) => get<PaginatedResponse<NDR>>('/logistics/ndrs/', params),
+  getNdrs: (params?: Params) => get<PaginatedResponse<NDR>>('/logistics/ndrs/', params),
+  updateNdr: (id: string, data: { action?: string }) => patch(`/logistics/ndrs/${id}/`, data),
 };
 
 // --- Finance ---
 export const finance = {
   getInvoices: (params?: Params) => get<PaginatedResponse<Invoice>>('/finance/invoices/', params),
+  getInvoice: (id: string) => get<Invoice>(`/finance/invoices/${id}/`),
+  getInvoiceStats: () => get<{ totalInvoiced: number; totalGst: number; issued: number; paid: number }>('/finance/stats/'),
+  markInvoicePaid: (id: string) => post(`/finance/invoices/${id}/mark-paid/`, {}),
+  downloadInvoicePdf: (id: string) => `/api/finance/invoices/${id}/pdf/`,
+  getPayments: (params?: Params) => get<PaginatedResponse<Payment>>('/payments/', params),
+  getReconciliation: (params?: Params) => get<PaginatedResponse<Reconciliation>>('/finance/reconciliations/', params),
   getTaxRules: (params?: Params) => get<PaginatedResponse<TaxRule>>('/finance/tax-rules/', params),
-  getReconciliations: (params?: Params) => get<PaginatedResponse<Reconciliation>>('/finance/reconciliations/', params),
   getSettlements: (params?: Params) => get<PaginatedResponse<Settlement>>('/finance/settlements/', params),
 };
 
@@ -255,8 +263,12 @@ export const notifications = {
 // --- Returns ---
 export const returns = {
   getReturns: (params?: Params) => get<PaginatedResponse<Return>>('/returns/', params),
+  getReturn: (id: string) => get<Return>(`/returns/${id}/`),
   createReturn: (data: Partial<Return>) => post<Return>('/returns/', data),
+  updateReturn: (id: string, data: Partial<Return>) => patch<Return>(`/returns/${id}/`, data),
   approveReturn: (id: number) => post<Return>(`/returns/${id}/approve/`),
+  submitQC: (id: string, data: { condition?: string; notes?: string; decision?: string }) => post(`/returns/${id}/qc/`, data),
+  processRefund: (id: string) => post(`/returns/${id}/refund/`, {}),
   qcPass: (id: number) => post<Return>(`/returns/${id}/qc-pass/`),
 };
 
@@ -274,21 +286,46 @@ export const zeron = {
 
 // --- Settings ---
 export const settings = {
+  get: (key: string) => get(`/settings/${key}/`),
   getTenantSettings: (params?: Params) => get<PaginatedResponse<TenantSetting>>('/settings/', params),
+  save: (key: string, data: unknown) => post(`/settings/${key}/`, data),
   updateSetting: (id: number, data: { value: string }) => patch<TenantSetting>(`/settings/${id}/`, data),
 };
 
 // --- Users ---
 export const users = {
   getUsers: (params?: Params) => get<PaginatedResponse<User>>('/users/', params),
+  getUser: (id: string) => get<User>(`/users/${id}/`),
   createUser: (data: Partial<User> & { password: string }) => post<User>('/users/', data),
-  deactivateUser: (id: number) => post<User>(`/users/${id}/deactivate/`),
+  updateUser: (id: string, data: Partial<User>) => patch<User>(`/users/${id}/`, data),
+  deleteUser: (id: string) => del<void>(`/users/${id}/`),
+  deactivateUser: (id: string) => post<User>(`/users/${id}/deactivate/`, {}),
+  activateUser: (id: string) => post<User>(`/users/${id}/activate/`, {}),
+  resetPassword: (id: string, newPassword: string) => post<void>(`/users/${id}/reset-password/`, { newPassword }),
   changeRole: (id: number, role: string) => patch<User>(`/users/${id}/`, { role }),
 };
 
 // --- Audit Logs ---
-export const auditLogs = {
-  getAuditLogs: (params?: Params) => get<PaginatedResponse<AuditLog>>('/audit-logs/', params),
+export const audit = {
+  getLogs: (params?: Params) => get<PaginatedResponse<AuditLog>>('/audit-logs/', params),
+};
+
+// --- Vendors ---
+export const vendors = {
+  getVendors: (params?: Params) => get<PaginatedResponse<any>>('/vendors/', params),
+  createVendor: (data: unknown) => post('/vendors/', data),
+};
+
+// --- Workflows ---
+export const workflows = {
+  getRules: (params?: Params) => get<PaginatedResponse<any>>('/workflows/rules/', params),
+  toggleRule: (id: string, isActive: boolean) => patch(`/workflows/rules/${id}/`, { isActive }),
+};
+
+// --- Developers ---
+export const developers = {
+  getApiKeys: () => get<any[]>('/developers/api-keys/'),
+  getWebhooks: () => get<any[]>('/developers/webhooks/'),
 };
 
 const api = {
@@ -308,7 +345,10 @@ const api = {
   zeron,
   settings,
   users,
-  auditLogs,
+  audit,
+  vendors,
+  workflows,
+  developers,
 };
 
 export default api;

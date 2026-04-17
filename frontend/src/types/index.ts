@@ -167,6 +167,10 @@ export interface Order {
   cancelled_at: string | null;
   created_at: string;
   updated_at: string;
+  // Additional fields for dashboard
+  sla_ship_deadline?: string;
+  sla_deliver_deadline?: string;
+  is_cod?: boolean;
 }
 
 export interface Payment {
@@ -266,22 +270,15 @@ export interface Ticket {
   updated_at: string;
 }
 
+// Updated DashboardStats to match backend API response
 export interface DashboardStats {
-  total_orders: number;
-  total_revenue: number;
-  orders_today: number;
-  revenue_today: number;
-  pending_orders: number;
-  processing_orders: number;
-  shipped_orders: number;
-  delivered_orders: number;
-  cancelled_orders: number;
-  rto_orders: number;
-  avg_order_value: number;
-  conversion_rate: number;
-  top_products: { product_name: string; quantity: number; revenue: number }[];
-  revenue_chart: { date: string; revenue: number; orders: number }[];
-  channel_breakdown: { channel: string; orders: number; revenue: number }[];
+  today_order_count: number;
+  today_revenue_rupees: number;
+  ongoing_order_count: number;
+  pending_dispatch_count: number;
+  in_transit_count: number;
+  high_risk_count: number;
+  cod_pending_count: number;
 }
 
 export interface PaginatedResponse<T> {
@@ -470,4 +467,43 @@ export interface ZeronUsage {
   tokens_today: number;
   monthly_limit: number;
   monthly_used: number;
+}
+
+// SLA Alert from backend
+export interface SLAAlert {
+  order_id: string;
+  order_number: string;
+  status: string;
+  sla_ship_deadline: string;
+  sla_deliver_deadline: string;
+  time_remaining_minutes: number;
+  breach_severity: 'CRITICAL' | 'HIGH' | 'MEDIUM';
+}
+
+export interface SLAAlertsResponse {
+  alerts: SLAAlert[];
+}
+
+// Activity/Notification Item
+export interface ActivityItem {
+  id: string;
+  text: string;
+  highlight: string;
+  time: string;
+  color: string;
+}
+
+// Chart Data
+export interface RevenueDataPoint {
+  date: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface ChannelBreakdown {
+  channel: string;
+  orders: number;
+  revenue: number;
+  percentage: number;
+  color: string;
 }

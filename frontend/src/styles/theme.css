@@ -1,0 +1,71 @@
+/* Nexus OMS Design System - Exact match from nexus_dashboard_redesign.html */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  /* Colors - Exact from HTML */
+  --cream: #f5f1ec;
+  --cream2: #ede9e3;
+  --cream3: #e4dfd7;
+  --sidebar-bg: #141414;
+  --sidebar-text: #8a8a8a;
+  --sidebar-active: #ffffff;
+  --sidebar-icon-active: #ff6b35;
+  --card-bg: #ffffff;
+  --card-border: rgba(0,0,0,0.07);
+  --text-primary: #1a1a1a;
+  --text-secondary: #6b6b6b;
+  --text-muted: #a0a0a0;
+  --green: #22c55e;
+  --red: #ef4444;
+  --amber: #f59e0b;
+  --blue: #3b82f6;
+  --purple: #8b5cf6;
+  --orange: #ff6b35;
+  --teal: #14b8a6;
+  
+  /* Typography */
+  --font: 'Plus Jakarta Sans', sans-serif;
+  --mono: 'DM Mono', monospace;
+  
+  /* Border Radius */
+  --radius: 14px;
+  --radius-sm: 8px;
+  
+  /* Shadows */
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html { font-size: 13.5px; }
+
+body {
+  font-family: var(--font);
+  background: var(--cream);
+  color: var(--text-primary);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar hide utility */
+.scrollbar-hide::-webkit-scrollbar { width: 0; display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Animation */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+/* Selection */
+::selection {
+  background: rgba(255, 107, 53, 0.2);
+  color: var(--text-primary);
+}
