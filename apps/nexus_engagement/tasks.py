@@ -191,7 +191,10 @@ def run_automation_step(self, tenant_id: str, flow_id: str,
     """Execute a single step of an automation flow for a customer."""
     try:
         from apps.nexus_core.models import Tenant
+        from apps.nexus_customers.models import Customer
         from apps.nexus_engagement.models import AutomationFlow
+        from apps.nexus_notifications.models import NotificationTemplate
+        from apps.nexus_notifications.tasks import send_notification
 
         tenant = Tenant.objects.get(id=tenant_id)
         flow = AutomationFlow.objects.all_tenants().get(id=flow_id, tenant=tenant)
@@ -212,7 +215,35 @@ def run_automation_step(self, tenant_id: str, flow_id: str,
         )
 
         # Dispatch notification via nexus_notifications
-        # Then schedule next step if exists
+        template_id = step.get('template_id')
+        channel = step.get('channel', 'EMAIL')
+        if template_id:
+            try:
+                template = NotificationTemplate.objects.all_tenants().get(
+                    id=template_id, tenant=tenant, is_active=True
+                )
+                customer = Customer.objects.all_tenants().get(id=customer_id, tenant=tenant)
+                context = {
+                    'customer_name': customer.name,
+                    'customer_phone': customer.phone,
+                    'customer_email': customer.email,
+                    'flow_name': flow.name,
+                    'step_index': step_index,
+                }
+                send_notification.delay(
+                    tenant_id=tenant_id,
+                    template_id=template_id,
+                    recipient_phone=customer.phone if channel in ('SMS', 'WHATSAPP', 'PUSH') else '',
+                    recipient_email=customer.email if channel == 'EMAIL' else '',
+                    context=context,
+                )
+                logger.info('Dispatched %s notification for flow step %s:%d', channel, flow_id, step_index)
+            except NotificationTemplate.DoesNotExist:
+                logger.warning('Template %s not found or inactive for flow %s', template_id, flow_id)
+            except Customer.DoesNotExist:
+                logger.warning('Customer %s not found for flow %s', customer_id, flow_id)
+
+        # Schedule next step if exists
         next_step = step_index + 1
         if next_step < len(steps):
             delay_hours = steps[next_step].get('delay_hours', 0)

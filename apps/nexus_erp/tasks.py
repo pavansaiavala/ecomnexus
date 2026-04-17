@@ -143,7 +143,7 @@ def sync_credit_note_to_erp(self, tenant_id: str, refund_id: str):
 
         log = ERPSyncLog.objects.create(
             tenant=tenant, direction='TO_ERP', entity_type='CREDIT_NOTE',
-            nexus_id=str(refund.id), erp_doctype='Sales Invoice', status='SYNCING',
+            nexus_id=str(refund.id), erp_doctype='Credit Note', status='SYNCING',
             request_payload={'refund_id': str(refund.id), 'amount_paise': refund.amount_paise},
         )
 
