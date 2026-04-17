@@ -107,6 +107,7 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 MIDDLEWARE = [
     'django_tenants.middleware.main.TenantMainMiddleware',
     'apps.nexus_core.middleware.NexusTenantMiddleware',
+    'apps.nexus_core.middleware.ApiUsageLoggingMiddleware',
     'apps.nexus_core.services.rate_limit_middleware.RateLimitMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -138,6 +139,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
+ASGI_APPLICATION = 'config.routing.application'
 
 AUTH_USER_MODEL = 'nexus_core.User'
 
@@ -265,10 +267,40 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_vendors.tasks.compute_vendor_performance_ratings',
         'schedule': crontab(hour=2, minute=30),
     },
+    # Phase 17: Warranty — check expiry alerts daily at 07:00
+    'check-expiry-alerts': {
+        'task': 'apps.nexus_warranty.tasks.check_expiry_alerts',
+        'schedule': crontab(hour=7, minute=0),
+    },
+    # Phase 17: Hardware — sweep offline bridge agents every 2 minutes
+    'sweep-offline-bridge-agents': {
+        'task': 'apps.nexus_hardware.tasks.sweep_offline_bridge_agents',
+        'schedule': crontab(minute='*/2'),
+    },
     # Phase 7: B2B — payment due alerts daily at 08:00
     'b2b-payment-due-alerts': {
         'task': 'apps.nexus_b2b.tasks.check_b2b_payment_due_alerts',
         'schedule': crontab(hour=8, minute=0),
+    },
+    # Phase 13: Customers — recompute segments nightly at 02:15
+    'recompute-segments': {
+        'task': 'apps.nexus_customers.tasks.recompute_all_segments',
+        'schedule': crontab(hour=2, minute=15),
+    },
+    # Phase 13: Engagement — expire loyalty points daily at 03:00
+    'expire-loyalty-points': {
+        'task': 'apps.nexus_engagement.tasks.expire_all_tenant_loyalty_points',
+        'schedule': crontab(hour=3, minute=0),
+    },
+    # Phase 11: Marketplace — check channel health every 5 minutes
+    'check-channel-health': {
+        'task': 'apps.nexus_marketplace.tasks.check_channel_health',
+        'schedule': crontab(minute='*/5'),
+    },
+    # Phase 20: Dashboard — refresh KPI snapshots every 5 minutes
+    'refresh-kpi-snapshots': {
+        'task': 'apps.nexus_finance.tasks.refresh_kpi_snapshots',
+        'schedule': crontab(minute='*/5'),
     },
 }
 
@@ -309,9 +341,24 @@ CORS_ALLOWED_ORIGINS = config(
 
 # --- DRF Spectacular ---
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'Ecom Nexus API',
-    'DESCRIPTION': 'Commerce Operations & Intelligence Platform',
-    'VERSION': '1.0.0',
+    'TITLE':       'Ecom Nexus API',
+    'DESCRIPTION': 'Commerce Operations & Intelligence Platform — Multi-tenant SaaS API',
+    'VERSION':     '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SECURITY': [{'BearerAuth': []}],
+    'COMPONENTS': {
+        'securitySchemes': {
+            'BearerAuth': {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT or ApiKey'},
+        }
+    },
+    'SWAGGER_UI_SETTINGS': {
+        'persistAuthorization': True,
+        'displayRequestDuration': True,
+    },
+    'ENUM_GENERATE_CHOICE_DESCRIPTION': False,
+    'POSTPROCESSING_HOOKS': [
+        'drf_spectacular.hooks.postprocess_schema_enums',
+    ],
 }
 
 # --- Sentry ---

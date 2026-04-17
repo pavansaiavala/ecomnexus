@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
+from apps.nexus_core.views import GlobalSearchView
+
 urlpatterns = [
     path('django-admin/', admin.site.urls),
     path('api/auth/', include('apps.nexus_core.auth_urls')),
@@ -28,5 +30,6 @@ urlpatterns = [
     path('api/', include('apps.nexus_returns.urls')),
     path('api/fast-commerce/', include('apps.nexus_fast_commerce.urls')),
     path('api/vendors/', include('apps.nexus_vendors.urls')),
+    path('api/search/', GlobalSearchView.as_view(), name='global-search'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
 ]

@@ -2,8 +2,10 @@ from rest_framework import viewsets
 
 from apps.nexus_core.permissions import IsFinanceOrAbove, IsNexusAuthenticated, IsOpsManagerOrAbove
 
-from .models import MarketplaceOrder, MarketplacePnL, PlatformFee
+from .models import ChannelHealth, ChannelSkuMapping, MarketplaceOrder, MarketplacePnL, PlatformFee
 from .serializers import (
+    ChannelHealthSerializer,
+    ChannelSkuMappingSerializer,
     MarketplaceOrderListSerializer,
     MarketplaceOrderSerializer,
     MarketplacePnLSerializer,
@@ -59,3 +61,27 @@ class MarketplacePnLViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return MarketplacePnL.objects.filter(tenant=self.request.nexus_tenant)
+
+
+class ChannelSkuMappingViewSet(viewsets.ModelViewSet):
+    """CRUD for platform SKU mappings."""
+    serializer_class = ChannelSkuMappingSerializer
+    permission_classes = [IsOpsManagerOrAbove]
+    filterset_fields = ['platform', 'product', 'is_active', 'sync_enabled']
+    search_fields = ['platform_listing_id', 'platform_sku']
+
+    def get_queryset(self):
+        return ChannelSkuMapping.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class ChannelHealthViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read channel health status — updated by 5-min cron."""
+    serializer_class = ChannelHealthSerializer
+    permission_classes = [IsNexusAuthenticated]
+    filterset_fields = ['platform', 'status']
+
+    def get_queryset(self):
+        return ChannelHealth.objects.filter(tenant=self.request.nexus_tenant)

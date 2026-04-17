@@ -39,11 +39,16 @@ def run_zeron_task(self, zeron_task_id: str):
             return
 
         # Load active prompt
-        prompt = ZeronPrompt.objects.all_tenants().filter(
-            tenant=task.tenant,
-            task_type=task.task_type,
-            is_active=True,
-        ).order_by('-version').first()
+        prompt = (
+            ZeronPrompt.objects.all_tenants()
+            .filter(
+                tenant=task.tenant,
+                task_type=task.task_type,
+                is_active=True,
+            )
+            .order_by('-version')
+            .first()
+        )
 
         system_prompt = prompt.system_prompt if prompt else 'You are a helpful assistant.'
         user_template = prompt.user_template if prompt else '{input}'
@@ -82,8 +87,11 @@ def run_zeron_task(self, zeron_task_id: str):
 
         logger.info(
             "ZeronTask %s completed: provider=%s model=%s tokens=%d latency=%dms",
-            zeron_task_id, result.provider, result.model,
-            result.tokens_in + result.tokens_out, result.latency_ms,
+            zeron_task_id,
+            result.provider,
+            result.model,
+            result.tokens_in + result.tokens_out,
+            result.latency_ms,
         )
 
     except Exception as exc:
@@ -96,3 +104,97 @@ def run_zeron_task(self, zeron_task_id: str):
         except Exception:
             pass
         raise self.retry(exc=exc, countdown=30)
+
+
+@shared_task(bind=True, max_retries=2)
+def index_order_for_rag(self, order_id: str, tenant_id: str):
+    """Index an order into ChromaDB after creation/update."""
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_orders.models import Order
+        from apps.nexus_zeron.indexing import index_order
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+        order = Order.objects.get(id=order_id, tenant=tenant)
+        index_order(order)
+        logger.info('RAG: indexed order %s', order_id)
+    except Exception as exc:
+        logger.exception('index_order_for_rag failed: %s', order_id)
+        raise self.retry(exc=exc, countdown=120)
+
+
+@shared_task(bind=True, max_retries=2)
+def index_product_for_rag(self, product_id: str, tenant_id: str):
+    """Index a product into ChromaDB after creation/update."""
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_products.models import Product
+        from apps.nexus_zeron.indexing import index_product
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+        product = Product.objects.get(id=product_id, tenant=tenant)
+        index_product(product)
+    except Exception as exc:
+        logger.exception('index_product_for_rag failed: %s', product_id)
+        raise self.retry(exc=exc, countdown=120)
+
+
+@shared_task(bind=True, max_retries=2)
+def index_ticket_for_rag(self, ticket_id: str, tenant_id: str):
+    """Index a ticket into ChromaDB after creation/update."""
+    try:
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_tickets.models import Ticket
+        from apps.nexus_zeron.indexing import index_ticket
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+        ticket = Ticket.objects.get(id=ticket_id, tenant=tenant)
+        index_ticket(ticket)
+    except Exception as exc:
+        logger.exception('index_ticket_for_rag failed: %s', ticket_id)
+        raise self.retry(exc=exc, countdown=120)
+
+
+@shared_task
+def bulk_reindex_tenant(tenant_id: str):
+    """
+    Full reindex of all orders, products, and tickets for a tenant.
+    Called manually or on tenant onboarding.
+    """
+    from apps.nexus_core.managers import set_current_tenant
+    from apps.nexus_core.models import Tenant
+
+    try:
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        from apps.nexus_orders.models import Order
+        from apps.nexus_products.models import Product
+        from apps.nexus_tickets.models import Ticket
+
+        orders = Order.objects.filter(tenant=tenant, is_deleted=False).values_list('id', flat=True)
+        products = Product.objects.filter(tenant=tenant, is_deleted=False).values_list('id', flat=True)
+        tickets = Ticket.objects.filter(tenant=tenant, is_deleted=False).values_list('id', flat=True)
+
+        for oid in orders:
+            index_order_for_rag.delay(str(oid), tenant_id)
+        for pid in products:
+            index_product_for_rag.delay(str(pid), tenant_id)
+        for tid in tickets:
+            index_ticket_for_rag.delay(str(tid), tenant_id)
+
+        logger.info(
+            'bulk_reindex_tenant: queued %d orders, %d products, %d tickets for tenant %s',
+            len(orders),
+            len(products),
+            len(tickets),
+            tenant_id,
+        )
+    except Exception as exc:
+        logger.exception('bulk_reindex_tenant failed for %s: %s', tenant_id, exc)

@@ -47,34 +47,88 @@ def process_abandoned_carts(self, tenant_id: str):
 
 @shared_task(bind=True, max_retries=3)
 def send_campaign(self, campaign_id: str):
-    """Send a scheduled campaign to its target segment."""
+    """Send a scheduled campaign to its target segment via nexus_notifications."""
     try:
         from apps.nexus_engagement.models import Campaign
+        from apps.nexus_customers.services.segment_evaluator import SegmentEvaluator
+        from apps.nexus_notifications.models import NotificationPreference, NotificationTemplate
+        from apps.nexus_notifications.tasks import send_notification
 
         campaign = Campaign.objects.all_tenants().get(id=campaign_id)
-
         if campaign.status != 'SCHEDULED':
-            logger.warning("Campaign %s not in SCHEDULED state, skipping", campaign_id)
+            logger.warning('Campaign %s not in SCHEDULED state (%s)', campaign_id, campaign.status)
             return
 
         campaign.status = 'SENDING'
         campaign.save(update_fields=['status', 'updated_at'])
 
-        # Actual sending logic would:
-        # 1. Query target segment members
-        # 2. Render message template per customer
-        # 3. Dispatch via nexus_notifications
-        # 4. Track delivery/open/click events
+        # Get target customers
+        if campaign.target_segment:
+            customers = SegmentEvaluator.get_segment_customers(campaign.target_segment)
+        else:
+            from apps.nexus_customers.models import Customer
+            customers = Customer.objects.filter(tenant=campaign.tenant, is_deleted=False)
 
-        campaign.status = 'SENT'
-        campaign.sent_at = timezone.now()
-        campaign.save(update_fields=['status', 'sent_at', 'updated_at'])
+        # Get or create notification template for this campaign
+        template = NotificationTemplate.objects.filter(
+            tenant=campaign.tenant,
+            event_type=f'CAMPAIGN_{str(campaign.id)[:8]}',
+            channel=campaign.channel,
+            is_active=True,
+        ).first()
 
-        logger.info("Campaign %s sent: %s", campaign.name, campaign_id)
+        if not template:
+            # Auto-create template from campaign
+            template = NotificationTemplate.objects.create(
+                tenant=campaign.tenant,
+                event_type=f'CAMPAIGN_{str(campaign.id)[:8]}',
+                channel=campaign.channel,
+                subject=campaign.subject or campaign.name,
+                body_template=campaign.message_template,
+                is_active=True,
+            )
 
+        sent_count = 0
+        for customer in customers.iterator(chunk_size=100):
+            # Check notification preferences
+            if not _customer_allows_channel(customer, campaign.tenant, campaign.channel, template.event_type):
+                continue
+
+            context = {
+                'customer_name':  customer.name,
+                'customer_phone': customer.phone,
+                'campaign_name':  campaign.name,
+            }
+
+            send_notification.delay(
+                tenant_id=str(campaign.tenant_id),
+                template_id=str(template.id),
+                recipient_phone=customer.phone if campaign.channel in ('SMS', 'WHATSAPP') else '',
+                recipient_email=customer.email if campaign.channel == 'EMAIL' else '',
+                context=context,
+            )
+            sent_count += 1
+
+        campaign.status     = 'SENT'
+        campaign.sent_at    = timezone.now()
+        campaign.sent_count = sent_count
+        campaign.save(update_fields=['status', 'sent_at', 'sent_count', 'updated_at'])
+        logger.info('Campaign %s: sent to %d customers', campaign.name, sent_count)
+
+    except Campaign.DoesNotExist:
+        logger.error('Campaign %s not found', campaign_id)
     except Exception as exc:
-        logger.exception("Campaign send failed: %s", campaign_id)
+        logger.exception('send_campaign failed: %s', exc)
         raise self.retry(exc=exc, countdown=120)
+
+
+def _customer_allows_channel(customer, tenant, channel: str, event_type: str) -> bool:
+    """Check NotificationPreference. Default: allow if no preference record exists."""
+    from apps.nexus_notifications.models import NotificationPreference
+    pref = NotificationPreference.objects.filter(
+        tenant=tenant, customer=customer, channel=channel, event_type=event_type,
+    ).first()
+    return pref.is_enabled if pref else True
 
 
 @shared_task(bind=True, max_retries=3)
@@ -170,3 +224,11 @@ def run_automation_step(self, tenant_id: str, flow_id: str,
     except Exception as exc:
         logger.exception("Automation step failed: flow=%s step=%d", flow_id, step_index)
         raise self.retry(exc=exc, countdown=60)
+
+
+@shared_task
+def expire_all_tenant_loyalty_points():
+    """Celery Beat wrapper — runs expire_loyalty_points for all tenants."""
+    from apps.nexus_core.models import Tenant
+    for tenant in Tenant.objects.filter(is_active=True):
+        expire_loyalty_points.delay(str(tenant.id))

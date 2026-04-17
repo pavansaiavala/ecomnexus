@@ -236,6 +236,15 @@ def process_razorpay_webhook(self, tenant_id: str, event_type: str, payload: dic
                         order.order_number,
                     )
 
+                    # Auto-confirm order if still PENDING_PAYMENT
+                    try:
+                        from apps.nexus_orders.tasks import auto_confirm_paid_order
+                        auto_confirm_paid_order.delay(str(order.id), str(tenant.id))
+                    except ImportError:
+                        pass
+                    except Exception:
+                        logger.exception('auto_confirm_paid_order dispatch failed for order %s', order.id)
+
         elif event_type == 'payment.failed':
             payment_entity = payload.get('payload', {}).get('payment', {}).get('entity', {})
             gateway_ref = payment_entity.get('id', '')

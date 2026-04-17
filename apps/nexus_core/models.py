@@ -344,6 +344,15 @@ class FeatureFlag(NexusBaseModel):
         except cls.DoesNotExist:
             return False
 
+    @classmethod
+    def require(cls, tenant, flag_name: str) -> bool:
+        """
+        Returns True if flag is active. Used as a gate in views/tasks:
+          if not FeatureFlag.require(tenant, 'ai_enabled'):
+              return Response({'error': 'Feature not available on your plan'}, status=403)
+        """
+        return cls.is_active(tenant, flag_name)
+
 
 # ─── AuditLog ───────────────────────────────────────────────
 
@@ -988,6 +997,40 @@ class WebhookEndpoint(NexusBaseModel):
     def __str__(self):
         status = 'active' if self.is_active else 'disabled'
         return f'{self.name} → {self.url} ({status})'
+
+
+# ──────────────────────────────────────────────────────────────────
+# PHASE 19: API Platform & Developer Portal
+# ──────────────────────────────────────────────────────────────────
+
+
+class ApiUsageLog(models.Model):
+    """
+    Append-only log of every API key request.
+    Retained 90 days. Used for usage analytics in developer portal.
+    NOT a NexusBaseModel — no soft-delete, no created_by FK.
+    """
+    tenant      = models.ForeignKey(Tenant, on_delete=models.CASCADE, db_index=True)
+    api_key     = models.ForeignKey(ApiKey, on_delete=models.SET_NULL, null=True, db_index=True)
+    endpoint    = models.CharField(max_length=255)
+    method      = models.CharField(max_length=10)
+    status_code = models.IntegerField()
+    response_ms = models.IntegerField(default=0)
+    ip_address  = models.GenericIPAddressField(null=True, blank=True)
+    created_at  = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        app_label    = 'nexus_core'
+        ordering     = ['-created_at']
+        indexes      = [
+            models.Index(fields=['tenant', 'api_key', 'created_at']),
+            models.Index(fields=['tenant', 'created_at']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise IntegrityError('ApiUsageLog is immutable.')
+        super().save(*args, **kwargs)
 
     def record_success(self):
         self.consecutive_failure_count = 0

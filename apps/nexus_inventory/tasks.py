@@ -287,12 +287,31 @@ def push_channel_inventory(
                 # Set deduplication key (5-second window)
                 cache.set(dedup_key, '1', timeout=5)
 
-                # Execute the push (channel integration — Phase 12 stub)
-                logger.info(
-                    'Channel inventory push: product=%s channel=%s push_qty=%d '
-                    '(was %d) — Phase 12 will call channel API',
-                    product_id, rule.channel, push_qty, rule.last_pushed_qty,
-                )
+                # Execute the push via channel integration services
+                push_successful = False
+                try:
+                    if rule.channel.upper() in ('SHOPIFY', 'WEBSITE'):
+                        from apps.nexus_marketplace.services.shopify_sync import push_inventory as shopify_push
+                        push_successful = shopify_push(tenant, str(product_id), str(variant_id), push_qty)
+                    elif rule.channel.upper() in ('AMAZON_IN', 'AMAZON_AE'):
+                        from apps.nexus_marketplace.services.amazon_sync import push_inventory as amazon_push
+                        from apps.nexus_marketplace.models import ChannelSkuMapping
+                        mapping = ChannelSkuMapping.objects.filter(
+                            tenant=tenant, product_id=product_id, platform=rule.channel,
+                        ).first()
+                        if mapping:
+                            push_successful = amazon_push(tenant, mapping.platform_sku or mapping.platform_listing_id, push_qty)
+                    else:
+                        logger.info('Channel push stub for %s — no adapter yet', rule.channel)
+                        push_successful = True  # Treat unimplemented channels as success to avoid retry loops
+                except Exception:
+                    logger.exception('push_channel_inventory: adapter error for %s → %s', product_id, rule.channel)
+
+                if push_successful:
+                    logger.info(
+                        'Channel inventory push: product=%s channel=%s push_qty=%d (was %d)',
+                        product_id, rule.channel, push_qty, rule.last_pushed_qty,
+                    )
 
                 # Update rule stats
                 ChannelInventoryRule.objects.filter(pk=rule.pk).update(

@@ -176,6 +176,15 @@ def on_order_cancelled(self, order_id: str, tenant_id: str):
         except Exception:
             logger.debug('EventBus publish failed for order.cancelled — non-critical')
 
+        # 4. Void loyalty points earned for this order (if any)
+        try:
+            from apps.nexus_engagement.services.loyalty_service import LoyaltyService
+            LoyaltyService.void_points(order.tenant, order.customer, order)
+        except ImportError:
+            pass
+        except Exception:
+            logger.exception('Loyalty void failed for order %s', order_id)
+
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_cancelled")
         return
@@ -306,6 +315,22 @@ def on_order_delivered(self, order_id: str, tenant_id: str):
             logger.info(f"Order {order_id}: Customer RFM update triggered")
         except ImportError:
             logger.debug(f"Order {order_id}: nexus_customers tasks not available")
+
+        # 6. Earn loyalty points
+        try:
+            from apps.nexus_engagement.services.loyalty_service import LoyaltyService
+            LoyaltyService.earn_points(order.tenant, order.customer, order)
+        except ImportError:
+            logger.debug('nexus_engagement not installed — skipping loyalty earn')
+        except Exception:
+            logger.exception('Loyalty earn failed for order %s', order_id)
+
+        # 7. Trigger ORDER_DELIVERED automation flow
+        try:
+            from apps.nexus_engagement.services.loyalty_service import _trigger_automation
+            _trigger_automation(order.tenant, order.customer, 'ORDER_DELIVERED', {'order_number': order.order_number})
+        except Exception:
+            pass
 
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_delivered")

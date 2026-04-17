@@ -64,4 +64,48 @@ class NexusTenantMiddleware(MiddlewareMixin):
 
 
 # Re-exported from .managers: get_current_tenant, set_current_tenant, clear_current_tenant
-__all__ = ['NexusTenantMiddleware', 'get_current_tenant', 'set_current_tenant']
+class ApiUsageLoggingMiddleware:
+    """
+    Logs API key requests to ApiUsageLog.
+    Runs after the view — uses process_response.
+    Only logs when request.api_key is set (i.e., API key auth was used).
+    """
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self._start_times = {}
+
+    def __call__(self, request):
+        import time
+        start = time.time()
+        response = self.get_response(request)
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        api_key = getattr(request, 'api_key', None)
+        if api_key:
+            try:
+                from apps.nexus_core.models import ApiUsageLog
+                tenant = getattr(request, 'nexus_tenant', None) or api_key.tenant
+                ApiUsageLog.objects.create(
+                    tenant=tenant,
+                    api_key=api_key,
+                    endpoint=request.path[:255],
+                    method=request.method,
+                    status_code=response.status_code,
+                    response_ms=elapsed_ms,
+                    ip_address=self._get_ip(request),
+                )
+            except Exception:
+                pass  # Never fail on logging
+
+        return response
+
+    @staticmethod
+    def _get_ip(request) -> str:
+        x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+        if x_forwarded:
+            return x_forwarded.split(',')[0].strip()
+        return request.META.get('REMOTE_ADDR', '')
+
+
+# Re-exported from .managers: get_current_tenant, set_current_tenant, clear_current_tenant
+__all__ = ['NexusTenantMiddleware', 'ApiUsageLoggingMiddleware', 'get_current_tenant', 'set_current_tenant']

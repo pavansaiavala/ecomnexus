@@ -258,6 +258,15 @@ class FeatureFlagViewSet(viewsets.ModelViewSet):
         return FeatureFlag.objects.filter(tenant=self.request.nexus_tenant)
 
 
+class TenantFeatureFlagViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read tenant feature flags — used by frontend to gate UI features."""
+    permission_classes = [IsNexusAuthenticated]
+    serializer_class   = FeatureFlagSerializer
+
+    def get_queryset(self):
+        return FeatureFlag.objects.filter(tenant=self.request.nexus_tenant)
+
+
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     """
     GET  /api/audit-logs/              — list with rich filtering
@@ -1082,3 +1091,26 @@ class WebhookEndpointViewSet(viewsets.ModelViewSet):
             'message': f'Endpoint {endpoint.name} re-enabled.',
             'consecutive_failure_count': 0,
         })
+
+
+# ─────────────────────────────────────────────────────────────────
+# PHASE 20: Global Search View
+# ─────────────────────────────────────────────────────────────────
+
+
+class GlobalSearchView(APIView):
+    """
+    GET /api/search/?q=<query>&limit=20
+    Full-text search across orders, products, customers, shipments.
+    """
+    permission_classes = [IsNexusAuthenticated]
+
+    def get(self, request):
+        q     = request.query_params.get('q', '').strip()
+        limit = int(request.query_params.get('limit', 20))
+
+        if not q:
+            return Response({'results': [], 'total': 0})
+
+        from apps.nexus_core.search import global_search
+        return Response(global_search(request.nexus_tenant, q, limit=min(limit, 100)))

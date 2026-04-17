@@ -3,6 +3,85 @@ from django.db import models
 from apps.nexus_core.models import NexusBaseModel
 
 
+class ChannelSkuMapping(NexusBaseModel):
+    """
+    Maps a nexus_products.Product/Variant to a platform's listing ID.
+    Required for inventory push and order attribution.
+    One row per (product, variant, platform).
+    """
+    PLATFORM_CHOICES = [
+        ('AMAZON_IN', 'Amazon India'),
+        ('AMAZON_AE', 'Amazon UAE'),
+        ('FLIPKART', 'Flipkart'),
+        ('BLINKIT', 'Blinkit'),
+        ('ZEPTO', 'Zepto'),
+        ('SWIGGY_INSTAMART', 'Swiggy Instamart'),
+        ('BB_NOW', 'BB Now'),
+        ('NOON', 'Noon'),
+        ('TALABAT', 'Talabat'),
+        ('CAREEM_NOW', 'Careem Now'),
+        ('SHOPIFY', 'Shopify'),
+        ('WEBSITE', 'Website'),
+    ]
+
+    product = models.ForeignKey(
+        'nexus_products.Product', on_delete=models.CASCADE,
+        related_name='channel_sku_mappings',
+    )
+    variant = models.ForeignKey(
+        'nexus_products.ProductVariant', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='channel_sku_mappings',
+    )
+    platform = models.CharField(max_length=30, choices=PLATFORM_CHOICES, db_index=True)
+    platform_listing_id = models.CharField(
+        max_length=255,
+        help_text='ASIN for Amazon, product_id for Shopify, listing_id for Flipkart',
+    )
+    platform_sku = models.CharField(max_length=100, blank=True)
+    is_active = models.BooleanField(default=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    sync_enabled = models.BooleanField(default=True, help_text='Push inventory updates to this mapping')
+
+    class Meta:
+        app_label = 'nexus_marketplace'
+        unique_together = ('tenant', 'product', 'variant', 'platform')
+        indexes = [
+            models.Index(fields=['tenant', 'platform', 'is_active']),
+            models.Index(fields=['tenant', 'platform_listing_id']),
+        ]
+
+    def __str__(self):
+        sku = self.variant.sku if self.variant else self.product.sku
+        return f'{sku} → {self.platform}:{self.platform_listing_id}'
+
+
+class ChannelHealth(NexusBaseModel):
+    """
+    Records health check results per platform per tenant.
+    Updated by the 5-minute channel health monitor task.
+    """
+    STATUS_CHOICES = [
+        ('HEALTHY', 'Healthy'),
+        ('DEGRADED', 'Degraded — partial functionality'),
+        ('DOWN', 'Down — no connectivity'),
+        ('UNKNOWN', 'Unknown — not yet checked'),
+    ]
+
+    platform = models.CharField(max_length=30)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='UNKNOWN')
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+    response_ms = models.IntegerField(default=0, help_text='Ping response time in ms')
+    error_message = models.TextField(blank=True)
+    consecutive_failures = models.IntegerField(default=0)
+
+    class Meta:
+        app_label = 'nexus_marketplace'
+        unique_together = ('tenant', 'platform')
+
+    def __str__(self):
+        return f'{self.platform} — {self.status}'
+
+
 class MarketplaceOrder(NexusBaseModel):
     """
     Platform-fulfilled orders (FBA, Flipkart FF, Blinkit, Zepto, etc.).

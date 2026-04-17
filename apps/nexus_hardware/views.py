@@ -1,4 +1,7 @@
 from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django.utils import timezone
 
 from apps.nexus_core.permissions import IsOpsManagerOrAbove, IsPluginActive
 
@@ -43,3 +46,13 @@ class BridgeAgentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='heartbeat')
+    def heartbeat(self, request, pk=None):
+        """POST /api/hardware/bridge-agents/:id/heartbeat/ — update last_heartbeat_at."""
+        agent = self.get_object()
+        agent.is_online          = True
+        agent.last_heartbeat_at  = timezone.now()
+        agent.version            = request.data.get('version', agent.version)
+        agent.save(update_fields=['is_online', 'last_heartbeat_at', 'version', 'updated_at'])
+        return Response({'status': 'ok', 'last_heartbeat_at': agent.last_heartbeat_at})

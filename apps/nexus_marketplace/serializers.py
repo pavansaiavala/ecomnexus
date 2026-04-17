@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import MarketplaceOrder, MarketplacePnL, PlatformFee
+from .models import ChannelHealth, ChannelSkuMapping, MarketplaceOrder, MarketplacePnL, PlatformFee
 
 
 class MarketplaceOrderSerializer(serializers.ModelSerializer):
@@ -47,6 +47,28 @@ class MarketplacePnLSerializer(serializers.ModelSerializer):
             'fulfilment_fee_paise', 'storage_fee_paise',
             'inbound_cost_paise', 'return_cost_paise',
             'true_margin_paise', 'true_margin_pct',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = fields
+
+
+class ChannelSkuMappingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChannelSkuMapping
+        fields = [
+            'id', 'tenant', 'product', 'variant', 'platform',
+            'platform_listing_id', 'platform_sku', 'is_active',
+            'last_synced_at', 'sync_enabled', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+
+class ChannelHealthSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChannelHealth
+        fields = [
+            'id', 'tenant', 'platform', 'status', 'last_checked_at',
+            'response_ms', 'error_message', 'consecutive_failures',
             'created_at', 'updated_at',
         ]
         read_only_fields = fields

@@ -102,14 +102,23 @@ def analyse_ticket(self, ticket_id: str):
         ticket.ai_reasoning = output.get('reasoning', '')
         ticket.ai_flags_json = output.get('flags', [])
 
-        # Auto-escalate if low confidence
-        if ticket.ai_confidence < 60:
-            ticket.status = 'ESCALATED'
-            ticket.priority = 'HIGH'
-        else:
-            ticket.status = 'AI_PROCESSED'
+        # Auto-action on high confidence
+        if ticket.ai_confidence >= 90 and ticket.ai_verdict:
+            _auto_action_ticket(ticket)
 
-        ticket.save()
+        # Auto-escalate on low confidence
+        elif ticket.ai_confidence < 60 and ticket.status == 'AI_PROCESSED':
+            ticket.status = 'ESCALATED'
+            ticket.save(update_fields=['status', 'updated_at'])
+            logger.info('Ticket %s auto-escalated (confidence=%d)', ticket_id, ticket.ai_confidence)
+
+        # Index resolved ticket for future RAG context
+        try:
+            from apps.nexus_zeron.tasks import index_ticket_for_rag
+
+            index_ticket_for_rag.delay(str(ticket.id), str(ticket.tenant_id))
+        except ImportError:
+            pass
 
         logger.info(
             "Ticket %s analysed: type=%s verdict=%s confidence=%d status=%s",
@@ -126,3 +135,23 @@ def analyse_ticket(self, ticket_id: str):
         except Exception:
             pass
         raise self.retry(exc=exc, countdown=30)
+
+
+def _auto_action_ticket(ticket) -> None:
+    """Auto-close or auto-approve high-confidence AI verdicts (≥90%)."""
+    from django.utils import timezone
+
+    try:
+        verdict = ticket.ai_verdict.upper()
+        if verdict in ('REATTEMPT', 'VALID', 'APPROVE') and ticket.type in ('NDR', 'RETURN'):
+            ticket.status = 'CONFIRMED'
+            ticket.operator_action = f'Auto-confirmed by Zeron AI (confidence={ticket.ai_confidence}%)'
+        elif verdict in ('RTO', 'INVALID', 'REJECT') and ticket.ai_confidence >= 95:
+            ticket.status = 'CONFIRMED'
+            ticket.operator_action = f'Auto-confirmed rejection by Zeron AI (confidence={ticket.ai_confidence}%)'
+        else:
+            ticket.status = 'PENDING_REVIEW'
+
+        ticket.save(update_fields=['status', 'operator_action', 'updated_at'])
+    except Exception:
+        logger.exception('_auto_action_ticket failed for %s', ticket.id)

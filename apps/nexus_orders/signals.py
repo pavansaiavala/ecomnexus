@@ -118,3 +118,14 @@ def on_order_created(sender, order, **kwargs):
         )
     except Exception:
         pass  # Event bus failure must never break order creation
+
+
+@receiver(order_created)
+def on_order_created_index_rag(sender, order, **kwargs):
+    """Index new order into ChromaDB for Zeron RAG search."""
+    try:
+        from apps.nexus_zeron.tasks import index_order_for_rag
+
+        index_order_for_rag.delay(str(order.id), str(order.tenant_id))
+    except ImportError:
+        pass

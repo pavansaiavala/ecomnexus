@@ -50,9 +50,26 @@ class CarrierRoutingService:
             order.selected_carrier_code = carrier.code
             order.save(update_fields=['selected_carrier_code', 'updated_at'])
 
-        # Create Shipment record (AWB generated lazily on label print)
-        import uuid
-        awb = f'NXS-{str(uuid.uuid4())[:12].upper()}'  # Placeholder AWB; real AWB from carrier API
+        # Attempt real carrier API call for AWB
+        awb = f'NXS-{str(__import__("uuid").uuid4())[:12].upper()}'  # Fallback placeholder
+        label_url = ''
+        try:
+            from apps.nexus_marketplace.services.carrier_adapters import (
+                ShiprocketAdapter, DelhiveryAdapter,
+            )
+            ADAPTERS = {
+                'SHIPROCKET': ShiprocketAdapter,
+                'DELHIVERY': DelhiveryAdapter,
+            }
+            adapter_cls = ADAPTERS.get(carrier.code.upper())
+            if adapter_cls:
+                result = adapter_cls.create_shipment(tenant=order.tenant, order=order, carrier=carrier)
+                awb = result.get('awb') or awb
+                label_url = result.get('label_url', '')
+        except Exception as exc:
+            logger.warning('Real AWB generation failed for %s (%s) — using placeholder: %s',
+                           order.order_number, carrier.code, exc)
+
         shipment = Shipment.objects.create(
             tenant=order.tenant,
             order=order,

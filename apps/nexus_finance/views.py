@@ -1,4 +1,7 @@
 from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.nexus_core.permissions import IsFinanceOrAbove, IsNexusAuthenticated, IsSettingsAdmin
 
@@ -84,6 +87,47 @@ class SettlementFileViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
 
+    @action(detail=True, methods=['post'], url_path='process')
+    def process(self, request, pk=None):
+        """POST /api/finance/settlement-files/:id/process/ — parse and match settlement."""
+        sf = self.get_object()
+        from apps.nexus_finance.services.reconciliation import ReconciliationService
+        result = ReconciliationService.process_settlement_file(sf)
+        return Response({
+            'settlement_file_id': str(sf.id),
+            'matched':       result['matched'],
+            'discrepancies': result['discrepancies'],
+            'errors':        result['errors'],
+            'total_rows':    sf.total_rows,
+        })
+
+
+# ADD new view for COD reconciliation dashboard:
+class CODReconciliationDashboardView(APIView):
+    """
+    GET /api/finance/cod-reconciliation/
+    Returns aggregate COD remittance stats: total expected, total received, pending, matched, discrepancies.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def get(self, request):
+        from apps.nexus_payments.models import CODRemittance
+        from django.db.models import Count, Sum
+        qs = CODRemittance.objects.filter(tenant=request.nexus_tenant)
+        stats = qs.values('status').annotate(count=Count('id'), total=Sum('expected_paise'))
+        breakdown = {s['status']: {'count': s['count'], 'total_paise': s['total'] or 0} for s in stats}
+        totals = qs.aggregate(
+            total_expected=Sum('expected_paise'),
+            total_received=Sum('received_paise'),
+            total_discrepancy=Sum('discrepancy_paise'),
+        )
+        return Response({
+            'breakdown': breakdown,
+            'total_expected_paise':    totals['total_expected'] or 0,
+            'total_received_paise':    totals['total_received'] or 0,
+            'total_discrepancy_paise': totals['total_discrepancy'] or 0,
+        })
+
 
 class PlatformSettlementViewSet(viewsets.ModelViewSet):
     serializer_class = PlatformSettlementSerializer
@@ -100,3 +144,92 @@ class PlatformSettlementViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class ReportTemplateViewSet(viewsets.ModelViewSet):
+    permission_classes  = [IsFinanceOrAbove]
+    filterset_fields    = ['domain', 'is_active']
+    search_fields       = ['name']
+
+    def get_queryset(self):
+        return ReportTemplate.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='run')
+    def run_now(self, request, pk=None):
+        """POST /api/finance/report-templates/:id/run/ — trigger on-demand report run."""
+        template = self.get_object()
+        from apps.nexus_finance.models import ReportRun
+        from apps.nexus_finance.tasks import run_report
+        run = ReportRun.objects.create(
+            tenant=request.nexus_tenant,
+            template=template,
+            triggered_by='MANUAL',
+            filters_snapshot=template.filters_json,
+            created_by=request.user,
+        )
+        run_report.delay(str(run.id))
+        return Response({'run_id': str(run.id), 'status': 'PENDING'}, status=202)
+
+
+class ReportRunViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes  = [IsFinanceOrAbove]
+    filterset_fields    = ['template', 'status', 'triggered_by']
+
+    def get_queryset(self):
+        return ReportRun.objects.filter(tenant=self.request.nexus_tenant)
+
+
+class DashboardStatsView(APIView):
+    """
+    GET /api/finance/dashboard-stats/
+    Fast aggregate view used by the main dashboard.
+    Returns today's stats: orders, revenue, shipments, pending actions.
+    """
+    permission_classes = [IsNexusAuthenticated]
+
+    def get(self, request):
+        from django.utils import timezone
+        from django.db.models import Count, Sum, Q
+        tenant = request.nexus_tenant
+        today  = timezone.now().date()
+
+        # Orders today
+        try:
+            from apps.nexus_orders.models import Order, OrderStatus
+            order_stats = Order.objects.filter(
+                tenant=tenant, created_at__date=today, is_deleted=False
+            ).aggregate(
+                total=Count('id'),
+                revenue=Sum('grand_total_paise'),
+                pending=Count('id', filter=Q(status=OrderStatus.PENDING_PAYMENT)),
+                confirmed=Count('id', filter=Q(status=OrderStatus.CONFIRMED)),
+            )
+        except Exception:
+            order_stats = {}
+
+        # Shipments today
+        try:
+            from apps.nexus_logistics.models import NDR, Shipment
+            shipment_stats = Shipment.objects.filter(
+                tenant=tenant, created_at__date=today
+            ).aggregate(
+                total=Count('id'),
+                delivered=Count('id', filter=Q(status='DELIVERED')),
+                ndr=Count('id', filter=Q(status='NDR')),
+            )
+        except Exception:
+            shipment_stats = {}
+
+        return Response({
+            'date':           today.isoformat(),
+            'orders_today':   order_stats.get('total', 0),
+            'revenue_today_paise': order_stats.get('revenue') or 0,
+            'pending_orders': order_stats.get('pending', 0),
+            'confirmed_orders': order_stats.get('confirmed', 0),
+            'shipments_today': shipment_stats.get('total', 0),
+            'delivered_today': shipment_stats.get('delivered', 0),
+            'ndr_open':        shipment_stats.get('ndr', 0),
+        })

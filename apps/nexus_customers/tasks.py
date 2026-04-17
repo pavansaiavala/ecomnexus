@@ -124,3 +124,20 @@ def recompute_all_rfm_scores():
 
     logger.info("Queued RFM recompute for %d customers", count)
     return count
+
+
+@shared_task
+def recompute_all_segments():
+    """
+    Celery Beat — nightly at 02:15.
+    Recomputes member counts for all active CustomerSegments.
+    """
+    from apps.nexus_customers.models import CustomerSegment
+    from apps.nexus_customers.services.segment_evaluator import SegmentEvaluator
+    total = updated = 0
+    for segment in CustomerSegment.objects.all_tenants().filter(is_deleted=False).iterator(chunk_size=100):
+        count = SegmentEvaluator.compute_segment(segment)
+        updated += 1
+        total += count
+    logger.info('recompute_all_segments: %d segments updated, %d total members', updated, total)
+    return updated

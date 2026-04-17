@@ -35,10 +35,18 @@ def generate_invoice(self, order_id: str, tenant_id: str):
 
         # Generate invoice number: INV-{YYYY}-{MM}-{seq:06d}
         now = timezone.now()
-        inv_seq_key = f"inv_seq:{tenant_id}:{now.year}:{now.month}"
-        if cache.get(inv_seq_key) is None:
-            cache.set(inv_seq_key, 0, timeout=60 * 60 * 24 * 40)
-        inv_seq = cache.incr(inv_seq_key)
+        # REPLACE THIS:
+        # inv_seq_key = f"inv_seq:{tenant_id}:{now.year}:{now.month}"
+        # if cache.get(inv_seq_key) is None:
+        #     cache.set(inv_seq_key, 0, timeout=60 * 60 * 24 * 40)
+        # inv_seq = cache.incr(inv_seq_key)
+        # invoice_number = f"INV-{now.year}-{now.month:02d}-{inv_seq:06d}"
+
+        # WITH THIS (uses Phase 2 atomic DB counter):
+        from apps.nexus_core.models import InvoiceCounter
+        from django.db import transaction
+        with transaction.atomic():
+            inv_seq = InvoiceCounter.next_number(tenant, year=now.year, month=now.month)
         invoice_number = f"INV-{now.year}-{now.month:02d}-{inv_seq:06d}"
 
         # Calculate GST per line item
@@ -108,6 +116,16 @@ def generate_invoice(self, order_id: str, tenant_id: str):
             logger.error("Invoice PDF generation failed for %s: %s", invoice_number, pdf_exc)
 
         logger.info("Invoice %s created for order %s", invoice_number, order.order_number)
+
+        # After: invoice.save()
+        # Wire in ERP sync (try-import guarded)
+        try:
+            from apps.nexus_erp.tasks import sync_invoice_to_erp
+            sync_invoice_to_erp.delay(str(tenant.id), str(invoice.id))
+        except ImportError:
+            logger.debug('nexus_erp not installed — skipping ERP invoice sync')
+        except Exception:
+            logger.exception('ERP sync dispatch failed for invoice %s', invoice.id)
 
     except Exception as exc:
         logger.exception("Error in generate_invoice for %s: %s", order_id, exc)
@@ -261,3 +279,171 @@ def _upload_invoice_pdf(tenant, invoice_number: str, pdf_bytes: bytes) -> str:
     except Exception as e:
         logger.error("Invoice PDF upload failed: %s", e)
         return ''
+
+
+@shared_task(bind=True, max_retries=2)
+def run_report(self, report_run_id: str):
+    """
+    Execute a report run. Called on-demand or by scheduled task.
+    Generates data, optionally exports to CSV/PDF, uploads to MinIO, stores result_url.
+    """
+    from apps.nexus_finance.models import ReportRun, ReportTemplate
+    from apps.nexus_finance.services.report_engine import ReportEngine
+    import csv, io
+
+    try:
+        run = ReportRun.objects.all_tenants().get(id=report_run_id)
+        run.status     = 'RUNNING'
+        run.started_at = timezone.now()
+        run.save(update_fields=['status', 'started_at', 'updated_at'])
+
+        result = ReportEngine.compute(run.template, run)
+
+        run.row_count    = len(result.get('rows', []))
+        run.status       = 'COMPLETED'
+        run.completed_at = timezone.now()
+
+        # Export CSV if requested
+        if run.template.output_format == 'CSV':
+            columns = result.get('columns', [])
+            rows    = result.get('rows', [])
+            buf = io.StringIO()
+            writer = csv.DictWriter(buf, fieldnames=columns)
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({c: row.get(c, '') for c in columns})
+            csv_bytes = buf.getvalue().encode()
+            url = _upload_report_file(
+                run.template.tenant,
+                f'{run.template.name}_{run.id}.csv',
+                csv_bytes, 'text/csv',
+            )
+            if url:
+                run.result_url = url
+
+        run.save(update_fields=['row_count', 'status', 'completed_at', 'result_url', 'updated_at'])
+
+        # Update template last_run_at
+        ReportTemplate.objects.filter(pk=run.template.pk).update(last_run_at=timezone.now())
+        logger.info('Report run %s completed: %d rows', report_run_id, run.row_count)
+
+    except Exception as exc:
+        logger.exception('run_report failed: %s', report_run_id)
+        try:
+            run.status        = 'FAILED'
+            run.error_message = str(exc)[:500]
+            run.completed_at  = timezone.now()
+            run.save(update_fields=['status', 'error_message', 'completed_at', 'updated_at'])
+        except Exception:
+            pass
+        raise self.retry(exc=exc, countdown=120)
+
+
+def _upload_report_file(tenant, filename: str, content: bytes, content_type: str) -> str:
+    """Upload report file to MinIO/S3. Returns URL or empty string."""
+    try:
+        import boto3
+        from django.conf import settings
+        endpoint   = getattr(settings, 'MINIO_ENDPOINT_URL', '')
+        access_key = getattr(settings, 'MINIO_ACCESS_KEY', '')
+        secret_key = getattr(settings, 'MINIO_SECRET_KEY', '')
+        bucket     = getattr(settings, 'MINIO_BUCKET_NAME', 'nexus-files')
+        if not endpoint or not access_key:
+            return ''
+        s3  = boto3.client('s3', endpoint_url=endpoint, aws_access_key_id=access_key,
+                           aws_secret_access_key=secret_key, region_name='us-east-1')
+        key = f'{tenant.schema_name}/reports/{filename}'
+        s3.put_object(Bucket=bucket, Key=key, Body=content, ContentType=content_type)
+        return f'{endpoint}/{bucket}/{key}'
+    except Exception as e:
+        logger.error('Report file upload failed: %s', e)
+        return ''
+
+
+@shared_task
+def refresh_kpi_snapshots():
+    """
+    Celery Beat — every 5 minutes.
+    Recomputes DashboardKPISnapshot for all active tenants.
+    After computing, publishes updated KPIs to WebSocket channel group.
+    """
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_core.managers import set_current_tenant
+    from apps.nexus_finance.models import DashboardKPISnapshot
+    from django.db.models import Count, Sum, Q
+    from django.utils import timezone
+
+    today = timezone.now().date()
+    now   = timezone.now()
+
+    for tenant in Tenant.objects.filter(is_active=True):
+        set_current_tenant(tenant)
+        try:
+            kpis = {}
+            from apps.nexus_orders.models import Order, OrderStatus
+            order_stats = Order.objects.filter(
+                tenant=tenant, created_at__date=today, is_deleted=False
+            ).aggregate(
+                orders_today=Count('id'),
+                revenue=Sum('grand_total_paise'),
+                pending=Count('id', filter=Q(status=OrderStatus.PENDING_PAYMENT)),
+                confirmed=Count('id', filter=Q(status=OrderStatus.CONFIRMED)),
+                delivered=Count('id', filter=Q(status=OrderStatus.DELIVERED)),
+                cancelled=Count('id', filter=Q(status=OrderStatus.CANCELLED)),
+            )
+            kpis.update({
+                'orders_today':        order_stats.get('orders_today', 0),
+                'revenue_today_paise': order_stats.get('revenue') or 0,
+                'pending_orders':      order_stats.get('pending', 0),
+                'delivered_today':     order_stats.get('delivered', 0),
+            })
+
+            try:
+                from apps.nexus_logistics.models import NDR, Shipment
+                ship_stats = Shipment.objects.filter(
+                    tenant=tenant, created_at__date=today
+                ).aggregate(
+                    total=Count('id'),
+                    ndr=Count('id', filter=Q(status='NDR')),
+                    rto=Count('id', filter=Q(status__in=['RTO_INITIATED','RTO_IN_TRANSIT'])),
+                )
+                kpis.update({
+                    'shipments_today': ship_stats.get('total', 0),
+                    'ndr_open':        ship_stats.get('ndr', 0),
+                    'rto_count':       ship_stats.get('rto', 0),
+                })
+            except Exception:
+                pass
+
+            # Save snapshot
+            DashboardKPISnapshot.objects.update_or_create(
+                tenant=tenant, snapshot_type='DAILY',
+                snapshot_date=today, snapshot_hour=None,
+                defaults={'kpis_json': kpis},
+            )
+
+            # Push to WebSocket group
+            _push_kpis_to_ws(str(tenant.id), kpis)
+
+        except Exception:
+            logger.exception('refresh_kpi_snapshots failed for tenant %s', tenant.id)
+
+
+def _push_kpis_to_ws(tenant_id: str, kpis: dict):
+    """Push KPI update to Django Channels WebSocket group."""
+    try:
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        import json
+
+        layer = get_channel_layer()
+        if not layer:
+            return
+
+        group_name = f'dashboard_{tenant_id}'
+        async_to_sync(layer.group_send)(
+            group_name,
+            {'type': 'kpi.update', 'kpis': kpis},
+        )
+    except Exception:
+        pass  # WebSocket push is best-effort
