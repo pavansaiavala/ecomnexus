@@ -834,6 +834,18 @@ class WorkflowRule(NexusBaseModel):
         ('payment.captured', 'Payment Captured'),
         ('payment.failed', 'Payment Failed'),
         ('payment.refund_processed', 'Refund Processed'),
+
+        # ============ NEW (10) ============
+        ('flow.status_entered',           'Custom Flow: Status Entered'),
+        ('flow.status_exited',            'Custom Flow: Status Exited'),
+        ('return.requested',              'Return Requested'),
+        ('return.approved',               'Return Approved'),
+        ('return.qc_completed',           'Return QC Completed'),
+        ('customer.tier_changed',         'Customer Loyalty Tier Changed'),
+        ('b2b.credit_limit_approaching',  'B2B Credit Limit Approaching'),
+        ('b2b.payment_overdue',           'B2B Payment Overdue'),
+        ('vendor.po_overdue',             'Purchase Order Overdue'),
+        ('campaign.engagement_threshold', 'Campaign Engagement Threshold Hit'),
     ]
 
     CONDITION_LOGIC_CHOICES = [
@@ -1140,3 +1152,282 @@ class InvoiceCounter(models.Model):
 
     def __str__(self):
         return f'Invoice counter {self.tenant.name} {self.year}/{self.month:02d}: {self.last_sequence}'
+
+
+# ──────────────────────────────────────────────────────────────────
+# FLOW BUILDER: FlowDefinition, FlowStatus, FlowTransition, FlowAssignment
+# ──────────────────────────────────────────────────────────────────
+
+
+class FlowDefinition(NexusBaseModel):
+    """
+    Tenant-defined order lifecycle. A named set of statuses and transitions
+    that replaces or extends the system default 16-status flow.
+    """
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False)
+    canvas_json = models.JSONField(
+        default=dict,
+        help_text='Visual layout: {nodes: [{id, x, y}], edges: [{from, to}]}'
+    )
+    version = models.IntegerField(default=1)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'name')
+        indexes = [
+            models.Index(fields=['tenant', 'is_active']),
+        ]
+
+    def __str__(self):
+        return f"{self.name} (v{self.version})"
+
+    def save(self, *args, **kwargs):
+        # Only one flow can be default per tenant — enforce it
+        if self.is_default:
+            FlowDefinition.objects.filter(
+                tenant=self.tenant, is_default=True
+            ).exclude(pk=self.pk).update(is_default=False)
+        super().save(*args, **kwargs)
+
+
+class FlowStatus(NexusBaseModel):
+    """
+    A single status node in a FlowDefinition.
+    Represents a state in the order state machine.
+    """
+    STATUS_TYPE_CHOICES = [
+        ('INITIAL',          'Initial State (order starts here)'),
+        ('ACTIVE',           'Active State (processing)'),
+        ('WAITING',          'Waiting for Input (customer/external)'),
+        ('TERMINAL_SUCCESS', 'Terminal - Completed Successfully'),
+        ('TERMINAL_FAIL',    'Terminal - Cancelled/Failed'),
+    ]
+
+    TAX_TRIGGER_CHOICES = [
+        ('',            'None'),
+        ('ON_ENTER',    'Calculate tax when entering this status'),
+        ('ON_INVOICE',  'Generate GST invoice on entering'),
+        ('ON_DELIVER',  'Finalize tax on delivery'),
+        ('CUSTOM',      'Custom via webhook'),
+    ]
+
+    SHIPPING_TYPE_CHOICES = [
+        ('',              'Any'),
+        ('STANDARD',      'Standard courier'),
+        ('EXPRESS',       'Express (same-day)'),
+        ('COLD_CHAIN',    'Cold chain (refrigerated)'),
+        ('OVERSIZED',     'Oversized freight'),
+        ('DIGITAL',       'Digital delivery only'),
+        ('INSTALLATION',  'Delivery + installation'),
+        ('HYPERLOCAL',    'Hyperlocal <2hr'),
+    ]
+
+    flow = models.ForeignKey(
+        FlowDefinition, on_delete=models.CASCADE,
+        related_name='statuses'
+    )
+    code = models.CharField(max_length=50)       # e.g. 'DESIGN_APPROVAL'
+    label = models.CharField(max_length=100)     # e.g. 'Design Approval Pending'
+    description = models.TextField(blank=True)
+    status_type = models.CharField(
+        max_length=20, choices=STATUS_TYPE_CHOICES, default='ACTIVE'
+    )
+    color = models.CharField(max_length=7, default='#6b7280')
+
+    # SLA configuration
+    sla_hours = models.IntegerField(null=True, blank=True)
+    sla_warning_hours = models.IntegerField(null=True, blank=True)
+
+    # Behavior
+    tax_trigger = models.CharField(
+        max_length=20, choices=TAX_TRIGGER_CHOICES, blank=True
+    )
+    shipping_type_constraint = models.CharField(
+        max_length=20, choices=SHIPPING_TYPE_CHOICES, blank=True
+    )
+
+    # Notifications on entering this status
+    auto_notify_on_enter = models.BooleanField(default=False)
+    notification_template_code = models.CharField(max_length=100, blank=True)
+
+    # Canvas position (for the visual builder)
+    position_x = models.IntegerField(default=0)
+    position_y = models.IntegerField(default=0)
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('flow', 'code')
+        ordering = ['position_y', 'position_x']
+
+    def __str__(self):
+        return f"{self.code} — {self.label}"
+
+
+class FlowTransition(NexusBaseModel):
+    """
+    A valid transition edge between two FlowStatuses.
+    Represents a directed edge in the state machine graph.
+    """
+    flow = models.ForeignKey(
+        FlowDefinition, on_delete=models.CASCADE,
+        related_name='transitions'
+    )
+    from_status = models.ForeignKey(
+        FlowStatus, on_delete=models.CASCADE,
+        related_name='outgoing_transitions'
+    )
+    to_status = models.ForeignKey(
+        FlowStatus, on_delete=models.CASCADE,
+        related_name='incoming_transitions'
+    )
+
+    label = models.CharField(max_length=100)  # Button label in UI
+    role_required = models.CharField(
+        max_length=50, blank=True,
+        help_text='Role required to trigger. Blank = any authenticated user.'
+    )
+    requires_note = models.BooleanField(default=False)
+    requires_reason = models.BooleanField(default=False)
+    reason_choices = models.JSONField(
+        default=list,
+        help_text='List of strings shown as reason dropdown'
+    )
+
+    # Publish event on transition (for workflow automation)
+    trigger_workflow_event = models.CharField(
+        max_length=60, blank=True,
+        help_text='Event string published to EventBus on this transition'
+    )
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('flow', 'from_status', 'to_status')
+
+    def __str__(self):
+        return f"{self.from_status.code} → {self.to_status.code} ({self.label})"
+
+
+class FlowAssignment(NexusBaseModel):
+    """
+    Assigns a FlowDefinition to a scope.
+    When an order is created, FlowResolver uses these to determine which flow applies.
+
+    Resolution order (highest priority first):
+      1. PRODUCT-specific assignment
+      2. CATEGORY assignment
+      3. CHANNEL assignment
+      4. DEFAULT (applies to all unmatched orders)
+
+    Within each scope, `priority` (lower wins) breaks ties.
+    """
+    SCOPE_CHOICES = [
+        ('PRODUCT',  'Specific Product'),
+        ('CATEGORY', 'Product Category'),
+        ('CHANNEL',  'Order Channel'),
+        ('DEFAULT',  'Default (all orders)'),
+    ]
+
+    flow = models.ForeignKey(
+        FlowDefinition, on_delete=models.CASCADE,
+        related_name='assignments'
+    )
+    scope = models.CharField(max_length=15, choices=SCOPE_CHOICES)
+
+    # Scope-specific fields (only one is populated based on scope)
+    product_id = models.UUIDField(null=True, blank=True)
+    category_id = models.UUIDField(null=True, blank=True)
+    channel = models.CharField(max_length=30, blank=True)
+
+    priority = models.IntegerField(default=100)
+
+    class Meta:
+        app_label = 'nexus_core'
+        ordering = ['priority']
+        indexes = [
+            models.Index(fields=['tenant', 'scope', 'priority']),
+            models.Index(fields=['tenant', 'channel']),
+        ]
+
+    def __str__(self):
+        scope_key = {
+            'PRODUCT': str(self.product_id),
+            'CATEGORY': str(self.category_id),
+            'CHANNEL': self.channel,
+            'DEFAULT': '*',
+        }.get(self.scope, '?')
+        return f"{self.flow.name} → {self.scope}:{scope_key}"
+
+
+# ──────────────────────────────────────────────────────────────────
+# CustomTriggerDefinition
+# ──────────────────────────────────────────────────────────────────
+
+
+class CustomTriggerDefinition(NexusBaseModel):
+    """
+    Tenant-defined trigger event types for workflow automation.
+    Allows businesses to define custom events beyond the 17 built-in ones.
+
+    Events are published via POST /api/custom-triggers/publish/
+    """
+    event_code = models.CharField(
+        max_length=100,
+        help_text='Event identifier (e.g. customer.milestone.10th_order)'
+    )
+    label = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+
+    # JSON Schema describing expected payload
+    payload_schema = models.JSONField(
+        default=dict,
+        help_text='JSON Schema for payload validation and UI field picker'
+    )
+
+    # Whether rules can be triggered by this event
+    is_active = models.BooleanField(default=True)
+
+    # Usage tracking
+    total_published = models.BigIntegerField(default=0)
+    last_published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'event_code')
+
+    def __str__(self):
+        return f"{self.event_code} ({self.label})"
+
+
+# ──────────────────────────────────────────────────────────────────
+# DashboardLayout
+# ──────────────────────────────────────────────────────────────────
+
+
+class DashboardLayout(NexusBaseModel):
+    """
+    Per-user custom dashboard configuration.
+    Stores widget positions and configurations using react-grid-layout format.
+    """
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='dashboard_layout'
+    )
+    widgets_json = models.JSONField(
+        default=list,
+        help_text=(
+            'Array of widget config objects: '
+            '[{"id": "kpi-revenue", "type": "kpi"|"table"|"chart"|"alerts"|"ai", '
+            '"title": "Today Revenue", "reportTemplateId": "uuid"|null, '
+            '"metric": "grand_total_paise", "aggregation": "sum"|"count"|"avg", '
+            '"chartType": "bar"|"line"|"donut"|null, "filters": {"date_range": "today"}, '
+            '"position": {"x": 0, "y": 0, "w": 3, "h": 2}}]'
+        )
+    )
+
+    class Meta:
+        app_label = 'nexus_core'

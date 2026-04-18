@@ -6,8 +6,9 @@ from rest_framework.views import APIView
 
 from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove, IsSuperAdmin
 
-from .models import ZeronPrompt, ZeronTask
+from .models import AIDecisionLog, ZeronPrompt, ZeronTask
 from .serializers import (
+    AIDecisionLogSerializer,
     ZeronPromptSerializer,
     ZeronTaskCreateSerializer,
     ZeronTaskSerializer,
@@ -217,3 +218,69 @@ class ZeronGrowthInsightsView(APIView):
             'summary': output.get('summary', ''),
             'task_id': str(task.id),
         })
+
+
+# ─────────────────────────────────────────────────────────────────
+# AIDecisionLog ViewSet
+# ─────────────────────────────────────────────────────────────────
+
+
+class AIDecisionLogViewSet(viewsets.ModelViewSet):
+    """
+    Audit log of every AI decision point.
+
+    GET    /api/zeron/decision-logs/          — list logs
+    GET    /api/zeron/decision-logs/:id/      — retrieve log
+    PATCH  /api/zeron/decision-logs/:id/      — record human decision outcome
+    POST   /api/zeron/decision-logs/:id/resolve/ — mark as decided
+
+    Logs are created automatically by AI tasks; only outcome fields
+    are writable by operators.
+    """
+    serializer_class = AIDecisionLogSerializer
+    filterset_fields = ['entity_type', 'decision_outcome']
+    ordering_fields = ['created_at', 'decided_at']
+    ordering = ['-created_at']
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve'):
+            return [IsNexusAuthenticated()]
+        return [IsOpsManagerOrAbove()]
+
+    def get_queryset(self):
+        return AIDecisionLog.objects.filter(tenant=self.request.nexus_tenant).select_related('task')
+
+    def perform_create(self, serializer):
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
+        )
+
+    @action(detail=True, methods=['post'])
+    def resolve(self, request, pk=None):
+        """
+        Record a human decision on an AI suggestion.
+        Body: { decision_outcome, operator_choice, operator_notes }
+        """
+        from django.utils import timezone as tz
+        log = self.get_object()
+
+        outcome = request.data.get('decision_outcome')
+        valid_outcomes = [c[0] for c in AIDecisionLog.DECISION_OUTCOME_CHOICES]
+        if outcome not in valid_outcomes:
+            return Response(
+                {'error': f'Invalid decision_outcome. Must be one of: {valid_outcomes}'},
+                status=400,
+            )
+
+        log.decision_outcome = outcome
+        log.operator = request.user
+        log.operator_choice = request.data.get('operator_choice')
+        log.operator_notes = request.data.get('operator_notes', '')
+        log.decided_at = tz.now()
+        log.save(update_fields=[
+            'decision_outcome', 'operator', 'operator_choice',
+            'operator_notes', 'decided_at', 'updated_at',
+        ])
+
+        return Response(AIDecisionLogSerializer(log).data)

@@ -1,91 +1,998 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Users, BarChart3, Wallet, Search, Star, Loader2 } from 'lucide-react';
+import { Loader2, Plus, Search, Filter, Download, CheckCircle, XCircle, AlertTriangle, Package, FileText, RefreshCw } from 'lucide-react';
 import api from '../../services/api';
+import { useToast } from '../../contexts/ToastContext';
 
-const fmt = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+type VendorTab = 'vendors' | 'purchase_orders' | 'invoices' | 'grns';
+type KycStatus = 'PENDING_KYC' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+type PoStatus = 'DRAFT' | 'SENT' | 'CONFIRMED' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'CLOSED' | 'CANCELLED';
+type MatchStatus = 'PENDING' | 'PENDING_GRN' | 'MATCHED' | 'DISCREPANCY';
 
-const cardStyle = { 
-  background: 'var(--card-bg)', border: '1px solid var(--card-border)', 
-  borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: '20px' 
+const TABS = [
+  { id: 'vendors' as VendorTab, label: 'Vendors', icon: '🏢' },
+  { id: 'purchase_orders' as VendorTab, label: 'Purchase Orders', icon: '📋' },
+  { id: 'invoices' as VendorTab, label: 'Vendor Invoices', icon: '📄' },
+  { id: 'grns' as VendorTab, label: 'GRNs', icon: '📦' },
+];
+
+// ─── Styles ────────────────────────────────────────────────────────────────────
+const cardStyle = {
+  background: 'var(--card-bg)', border: '1px solid var(--card-border)',
+  borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)',
+};
+const th = {
+  padding: '11px 16px', textAlign: 'left' as const, fontSize: '11px',
+  fontWeight: 600, textTransform: 'uppercase' as const, color: 'var(--text-muted)',
+  background: 'var(--cream2)',
+};
+const td = { padding: '12px 16px', fontSize: '13px', borderBottom: '1px solid rgba(0,0,0,0.04)' };
+const inp = {
+  width: '100%', padding: '10px 12px', borderRadius: '8px',
+  border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' as const,
+};
+const btnPrimary = {
+  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+  display: 'flex', alignItems: 'center', gap: '6px',
+};
+const btnSecondary = {
+  padding: '8px 14px', background: 'var(--cream2)', border: '1px solid var(--card-border)',
+  borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+  display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-primary)',
+};
+const fmt = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+// ─── Color Configs ─────────────────────────────────────────────────────────────
+const kycColors: Record<KycStatus, { bg: string; color: string }> = {
+  APPROVED:     { bg: 'rgba(34,197,94,0.1)',   color: 'var(--green)' },
+  PENDING_KYC:  { bg: 'rgba(245,158,11,0.1)',  color: 'var(--amber)' },
+  UNDER_REVIEW: { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
+  REJECTED:     { bg: 'rgba(239,68,68,0.1)',   color: 'var(--red)' },
+  SUSPENDED:    { bg: 'var(--cream2)',          color: 'var(--text-muted)' },
 };
 
-export default function Vendors() {
-  const [vendors, setVendors] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState('');
+const poStatusColors: Record<PoStatus, { bg: string; color: string }> = {
+  DRAFT:               { bg: 'var(--cream2)', color: 'var(--text-muted)' },
+  SENT:                { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
+  CONFIRMED:           { bg: 'rgba(20,184,166,0.1)', color: 'var(--teal)' },
+  PARTIALLY_RECEIVED:  { bg: 'rgba(245,158,11,0.1)', color: 'var(--amber)' },
+  RECEIVED:            { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
+  CLOSED:              { bg: 'var(--cream2)', color: 'var(--text-muted)' },
+  CANCELLED:           { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' },
+};
 
-  const load = useCallback(async () => {
+const matchStatusColors: Record<MatchStatus, { bg: string; color: string }> = {
+  PENDING:      { bg: 'var(--cream2)', color: 'var(--text-muted)' },
+  PENDING_GRN:  { bg: 'rgba(245,158,11,0.1)', color: 'var(--amber)' },
+  MATCHED:      { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
+  DISCREPANCY:  { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' },
+};
+
+// ─── Modal Component ───────────────────────────────────────────────────────────
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '640px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ─── Status Badge Component ────────────────────────────────────────────────────
+function StatusBadge({ status, type }: { status: string; type: 'kyc' | 'po' | 'match' | 'grn' }) {
+  let bg = 'var(--cream2)';
+  let color = 'var(--text-muted)';
+  
+  if (type === 'kyc') {
+    const cfg = kycColors[status as keyof typeof kycColors];
+    if (cfg) { bg = cfg.bg; color = cfg.color; }
+  } else if (type === 'po') {
+    const cfg = poStatusColors[status as keyof typeof poStatusColors];
+    if (cfg) { bg = cfg.bg; color = cfg.color; }
+  } else if (type === 'match') {
+    const cfg = matchStatusColors[status as keyof typeof matchStatusColors];
+    if (cfg) { bg = cfg.bg; color = cfg.color; }
+  } else {
+    const grnColors: Record<string, { bg: string; color: string }> = {
+      COMPLETED: { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
+      PENDING: { bg: 'rgba(245,158,11,0.1)', color: 'var(--amber)' },
+    };
+    const cfg = grnColors[status];
+    if (cfg) { bg = cfg.bg; color = cfg.color; }
+  }
+  
+  return (
+    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: bg, color: color, whiteSpace: 'nowrap' }}>
+      {status}
+    </span>
+  );
+}
+
+// ─── KPI Card Component ────────────────────────────────────────────────────────
+function KPICard({ label, value, color, subtext }: { label: string; value: string | number; color: string; subtext?: string }) {
+  return (
+    <div style={{ ...cardStyle, padding: '16px 20px' }}>
+      <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</p>
+      <p style={{ fontSize: '22px', fontWeight: 700, color }}>{value}</p>
+      {subtext && <p style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>{subtext}</p>}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// VENDORS TAB
+// ═══════════════════════════════════════════════════════════════════════════════
+const VendorsTab = () => {
+  const [vendors, setVendors] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [kycFilter, setKycFilter] = useState<string>('ALL');
+  const [rejectTarget, setRejectTarget] = useState<any | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [suspendTarget, setSuspendTarget] = useState<any | null>(null);
+  const [suspendReason, setSuspendReason] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [vendorForm, setVendorForm] = useState({ name: '', email: '', phone: '', gstin: '', category: '', address: '' });
+  const [saving, setSaving] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const load = useCallback(() => {
     setLoading(true);
-    try {
-      const data = await api.vendors.getVendors().catch(() => []);
-      setVendors(Array.isArray(data) ? data : []);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    api.vendors.list({ page_size: 100 })
+      .then(d => setVendors((d as any).results || []))
+      .catch(() => toastError('Failed to load vendors'))
+      .finally(() => setLoading(false));
+  }, [toastError]);
 
   useEffect(() => { load(); }, [load]);
 
-  const totalSales = vendors.reduce((a, v) => a + (v.totalSales || 0), 0);
-  const activeVendors = vendors.filter(v => v.status === 'ACTIVE').length;
-  const filtered = vendors.filter(v => v.name.toLowerCase().includes(search.toLowerCase()));
+  const filteredVendors = vendors.filter(v => {
+    const matchesSearch = !search || v.name?.toLowerCase().includes(search.toLowerCase()) || v.email?.toLowerCase().includes(search.toLowerCase());
+    const matchesKyc = kycFilter === 'ALL' || v.kyc_status === kycFilter;
+    return matchesSearch && matchesKyc;
+  });
+
+  const handleApproveKyc = async (id: string) => {
+    if (!confirm("Approve this vendor's KYC?")) return;
+    try {
+      await api.vendors.approveKyc(id);
+      success('KYC approved');
+      load();
+    } catch { toastError('Could not approve KYC'); }
+  };
+
+  const handleRejectKyc = async () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
+    try {
+      await api.vendors.rejectKyc(rejectTarget.id, rejectReason);
+      success('KYC rejected');
+      setRejectTarget(null);
+      setRejectReason('');
+      load();
+    } catch { toastError('Could not reject KYC'); }
+  };
+
+  const handleSuspend = async () => {
+    if (!suspendTarget || !suspendReason.trim()) return;
+    try {
+      await api.vendors.suspendKyc(suspendTarget.id, suspendReason);
+      success('Vendor suspended');
+      setSuspendTarget(null);
+      setSuspendReason('');
+      load();
+    } catch { toastError('Could not suspend vendor'); }
+  };
+
+  const handleAddVendor = async () => {
+    if (!vendorForm.name) return;
+    setSaving(true);
+    try {
+      await api.vendors.create(vendorForm);
+      success('Vendor added');
+      setShowAddModal(false);
+      setVendorForm({ name: '', email: '', phone: '', gstin: '', category: '', address: '' });
+      load();
+    } catch { toastError('Could not add vendor'); }
+    finally { setSaving(false); }
+  };
+
+  // KPI calculations
+  const activeCount = vendors.filter(v => v.kyc_status === 'APPROVED').length;
+  const pendingKyc = vendors.filter(v => v.kyc_status === 'PENDING_KYC' || v.kyc_status === 'UNDER_REVIEW').length;
+  const rejectedKyc = vendors.filter(v => v.kyc_status === 'REJECTED').length;
+  const suspendedCount = vendors.filter(v => v.kyc_status === 'SUSPENDED').length;
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
-        {[
-          { label: 'Total Vendor GMV', value: fmt(totalSales), color: 'var(--blue)' },
-          { label: 'Active Sellers', value: activeVendors, color: 'var(--green)' },
-          { label: 'Pending Payouts', value: fmt(vendors.reduce((a, v) => a + (v.balance || 0), 0)), color: 'var(--orange)' },
-          { label: 'Avg Commission', value: '12%', color: 'var(--purple)' },
-        ].map((s, i) => (
-          <div key={i} style={cardStyle}>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{s.label}</p>
-            <p style={{ fontSize: '22px', fontWeight: 700, color: s.color, marginTop: '4px' }}>{s.value}</p>
+    <>
+      {/* KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
+        <KPICard label="Active Vendors" value={activeCount} color="var(--green)" subtext="Approved & trading" />
+        <KPICard label="Pending KYC" value={pendingKyc} color="var(--amber)" subtext="Awaiting approval" />
+        <KPICard label="Rejected KYC" value={rejectedKyc} color="var(--red)" subtext="Needs review" />
+        <KPICard label="Suspended" value={suspendedCount} color="var(--text-muted)" subtext="On hold" />
+      </div>
+
+      {/* Filters Row */}
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ position: 'relative', flex: 1, maxWidth: '320px' }}>
+          <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input
+            value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="Search vendors..."
+            style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff', boxSizing: 'border-box' }}
+          />
+        </div>
+        <select value={kycFilter} onChange={e => setKycFilter(e.target.value)} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}>
+          <option value="ALL">All Status</option>
+          <option value="PENDING_KYC">Pending KYC</option>
+          <option value="UNDER_REVIEW">Under Review</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="SUSPENDED">Suspended</option>
+        </select>
+        <button onClick={() => setShowAddModal(true)} style={btnPrimary}>
+          <Plus size={14} /> Add Vendor
+        </button>
+      </div>
+
+      {/* Table */}
+      <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>{['Vendor', 'KYC Status', 'Category', 'Contact', 'GSTIN', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {!loading && filteredVendors.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No vendors found</td></tr>}
+            {!loading && filteredVendors.map(v => {
+              const kyc = (v.kyc_status || 'PENDING_KYC') as KycStatus;
+              const needsKyc = kyc === 'PENDING_KYC' || kyc === 'UNDER_REVIEW';
+              return (
+                <tr key={v.id}>
+                  <td style={td}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '14px', flexShrink: 0 }}>
+                        {(v.name || 'V')[0]}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{v.name}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{v.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style={td}><StatusBadge status={kyc} type="kyc" /></td>
+                  <td style={{ ...td, color: 'var(--text-secondary)' }}>{v.category || '—'}</td>
+                  <td style={{ ...td, color: 'var(--text-secondary)', fontSize: '12px' }}>
+                    <div>{v.phone || '—'}</div>
+                  </td>
+                  <td style={{ ...td, fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>{v.gstin || '—'}</td>
+                  <td style={td}>
+                    {needsKyc ? (
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button onClick={() => handleApproveKyc(v.id)} style={{ padding: '5px 10px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <CheckCircle size={12} /> Approve
+                        </button>
+                        <button onClick={() => { setRejectTarget(v); setRejectReason(''); }} style={{ padding: '5px 10px', background: 'rgba(239,68,68,0.1)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <XCircle size={12} /> Reject
+                        </button>
+                      </div>
+                    ) : kyc === 'APPROVED' ? (
+                      <button onClick={() => { setSuspendTarget(v); setSuspendReason(''); }} style={{ padding: '5px 10px', background: 'var(--cream2)', color: 'var(--text-muted)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                        Suspend
+                      </button>
+                    ) : (
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Reject KYC Modal */}
+      {rejectTarget && (
+        <Modal title="Reject KYC" onClose={() => setRejectTarget(null)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600 }}>{rejectTarget.name}</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{rejectTarget.email}</div>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Rejection Reason *</label>
+              <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3} placeholder="Provide detailed reason for KYC rejection..." style={{ ...inp, resize: 'vertical' }} />
+            </div>
+            <button onClick={handleRejectKyc} disabled={!rejectReason.trim()} style={{ ...btnPrimary, justifyContent: 'center', opacity: rejectReason.trim() ? 1 : 0.5 }}>
+              Confirm Rejection
+            </button>
           </div>
+        </Modal>
+      )}
+
+      {/* Suspend Modal */}
+      {suspendTarget && (
+        <Modal title="Suspend Vendor" onClose={() => setSuspendTarget(null)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600 }}>{suspendTarget.name}</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>This will prevent the vendor from receiving new POs</div>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Suspension Reason *</label>
+              <textarea value={suspendReason} onChange={e => setSuspendReason(e.target.value)} rows={3} placeholder="Reason for suspension..." style={{ ...inp, resize: 'vertical' }} />
+            </div>
+            <button onClick={handleSuspend} disabled={!suspendReason.trim()} style={{ ...btnPrimary, background: 'var(--amber)', justifyContent: 'center', opacity: suspendReason.trim() ? 1 : 0.5 }}>
+              Suspend Vendor
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Add Vendor Modal */}
+      {showAddModal && (
+        <Modal title="Add New Vendor" onClose={() => setShowAddModal(false)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Company Name *</label>
+              <input type="text" value={vendorForm.name} onChange={e => setVendorForm(f => ({ ...f, name: e.target.value }))} style={inp} placeholder="Acme Suppliers Pvt Ltd" />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Email</label>
+                <input type="email" value={vendorForm.email} onChange={e => setVendorForm(f => ({ ...f, email: e.target.value }))} style={inp} placeholder="contact@acme.com" />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Phone</label>
+                <input type="text" value={vendorForm.phone} onChange={e => setVendorForm(f => ({ ...f, phone: e.target.value }))} style={inp} placeholder="+91 98765 43210" />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>GSTIN</label>
+                <input type="text" value={vendorForm.gstin} onChange={e => setVendorForm(f => ({ ...f, gstin: e.target.value }))} style={inp} placeholder="27AABCU9603R1ZM" />
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Category</label>
+                <input type="text" value={vendorForm.category} onChange={e => setVendorForm(f => ({ ...f, category: e.target.value }))} style={inp} placeholder="Electronics, Apparel, etc." />
+              </div>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Address</label>
+              <textarea value={vendorForm.address} onChange={e => setVendorForm(f => ({ ...f, address: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }} placeholder="Full address..." />
+            </div>
+            <button onClick={handleAddVendor} disabled={saving || !vendorForm.name} style={{ ...btnPrimary, justifyContent: 'center', opacity: vendorForm.name ? 1 : 0.5 }}>
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add Vendor
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PURCHASE ORDERS TAB
+// ═══════════════════════════════════════════════════════════════════════════════
+const PurchaseOrdersTab = () => {
+  const [pos, setPos] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [grnTarget, setGrnTarget] = useState<any | null>(null);
+  const [grnItems, setGrnItems] = useState<any[]>([]);
+  const [grnNotes, setGrnNotes] = useState('');
+  const [grnLoading, setGrnLoading] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [vendors, setVendors] = useState<any[]>([]);
+  const [poForm, setPoForm] = useState({ vendor_id: '', expected_by: '', notes: '' });
+  const [poLineItems, setPoLineItems] = useState([{ sku: '', product_name: '', quantity: '', unit_price: '' }]);
+  const [creating, setCreating] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api.vendors.getPurchaseOrders({ page_size: 50 })
+      .then(d => setPos((d as any).results || []))
+      .catch(() => toastError('Failed to load purchase orders'))
+      .finally(() => setLoading(false));
+  }, [toastError]);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (showCreateModal) {
+      api.vendors.list({ page_size: 100, kyc_status: 'APPROVED' })
+        .then(d => setVendors((d as any).results || []))
+        .catch(() => {});
+    }
+  }, [showCreateModal]);
+
+  const filteredPOs = statusFilter === 'ALL' ? pos : pos.filter(p => p.status === statusFilter);
+
+  const openGrn = (po: any) => {
+    setGrnTarget(po);
+    setGrnItems((po.line_items || []).map((item: any) => ({
+      ...item,
+      received_qty: 0,
+      rejected_qty: 0,
+      qc_status: 'PASS',
+    })));
+    setGrnNotes('');
+  };
+
+  const handleGrn = async () => {
+    if (!grnTarget) return;
+    setGrnLoading(true);
+    try {
+      await api.vendors.createGrn(grnTarget.id, {
+        items: grnItems.map(i => ({ sku: i.sku, received_qty: Number(i.received_qty), rejected_qty: Number(i.rejected_qty), qc_status: i.qc_status })),
+        notes: grnNotes,
+      });
+      success('GRN recorded successfully');
+      setGrnTarget(null);
+      load();
+    } catch { toastError('GRN creation failed'); }
+    finally { setGrnLoading(false); }
+  };
+
+  const handleCreatePO = async () => {
+    if (!poForm.vendor_id || poLineItems.length === 0) return;
+    setCreating(true);
+    try {
+      await api.vendors.createPurchaseOrder?.({
+        vendor_id: poForm.vendor_id,
+        expected_by: poForm.expected_by,
+        notes: poForm.notes,
+        line_items: poLineItems.filter(i => i.sku && i.quantity).map(i => ({
+          sku: i.sku,
+          product_name: i.product_name,
+          quantity: Number(i.quantity),
+          unit_price: Number(i.unit_price) * 100, // Convert to paise
+        })),
+      });
+      success('Purchase Order created');
+      setShowCreateModal(false);
+      setPoForm({ vendor_id: '', expected_by: '', notes: '' });
+      setPoLineItems([{ sku: '', product_name: '', quantity: '', unit_price: '' }]);
+      load();
+    } catch { toastError('Failed to create PO'); }
+    finally { setCreating(false); }
+  };
+
+  const addPoLine = () => setPoLineItems(prev => [...prev, { sku: '', product_name: '', quantity: '', unit_price: '' }]);
+  const removePoLine = (i: number) => setPoLineItems(prev => prev.filter((_, idx) => idx !== i));
+  const updatePoLine = (i: number, field: string, val: string) =>
+    setPoLineItems(prev => prev.map((l, idx) => idx === i ? { ...l, [field]: val } : l));
+
+  const poTotal = poLineItems.reduce((s, l) => s + (Number(l.quantity || 0) * Number(l.unit_price || 0)), 0);
+
+  // KPI calculations
+  const draftCount = pos.filter(p => p.status === 'DRAFT').length;
+  const sentCount = pos.filter(p => p.status === 'SENT' || p.status === 'CONFIRMED').length;
+  const receivingCount = pos.filter(p => p.status === 'PARTIALLY_RECEIVED').length;
+  const closedCount = pos.filter(p => p.status === 'RECEIVED' || p.status === 'CLOSED').length;
+
+  return (
+    <>
+      {/* KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px' }}>
+        <KPICard label="Total POs" value={pos.length} color="var(--blue)" />
+        <KPICard label="Draft" value={draftCount} color="var(--text-muted)" />
+        <KPICard label="Sent/Confirmed" value={sentCount} color="var(--teal)" />
+        <KPICard label="Receiving" value={receivingCount} color="var(--amber)" />
+        <KPICard label="Closed" value={closedCount} color="var(--green)" />
+      </div>
+
+      {/* Filter Row */}
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {['ALL', 'DRAFT', 'SENT', 'CONFIRMED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED'].map(status => (
+            <button
+              key={status}
+              onClick={() => setStatusFilter(status)}
+              style={{
+                padding: '6px 12px', borderRadius: '6px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                background: statusFilter === status ? 'var(--orange)' : 'var(--cream2)',
+                color: statusFilter === status ? '#fff' : 'var(--text-secondary)',
+              }}
+            >
+              {status === 'ALL' ? 'All' : status.replace(/_/g, ' ')}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => setShowCreateModal(true)} style={btnPrimary}>
+          <Plus size={14} /> Create PO
+        </button>
+      </div>
+
+      {/* Table */}
+      <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>{['PO #', 'Vendor', 'Items', 'Total Amount', 'Status', 'Expected By', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {!loading && filteredPOs.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No purchase orders found</td></tr>}
+            {!loading && filteredPOs.map(po => {
+              const canGrn = ['CONFIRMED', 'PARTIALLY_RECEIVED'].includes(po.status);
+              const canCancel = ['DRAFT', 'SENT'].includes(po.status);
+              return (
+                <tr key={po.id}>
+                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--blue)' }}>{po.po_number}</td>
+                  <td style={{ ...td, fontWeight: 600 }}>{po.vendor_name || po.vendor?.name}</td>
+                  <td style={{ ...td, textAlign: 'center' }}>{po.line_items?.length ?? po.items_count ?? 0}</td>
+                  <td style={{ ...td, fontFamily: 'var(--mono)' }}>{fmt(po.total_amount / 100)}</td>
+                  <td style={td}><StatusBadge status={po.status} type="po" /></td>
+                  <td style={{ ...td, fontSize: '12px', color: 'var(--text-muted)' }}>{fmtDate(po.expected_by || po.expected_delivery)}</td>
+                  <td style={td}>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      {canGrn && (
+                        <button onClick={() => openGrn(po)} style={{ padding: '5px 10px', background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', border: '1px solid rgba(255,107,53,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <Package size={12} /> GRN
+                        </button>
+                      )}
+                      {canCancel && (
+                        <button style={{ padding: '5px 10px', background: 'var(--cream2)', color: 'var(--text-muted)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* GRN Modal */}
+      {grnTarget && (
+        <Modal title={`Record GRN — ${grnTarget.po_number}`} onClose={() => setGrnTarget(null)} wide>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Vendor</div>
+                <div style={{ fontSize: '14px', fontWeight: 600 }}>{grnTarget.vendor_name || grnTarget.vendor?.name}</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Expected</div>
+                <div style={{ fontSize: '14px', fontWeight: 600 }}>{fmtDate(grnTarget.expected_by)}</div>
+              </div>
+            </div>
+
+            {grnItems.length > 0 ? (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                <thead>
+                  <tr style={{ background: 'var(--cream2)' }}>
+                    {['Product', 'SKU', 'Ordered', 'Received', 'Rejected', 'QC'].map(h => (
+                      <th key={h} style={{ padding: '10px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '10px', textTransform: 'uppercase' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {grnItems.map((item, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+                      <td style={{ padding: '10px 8px' }}>
+                        <div style={{ fontWeight: 500 }}>{item.product_name}</div>
+                      </td>
+                      <td style={{ padding: '10px 8px', fontFamily: 'var(--mono)', fontSize: '11px' }}>{item.sku}</td>
+                      <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: 600 }}>{item.ordered_qty || item.quantity}</td>
+                      <td style={{ padding: '10px 8px' }}>
+                        <input type="number" min="0" value={item.received_qty} onChange={e => setGrnItems(prev => prev.map((it, i) => i === idx ? { ...it, received_qty: Number(e.target.value) } : it))} style={{ width: '70px', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px', textAlign: 'center' }} />
+                      </td>
+                      <td style={{ padding: '10px 8px' }}>
+                        <input type="number" min="0" value={item.rejected_qty} onChange={e => setGrnItems(prev => prev.map((it, i) => i === idx ? { ...it, rejected_qty: Number(e.target.value) } : it))} style={{ width: '70px', padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px', textAlign: 'center' }} />
+                      </td>
+                      <td style={{ padding: '10px 8px' }}>
+                        <select value={item.qc_status} onChange={e => setGrnItems(prev => prev.map((it, i) => i === idx ? { ...it, qc_status: e.target.value } : it))} style={{ padding: '5px 8px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '11px' }}>
+                          <option value="PASS">PASS</option>
+                          <option value="FAIL">FAIL</option>
+                          <option value="PENDING">PENDING</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', padding: '16px' }}>No line items found for this PO</p>
+            )}
+
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Notes</label>
+              <textarea value={grnNotes} onChange={e => setGrnNotes(e.target.value)} rows={2} placeholder="Inspection notes, discrepancies, etc..." style={{ ...inp, resize: 'none' }} />
+            </div>
+
+            <button onClick={handleGrn} disabled={grnLoading} style={{ ...btnPrimary, justifyContent: 'center' }}>
+              {grnLoading ? <Loader2 size={14} className="animate-spin" /> : <Package size={14} />} Record GRN
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Create PO Modal */}
+      {showCreateModal && (
+        <Modal title="Create Purchase Order" onClose={() => setShowCreateModal(false)} wide>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Vendor *</label>
+                <select value={poForm.vendor_id} onChange={e => setPoForm(f => ({ ...f, vendor_id: e.target.value }))} style={inp}>
+                  <option value="">Select vendor...</option>
+                  {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Expected By</label>
+                <input type="date" value={poForm.expected_by} onChange={e => setPoForm(f => ({ ...f, expected_by: e.target.value }))} style={inp} />
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                <label style={{ fontSize: '12px', fontWeight: 600 }}>Line Items</label>
+                <button onClick={addPoLine} style={{ padding: '4px 10px', background: 'var(--cream2)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Plus size={11} /> Add Item
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {poLineItems.map((l, i) => (
+                  <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 100px 80px 100px auto', gap: '8px', alignItems: 'center' }}>
+                    <input type="text" placeholder="Product name" value={l.product_name} onChange={e => updatePoLine(i, 'product_name', e.target.value)} style={{ ...inp }} />
+                    <input type="text" placeholder="SKU" value={l.sku} onChange={e => updatePoLine(i, 'sku', e.target.value)} style={{ ...inp }} />
+                    <input type="number" placeholder="Qty" value={l.quantity} onChange={e => updatePoLine(i, 'quantity', e.target.value)} style={{ ...inp }} />
+                    <input type="number" placeholder="Unit ₹" value={l.unit_price} onChange={e => updatePoLine(i, 'unit_price', e.target.value)} style={{ ...inp }} />
+                    {poLineItems.length > 1 ? (
+                      <button onClick={() => removePoLine(i)} style={{ padding: '6px 8px', background: 'none', border: '1px solid var(--cream3)', borderRadius: '6px', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '14px' }}>×</button>
+                    ) : <div />}
+                  </div>
+                ))}
+              </div>
+              <div style={{ textAlign: 'right', fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '10px' }}>
+                PO Total: <span style={{ fontFamily: 'var(--mono)', color: 'var(--orange)' }}>{fmt(poTotal)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Notes</label>
+              <textarea value={poForm.notes} onChange={e => setPoForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }} placeholder="Special instructions, delivery requirements..." />
+            </div>
+
+            <button onClick={handleCreatePO} disabled={creating || !poForm.vendor_id} style={{ ...btnPrimary, justifyContent: 'center', opacity: poForm.vendor_id ? 1 : 0.5 }}>
+              {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Create Purchase Order
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// VENDOR INVOICES TAB (3-Way Matching)
+// ═══════════════════════════════════════════════════════════════════════════════
+const VendorInvoicesTab = () => {
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [matchResults, setMatchResults] = useState<Record<string, { status: MatchStatus; message: string; details?: any }>>({});
+  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const { error: toastError } = useToast();
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api.vendors.getVendorInvoices({ page_size: 50 })
+      .then(d => setInvoices((d as any).results || []))
+      .catch(() => toastError('Failed to load invoices'))
+      .finally(() => setLoading(false));
+  }, [toastError]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleMatch = async (id: string) => {
+    try {
+      const result: any = await api.vendors.runInvoiceMatch(id);
+      const status = (result.match_status || result.status || 'MATCHED') as MatchStatus;
+      setMatchResults(prev => ({
+        ...prev,
+        [id]: {
+          status,
+          message: status === 'MATCHED' ? '✓ 3-Way Match Confirmed' : `⚠ Discrepancy detected`,
+          details: result,
+        }
+      }));
+    } catch { toastError('Invoice match failed'); }
+  };
+
+  const filteredInvoices = statusFilter === 'ALL' ? invoices : invoices.filter(i => (i.match_status || 'PENDING') === statusFilter);
+
+  // KPI calculations
+  const pendingCount = invoices.filter(i => (i.match_status || 'PENDING') === 'PENDING').length;
+  const matchedCount = invoices.filter(i => i.match_status === 'MATCHED').length;
+  const discrepancyCount = invoices.filter(i => i.match_status === 'DISCREPANCY').length;
+  const totalAmount = invoices.reduce((a, i) => a + (i.amount || i.total_amount || 0), 0);
+
+  return (
+    <>
+      {/* KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
+        <KPICard label="Pending Match" value={pendingCount} color="var(--amber)" subtext="Awaiting verification" />
+        <KPICard label="Matched" value={matchedCount} color="var(--green)" subtext="3-way verified" />
+        <KPICard label="Discrepancies" value={discrepancyCount} color="var(--red)" subtext="Requires attention" />
+        <KPICard label="Total Value" value={fmt(totalAmount / 100)} color="var(--blue)" subtext="All invoices" />
+      </div>
+
+      {/* Filter Row */}
+      <div style={{ display: 'flex', gap: '8px' }}>
+        {['ALL', 'PENDING', 'PENDING_GRN', 'MATCHED', 'DISCREPANCY'].map(status => (
+          <button
+            key={status}
+            onClick={() => setStatusFilter(status)}
+            style={{
+              padding: '6px 12px', borderRadius: '6px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+              background: statusFilter === status ? 'var(--orange)' : 'var(--cream2)',
+              color: statusFilter === status ? '#fff' : 'var(--text-secondary)',
+            }}
+          >
+            {status === 'ALL' ? 'All' : status.replace(/_/g, ' ')}
+          </button>
         ))}
       </div>
 
-      <div style={{ position: 'relative', width: '280px' }}>
-        <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-        <input 
-          placeholder="Search vendors..." value={search} onChange={e => setSearch(e.target.value)}
-          style={{ width: '100%', padding: '10px 12px 10px 36px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px' }}
-        />
+      {/* 3-Way Match Legend */}
+      <div style={{ padding: '12px 16px', background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.15)', borderRadius: '8px', fontSize: '12px' }}>
+        <strong>3-Way Match:</strong> PO (Purchase Order) ↔ GRN (Goods Receipt) ↔ Invoice. All three must align for auto-approval.
       </div>
 
+      {/* Table */}
       <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
-        <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-          <thead style={{ background: 'var(--cream-2)' }}>
-            <tr>
-              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Vendor</th>
-              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
-              <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Balance</th>
-            </tr>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>{['Invoice #', 'Vendor', 'PO #', 'Amount', 'Match Status', 'Discrepancy', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={3} style={{ textAlign: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
-            {!loading && filtered.length === 0 && <tr><td colSpan={3} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>No vendors found</td></tr>}
-            {!loading && filtered.map((v: any) => (
-              <tr key={v.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
-                <td style={{ padding: '12px 16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--cream-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{v.name[0]}</div>
-                    <div>
-                      <p style={{ fontWeight: 600 }}>{v.name}</p>
-                      <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{v.email}</p>
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {!loading && filteredInvoices.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No vendor invoices found</td></tr>}
+            {!loading && filteredInvoices.map(inv => {
+              const ms = (inv.match_status || 'PENDING') as MatchStatus;
+              const inline = matchResults[inv.id];
+              const hasDiscrepancy = inline?.status === 'DISCREPANCY' || ms === 'DISCREPANCY';
+              return (
+                <tr key={inv.id}>
+                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--blue)' }}>{inv.invoice_number}</td>
+                  <td style={{ ...td, fontWeight: 600 }}>{inv.vendor_name || inv.vendor?.name}</td>
+                  <td style={{ ...td, fontFamily: 'var(--mono)', color: 'var(--text-secondary)' }}>{inv.po_number || '—'}</td>
+                  <td style={{ ...td, fontFamily: 'var(--mono)' }}>{fmt((inv.amount || inv.total_amount || 0) / 100)}</td>
+                  <td style={td}>
+                    {inline ? (
+                      <StatusBadge status={inline.status} type="match" />
+                    ) : (
+                      <StatusBadge status={ms} type="match" />
+                    )}
+                  </td>
+                  <td style={td}>
+                    {hasDiscrepancy && (
+                      <span style={{ fontSize: '11px', color: 'var(--red)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <AlertTriangle size={12} /> Amount mismatch
+                      </span>
+                    )}
+                  </td>
+                  <td style={td}>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      {(ms === 'PENDING' || ms === 'PENDING_GRN') && !inline && (
+                        <button onClick={() => handleMatch(inv.id)} style={{ padding: '5px 10px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <RefreshCw size={12} /> Run Match
+                        </button>
+                      )}
+                      <button onClick={() => setSelectedInvoice(inv)} style={{ padding: '5px 10px', background: 'var(--cream2)', color: 'var(--text-secondary)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                        Details
+                      </button>
                     </div>
-                  </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Invoice Detail Modal */}
+      {selectedInvoice && (
+        <Modal title={`Invoice ${selectedInvoice.invoice_number}`} onClose={() => setSelectedInvoice(null)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Vendor</div>
+                <div style={{ fontSize: '14px', fontWeight: 600 }}>{selectedInvoice.vendor_name || selectedInvoice.vendor?.name}</div>
+              </div>
+              <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Amount</div>
+                <div style={{ fontSize: '14px', fontWeight: 600, fontFamily: 'var(--mono)' }}>{fmt((selectedInvoice.amount || selectedInvoice.total_amount || 0) / 100)}</div>
+              </div>
+            </div>
+
+            <div>
+              <h4 style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>3-Way Match Status</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px', background: 'rgba(34,197,94,0.05)', borderRadius: '6px' }}>
+                  <CheckCircle size={16} color="var(--green)" />
+                  <span style={{ fontSize: '13px' }}>Purchase Order: {selectedInvoice.po_number || 'Linked'}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px', background: selectedInvoice.grn_id ? 'rgba(34,197,94,0.05)' : 'rgba(245,158,11,0.05)', borderRadius: '6px' }}>
+                  {selectedInvoice.grn_id ? <CheckCircle size={16} color="var(--green)" /> : <AlertTriangle size={16} color="var(--amber)" />}
+                  <span style={{ fontSize: '13px' }}>GRN: {selectedInvoice.grn_id ? 'Received' : 'Pending'}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px', background: 'rgba(34,197,94,0.05)', borderRadius: '6px' }}>
+                  <CheckCircle size={16} color="var(--green)" />
+                  <span style={{ fontSize: '13px' }}>Invoice: {selectedInvoice.invoice_number}</span>
+                </div>
+              </div>
+            </div>
+
+            {selectedInvoice.notes && (
+              <div>
+                <h4 style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Notes</h4>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{selectedInvoice.notes}</p>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// GRNS TAB
+// ═══════════════════════════════════════════════════════════════════════════════
+const GRNsTab = () => {
+  const [grns, setGrns] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedGrn, setSelectedGrn] = useState<any | null>(null);
+  const { error: toastError } = useToast();
+
+  useEffect(() => {
+    api.vendors.getGrns({ page_size: 50 })
+      .then(d => setGrns((d as any).results || []))
+      .catch(() => toastError('Failed to load GRNs'))
+      .finally(() => setLoading(false));
+  }, [toastError]);
+
+  // KPI calculations
+  const completedCount = grns.filter(g => g.status === 'COMPLETED').length;
+  const pendingCount = grns.filter(g => g.status !== 'COMPLETED').length;
+  const totalItems = grns.reduce((a, g) => a + (g.total_items || g.items?.length || 0), 0);
+
+  return (
+    <>
+      {/* KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
+        <KPICard label="Total GRNs" value={grns.length} color="var(--blue)" />
+        <KPICard label="Completed" value={completedCount} color="var(--green)" />
+        <KPICard label="Pending" value={pendingCount} color="var(--amber)" />
+        <KPICard label="Items Processed" value={totalItems} color="var(--purple)" />
+      </div>
+
+      {/* Table */}
+      <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>{['GRN #', 'PO #', 'Vendor', 'Total Items', 'Date', 'Status', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {!loading && grns.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No GRNs recorded</td></tr>}
+            {!loading && grns.map(g => (
+              <tr key={g.id}>
+                <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--blue)' }}>{g.grn_number}</td>
+                <td style={{ ...td, fontFamily: 'var(--mono)', color: 'var(--text-secondary)' }}>{g.po_number || '—'}</td>
+                <td style={{ ...td, fontWeight: 600 }}>{g.vendor_name || g.vendor?.name}</td>
+                <td style={{ ...td, textAlign: 'center' }}>{g.total_items || g.items?.length || 0}</td>
+                <td style={{ ...td, fontSize: '12px', color: 'var(--text-muted)' }}>{fmtDate(g.created_at)}</td>
+                <td style={td}>
+                  <StatusBadge status={g.status || 'PENDING'} type="grn" />
                 </td>
-                <td style={{ padding: '12px 16px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px', background: v.status === 'ACTIVE' ? 'var(--green)' : 'var(--amber)', color: '#fff' }}>{v.status}</span>
+                <td style={td}>
+                  <button onClick={() => setSelectedGrn(g)} style={{ padding: '5px 10px', background: 'var(--cream2)', color: 'var(--text-secondary)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                    View
+                  </button>
                 </td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600 }}>{fmt(v.balance || 0)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {/* GRN Detail Modal */}
+      {selectedGrn && (
+        <Modal title={`GRN ${selectedGrn.grn_number}`} onClose={() => setSelectedGrn(null)} wide>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+              <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>PO Reference</div>
+                <div style={{ fontSize: '14px', fontWeight: 600, fontFamily: 'var(--mono)' }}>{selectedGrn.po_number || '—'}</div>
+              </div>
+              <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Vendor</div>
+                <div style={{ fontSize: '14px', fontWeight: 600 }}>{selectedGrn.vendor_name || selectedGrn.vendor?.name}</div>
+              </div>
+              <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Date</div>
+                <div style={{ fontSize: '14px', fontWeight: 600 }}>{fmtDate(selectedGrn.created_at)}</div>
+              </div>
+            </div>
+
+            <div>
+              <h4 style={{ fontSize: '12px', fontWeight: 700, marginBottom: '12px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Received Items</h4>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                <thead>
+                  <tr style={{ background: 'var(--cream2)' }}>
+                    {['SKU', 'Product', 'Ordered', 'Received', 'Rejected', 'QC Status'].map(h => (
+                      <th key={h} style={{ padding: '10px 8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', fontSize: '10px', textTransform: 'uppercase' }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(selectedGrn.items || []).map((item: any, idx: number) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+                      <td style={{ padding: '10px 8px', fontFamily: 'var(--mono)', fontSize: '11px' }}>{item.sku}</td>
+                      <td style={{ padding: '10px 8px' }}>{item.product_name}</td>
+                      <td style={{ padding: '10px 8px', textAlign: 'center' }}>{item.ordered_qty}</td>
+                      <td style={{ padding: '10px 8px', textAlign: 'center', fontWeight: 600, color: 'var(--green)' }}>{item.received_qty}</td>
+                      <td style={{ padding: '10px 8px', textAlign: 'center', color: item.rejected_qty > 0 ? 'var(--red)' : 'var(--text-muted)' }}>{item.rejected_qty}</td>
+                      <td style={{ padding: '10px 8px' }}>
+                        <StatusBadge status={item.qc_status} type="grn" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {selectedGrn.notes && (
+              <div style={{ padding: '12px', background: 'rgba(59,130,246,0.05)', borderRadius: '8px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>Notes</div>
+                <div style={{ fontSize: '13px' }}>{selectedGrn.notes}</div>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN COMPONENT
+// ═══════════════════════════════════════════════════════════════════════════════
+export default function Vendors() {
+  const [activeTab, setActiveTab] = useState<VendorTab>('vendors');
+
+  return (
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', gap: '4px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content', boxShadow: 'var(--shadow)' }}>
+        {TABS.map(tab => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
+            display: 'flex', alignItems: 'center', gap: '6px',
+            padding: '10px 18px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+            background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
+            color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
+          }}>
+            <span>{tab.icon}</span> {tab.label}
+          </button>
+        ))}
+      </div>
+      {activeTab === 'vendors' && <VendorsTab />}
+      {activeTab === 'purchase_orders' && <PurchaseOrdersTab />}
+      {activeTab === 'invoices' && <VendorInvoicesTab />}
+      {activeTab === 'grns' && <GRNsTab />}
     </div>
   );
 }

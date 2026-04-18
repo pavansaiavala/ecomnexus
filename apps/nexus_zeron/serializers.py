@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import ZeronPrompt, ZeronRateLimit, ZeronTask
+from .models import AIDecisionLog, ZeronPrompt, ZeronRateLimit, ZeronTask
 
 
 class ZeronTaskSerializer(serializers.ModelSerializer):
@@ -52,3 +52,18 @@ class ZeronUsageSerializer(serializers.Serializer):
     hourly_limit = serializers.IntegerField()
     daily_tokens = serializers.IntegerField()
     daily_token_limit = serializers.IntegerField()
+
+
+class AIDecisionLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AIDecisionLog
+        fields = [
+            'id', 'tenant', 'entity_type', 'entity_id', 'task',
+            'ai_verdict', 'ai_confidence', 'ai_reasoning',
+            'decision_outcome', 'operator', 'operator_choice',
+            'operator_notes', 'decided_at', 'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'tenant', 'entity_type', 'entity_id', 'task',
+            'ai_verdict', 'ai_confidence', 'ai_reasoning', 'created_at', 'updated_at',
+        ]

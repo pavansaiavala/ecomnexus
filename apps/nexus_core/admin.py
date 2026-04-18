@@ -3,8 +3,14 @@ from django.contrib import admin
 from .models import (
     ApiKey,
     AuditLog,
+    CustomTriggerDefinition,
+    DashboardLayout,
     Domain,
     FeatureFlag,
+    FlowAssignment,
+    FlowDefinition,
+    FlowStatus,
+    FlowTransition,
     PluginConfig,
     Tenant,
     TenantSettings,
@@ -104,3 +110,77 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         return [f.name for f in self.model._meta.fields]
+
+
+# ──────────────────────────────────────────────────────────────────
+# Flow Builder Admin
+# ──────────────────────────────────────────────────────────────────
+
+
+class FlowStatusInline(admin.TabularInline):
+    model = FlowStatus
+    extra = 0
+    fields = ['code', 'label', 'status_type', 'color', 'sla_hours', 'position_x', 'position_y']
+
+
+class FlowTransitionInline(admin.TabularInline):
+    model = FlowTransition
+    extra = 0
+    fields = ['from_status', 'to_status', 'label', 'role_required', 'requires_note']
+
+
+@admin.register(FlowDefinition)
+class FlowDefinitionAdmin(admin.ModelAdmin):
+    list_display = ['name', 'tenant', 'version', 'is_active', 'is_default', 'published_at', 'created_at']
+    list_filter = ['is_active', 'is_default']
+    search_fields = ['name', 'description']
+    readonly_fields = ['version', 'published_at', 'created_at', 'updated_at']
+    inlines = [FlowStatusInline, FlowTransitionInline]
+
+
+@admin.register(FlowStatus)
+class FlowStatusAdmin(admin.ModelAdmin):
+    list_display = ['code', 'label', 'flow', 'status_type', 'color', 'sla_hours']
+    list_filter = ['status_type']
+    search_fields = ['code', 'label']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+@admin.register(FlowTransition)
+class FlowTransitionAdmin(admin.ModelAdmin):
+    list_display = ['flow', 'from_status', 'to_status', 'label', 'role_required']
+    list_filter = ['flow']
+    search_fields = ['label', 'trigger_workflow_event']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+@admin.register(FlowAssignment)
+class FlowAssignmentAdmin(admin.ModelAdmin):
+    list_display = ['flow', 'scope', 'channel', 'priority', 'tenant']
+    list_filter = ['scope']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+# ──────────────────────────────────────────────────────────────────
+# CustomTriggerDefinition Admin
+# ──────────────────────────────────────────────────────────────────
+
+
+@admin.register(CustomTriggerDefinition)
+class CustomTriggerDefinitionAdmin(admin.ModelAdmin):
+    list_display = ['event_code', 'label', 'tenant', 'is_active', 'total_published', 'last_published_at']
+    list_filter = ['is_active']
+    search_fields = ['event_code', 'label', 'description']
+    readonly_fields = ['total_published', 'last_published_at', 'created_at', 'updated_at']
+
+
+# ──────────────────────────────────────────────────────────────────
+# DashboardLayout Admin
+# ──────────────────────────────────────────────────────────────────
+
+
+@admin.register(DashboardLayout)
+class DashboardLayoutAdmin(admin.ModelAdmin):
+    list_display = ['user', 'tenant', 'created_at', 'updated_at']
+    search_fields = ['user__email']
+    readonly_fields = ['created_at', 'updated_at']

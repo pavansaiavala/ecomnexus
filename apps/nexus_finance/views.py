@@ -16,6 +16,8 @@ from .serializers import (
     CarrierReconciliationSerializer,
     InvoiceSerializer,
     PlatformSettlementSerializer,
+    ReportRunSerializer,
+    ReportTemplateSerializer,
     SettlementFileSerializer,
     TaxRuleSerializer,
 )
@@ -147,6 +149,7 @@ class PlatformSettlementViewSet(viewsets.ModelViewSet):
 
 
 class ReportTemplateViewSet(viewsets.ModelViewSet):
+    serializer_class    = ReportTemplateSerializer
     permission_classes  = [IsFinanceOrAbove]
     filterset_fields    = ['domain', 'is_active']
     search_fields       = ['name']
@@ -175,6 +178,7 @@ class ReportTemplateViewSet(viewsets.ModelViewSet):
 
 
 class ReportRunViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class    = ReportRunSerializer
     permission_classes  = [IsFinanceOrAbove]
     filterset_fields    = ['template', 'status', 'triggered_by']
 

@@ -5,22 +5,42 @@ import {
   Copy, Key, Globe, ArrowRight, Trash2, Check,
   AlertCircle, Search, Clock, User, Filter, Puzzle,
   Store, Tag, Truck, RotateCcw, Users, BarChart3,
-  Link as LinkIcon, UserCheck, ShoppingBag, FileText, RefreshCw
+  Link as LinkIcon, UserCheck, ShoppingBag, FileText, RefreshCw,
+  Bell, Shield, ToggleLeft, Eye, EyeOff, Webhook,
+  Terminal, ChevronDown, ChevronRight, Zap, X, Brain, Edit2
 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
+import SecurityTab from './SecurityTab';
+import AuditTab from './AuditTab';
+import AIDecisionsTab from './AIDecisionsTab';
+import IntegrationsTab from './IntegrationsTab';
+import NotificationsTab from './NotificationsTab';
+import FeatureFlagsTab from './FeatureFlagsTab';
 
-type SettingsTab = 'finance' | 'workflows' | 'developers' | 'audit' | 'modules';
+type SettingsTab = 'finance' | 'workflows' | 'developers' | 'audit' | 'modules' | 'notifications' | 'security' | 'feature_flags' | 'ai_decisions' | 'integrations';
 
-const inp = { 
-  width: '100%', padding: '10px 12px', borderRadius: '8px', 
+const inp = {
+  width: '100%', padding: '10px 12px', borderRadius: '8px',
   border: '1px solid var(--card-border)', fontSize: '13px',
   background: 'var(--card-bg)'
 };
 
-const cardStyle = { 
-  background: 'var(--card-bg)', border: '1px solid var(--card-border)', 
-  borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: '20px' 
+const cardStyle = {
+  background: 'var(--card-bg)', border: '1px solid var(--card-border)',
+  borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', padding: '20px'
+};
+
+const btnPrimary = {
+  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+  display: 'flex', alignItems: 'center', gap: '6px',
+};
+
+const btnSecondary = {
+  padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)',
+  borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer',
+  display: 'flex', alignItems: 'center', gap: '6px',
 };
 
 // ─── Finance Settings Tab ─────────────────────────────────────────────────────
@@ -46,7 +66,7 @@ const FinanceTab = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.settings.save('finance', form);
+      await api.settings.set('finance', form);
       success('Finance settings saved');
     } catch (e: any) {
       toastError('Failed', e.message);
@@ -86,8 +106,8 @@ const FinanceTab = () => {
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600 }}>GST Configuration</h3>
-          <button 
-            type="button" 
+          <button
+            type="button"
             onClick={() => setForm({ ...form, gst_enabled: !form.gst_enabled })}
             style={{
               width: '44px', height: '24px', borderRadius: '12px', padding: '2px',
@@ -95,7 +115,7 @@ const FinanceTab = () => {
               border: 'none', cursor: 'pointer', transition: 'all 0.2s'
             }}
           >
-            <div style={{ 
+            <div style={{
               width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
               transform: form.gst_enabled ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
             }} />
@@ -139,8 +159,9 @@ const WorkflowsTab = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api.workflows.getRules().catch(() => []);
-      setRules(Array.isArray(data) ? data : []);
+      const data = await api.workflows.list().catch(() => ({ results: [] }));
+      const list = (data as any).results ?? (Array.isArray(data) ? data : []);
+      setRules(list);
     } finally {
       setLoading(false);
     }
@@ -150,9 +171,10 @@ const WorkflowsTab = () => {
 
   const handleToggle = async (id: string, current: boolean) => {
     try {
-      await api.workflows.toggleRule(id, !current);
+      await api.workflows.update(id, { is_active: !current });
+      success('Workflow rule updated');
       load();
-    } catch { }
+    } catch { toastError('Failed to update rule'); }
   };
 
   return (
@@ -175,42 +197,45 @@ const WorkflowsTab = () => {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {rules.map(rule => (
-            <div key={rule.id} style={{ ...cardStyle, padding: '16px 20px', opacity: rule.isActive ? 1 : 0.7 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ 
-                    width: '40px', height: '40px', borderRadius: '10px', 
-                    background: rule.isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    <Activity size={20} style={{ color: rule.isActive ? 'var(--orange)' : 'var(--text-muted)' }} />
-                  </div>
-                  <div>
-                    <h4 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</h4>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                      <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream-2)', borderRadius: '4px' }}>{rule.trigger}</span>
-                      <ArrowRight size={12} style={{ color: 'var(--text-muted)' }} />
-                      <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', borderRadius: '4px' }}>{rule.action}</span>
+          {rules.map(rule => {
+            const isActive = rule.is_active ?? rule.isActive ?? false;
+            return (
+              <div key={rule.id} style={{ ...cardStyle, padding: '16px 20px', opacity: isActive ? 1 : 0.7 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{
+                      width: '40px', height: '40px', borderRadius: '10px',
+                      background: isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center'
+                    }}>
+                      <Activity size={20} style={{ color: isActive ? 'var(--orange)' : 'var(--text-muted)' }} />
+                    </div>
+                    <div>
+                      <h4 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</h4>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream-2)', borderRadius: '4px' }}>{rule.trigger}</span>
+                        <ArrowRight size={12} style={{ color: 'var(--text-muted)' }} />
+                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', borderRadius: '4px' }}>{rule.action}</span>
+                      </div>
                     </div>
                   </div>
+                  <button
+                    onClick={() => handleToggle(rule.id, isActive)}
+                    style={{
+                      width: '44px', height: '24px', borderRadius: '12px', padding: '2px',
+                      background: isActive ? 'var(--green)' : 'var(--text-muted)',
+                      border: 'none', cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+                      transform: isActive ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
+                    }} />
+                  </button>
                 </div>
-                <button 
-                  onClick={() => handleToggle(rule.id, rule.isActive)}
-                  style={{
-                    width: '44px', height: '24px', borderRadius: '12px', padding: '2px',
-                    background: rule.isActive ? 'var(--green)' : 'var(--text-muted)',
-                    border: 'none', cursor: 'pointer'
-                  }}
-                >
-                  <div style={{ 
-                    width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
-                    transform: rule.isActive ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
-                  }} />
-                </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -218,20 +243,46 @@ const WorkflowsTab = () => {
 };
 
 // ─── Developers Tab ───────────────────────────────────────────────────────────
+const WEBHOOK_EVENTS = [
+  'order.created', 'order.confirmed', 'order.shipped', 'order.delivered', 'order.cancelled',
+  'payment.received', 'return.initiated', 'return.completed', 'inventory.low_stock',
+  'customer.created', 'ticket.created', 'shipment.tracking_updated',
+];
+
 const DevelopersTab = () => {
   const [apiKeys, setApiKeys] = useState<any[]>([]);
   const [webhooks, setWebhooks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { success, error: toastError } = useToast();
+
+  // Generate Key modal state
+  const [showKeyModal, setShowKeyModal] = useState(false);
+  const [keyName, setKeyName] = useState('');
+  const [keyScopes, setKeyScopes] = useState<string[]>([]);
+  const [keyCreating, setKeyCreating] = useState(false);
+  const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
+
+  // Add Endpoint modal state
+  const [showWebhookModal, setShowWebhookModal] = useState(false);
+  const [webhookName, setWebhookName] = useState('');
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookEvents, setWebhookEvents] = useState<string[]>([]);
+  const [webhookCreating, setWebhookCreating] = useState(false);
+
+  // Webhook Logs state
+  const [selectedWebhook, setSelectedWebhook] = useState<any>(null);
+  const [webhookLogs, setWebhookLogs] = useState<any[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [keys, wh] = await Promise.all([
-        api.developers.getApiKeys().catch(() => []),
-        api.developers.getWebhooks().catch(() => []),
+      const [keysRes, whRes] = await Promise.all([
+        api.developers.getApiKeys().catch(() => ({ results: [] })),
+        api.developers.getWebhooks().catch(() => ({ results: [] })),
       ]);
-      setApiKeys(Array.isArray(keys) ? keys : []);
-      setWebhooks(Array.isArray(wh) ? wh : []);
+      setApiKeys((keysRes as any).results ?? (Array.isArray(keysRes) ? keysRes : []));
+      setWebhooks((whRes as any).results ?? (Array.isArray(whRes) ? whRes : []));
     } finally {
       setLoading(false);
     }
@@ -239,29 +290,222 @@ const DevelopersTab = () => {
 
   useEffect(() => { load(); }, [load]);
 
+  const handleGenerateKey = async () => {
+    if (!keyName.trim()) return;
+    setKeyCreating(true);
+    try {
+      const res = await api.developers.createApiKey({ name: keyName.trim(), scopes: keyScopes });
+      setNewKeyValue((res as any).key || (res as any).token || null);
+      success('API key created');
+      load();
+    } catch { toastError('Failed to create API key'); }
+    finally { setKeyCreating(false); }
+  };
+
+  const handleAddWebhook = async () => {
+    if (!webhookUrl.trim() || webhookEvents.length === 0) return;
+    setWebhookCreating(true);
+    try {
+      await api.developers.createWebhook({ 
+        url: webhookUrl.trim(), 
+        events: webhookEvents,
+        name: webhookName.trim() || undefined,
+      });
+      success('Webhook endpoint added');
+      setShowWebhookModal(false);
+      setWebhookName('');
+      setWebhookUrl('');
+      setWebhookEvents([]);
+      load();
+    } catch { toastError('Failed to add webhook'); }
+    finally { setWebhookCreating(false); }
+  };
+
+  const handleDeleteKey = async (id: string) => {
+    if (!confirm('Are you sure you want to revoke this API key?')) return;
+    try {
+      await api.developers.deleteApiKey(id);
+      success('API key revoked');
+      load();
+    } catch { toastError('Failed to revoke key'); }
+  };
+
+  const handleDeleteWebhook = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this webhook?')) return;
+    try {
+      await api.developers.deleteWebhook(id);
+      success('Webhook deleted');
+      load();
+    } catch { toastError('Failed to delete webhook'); }
+  };
+
+  const loadWebhookLogs = async (webhook: any) => {
+    setSelectedWebhook(webhook);
+    setLoadingLogs(true);
+    try {
+      const data = await api.developers.getWebhookLogs(webhook.id, { page_size: 20 });
+      setWebhookLogs((data as any).results || []);
+    } catch {
+      toastError('Failed to load logs');
+      setWebhookLogs([]);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
+  const toggleScope = (s: string) =>
+    setKeyScopes(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]);
+
+  const toggleEvent = (e: string) =>
+    setWebhookEvents(prev => prev.includes(e) ? prev.filter(x => x !== e) : [...prev, e]);
+
+  const modalBackdrop: React.CSSProperties = {
+    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  };
+  const modalBox: React.CSSProperties = {
+    background: '#fff', borderRadius: '12px', padding: '28px', width: '420px',
+    boxShadow: '0 16px 48px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: '16px',
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+
+      {/* Generate Key Modal */}
+      {showKeyModal && (
+        <div style={modalBackdrop} onClick={() => { if (!keyCreating) { setShowKeyModal(false); setNewKeyValue(null); setKeyName(''); setKeyScopes([]); } }}>
+          <div style={modalBox} onClick={e => e.stopPropagation()}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Generate New API Key</h3>
+            {newKeyValue ? (
+              <>
+                <div style={{ 
+                  padding: '12px', background: 'rgba(34,197,94,0.1)', borderRadius: '8px',
+                  border: '1px solid var(--green)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                    <CheckCircle2 size={16} style={{ color: 'var(--green)' }} />
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--green)' }}>Key Generated Successfully</span>
+                  </div>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    Copy this key now. For security reasons, it will only be shown once.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--cream2)', borderRadius: '8px', padding: '12px' }}>
+                  <code style={{ flex: 1, fontSize: '12px', fontFamily: 'var(--mono)', wordBreak: 'break-all' }}>{newKeyValue}</code>
+                  <button onClick={() => { navigator.clipboard.writeText(newKeyValue); success('Copied!'); }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--orange)' }}>
+                    <Copy size={16} />
+                  </button>
+                </div>
+                <button onClick={() => { setShowKeyModal(false); setNewKeyValue(null); setKeyName(''); setKeyScopes([]); }}
+                  style={{ ...btnPrimary, justifyContent: 'center' }}>
+                  Done
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Key Name *</label>
+                  <input value={keyName} onChange={e => setKeyName(e.target.value)} placeholder="e.g. Production Integration" style={inp} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px' }}>Scopes</label>
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    {(['read', 'write', 'admin'] as const).map(s => (
+                      <label key={s} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={keyScopes.includes(s)} onChange={() => toggleScope(s)} />
+                        {s.charAt(0).toUpperCase() + s.slice(1)}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button onClick={() => { setShowKeyModal(false); setKeyName(''); setKeyScopes([]); }}
+                    style={{ padding: '9px 16px', background: 'var(--cream)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+                    Cancel
+                  </button>
+                  <button onClick={handleGenerateKey} disabled={keyCreating || !keyName.trim()}
+                    style={{ ...btnPrimary, opacity: keyName.trim() ? 1 : 0.5 }}>
+                    {keyCreating && <Loader2 size={13} className="animate-spin" />} Generate
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Add Webhook Modal */}
+      {showWebhookModal && (
+        <div style={modalBackdrop} onClick={() => { if (!webhookCreating) { setShowWebhookModal(false); setWebhookUrl(''); setWebhookEvents([]); setWebhookName(''); } }}>
+          <div style={{ ...modalBox, width: '480px' }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Add Webhook Endpoint</h3>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Endpoint Name</label>
+              <input value={webhookName} onChange={e => setWebhookName(e.target.value)} placeholder="e.g. Production Webhook" style={inp} />
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Endpoint URL *</label>
+              <input value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-server.com/webhook" style={inp} />
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px' }}>Events to send *</label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '200px', overflowY: 'auto', padding: '8px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                {WEBHOOK_EVENTS.map(ev => (
+                  <label key={ev} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer', padding: '4px 0' }}>
+                    <input type="checkbox" checked={webhookEvents.includes(ev)} onChange={() => toggleEvent(ev)} />
+                    <code style={{ fontFamily: 'var(--mono)', fontSize: '12px' }}>{ev}</code>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button onClick={() => { setShowWebhookModal(false); setWebhookUrl(''); setWebhookEvents([]); setWebhookName(''); }}
+                style={{ padding: '9px 16px', background: 'var(--cream)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+                Cancel
+              </button>
+              <button onClick={handleAddWebhook} disabled={webhookCreating || !webhookUrl.trim() || webhookEvents.length === 0}
+                style={{ ...btnPrimary, opacity: webhookUrl.trim() && webhookEvents.length > 0 ? 1 : 0.5 }}>
+                {webhookCreating && <Loader2 size={13} className="animate-spin" />} Add Endpoint
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* API Keys */}
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Key size={18} style={{ color: 'var(--orange)' }} /> API Keys
           </h3>
-          <button style={{
-            padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
-            borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer'
-          }}>Generate Key</button>
+          <button onClick={() => { setShowKeyModal(true); setNewKeyValue(null); }} style={btnPrimary}>
+            <Plus size={13} /> Generate New Key
+          </button>
         </div>
         {loading ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {apiKeys.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No API keys yet</p>}
             {apiKeys.map((k: any) => (
-              <div key={k.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'var(--cream)', borderRadius: '8px' }}>
+              <div key={k.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
                 <div>
                   <p style={{ fontWeight: 600, fontSize: '13px' }}>{k.name}</p>
-                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>{k.keyPrefix}••••••••</p>
+                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>{k.key_prefix ?? k.keyPrefix}••••••••</p>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    Created {k.created_at ? new Date(k.created_at).toLocaleDateString('en-IN') : '—'}
+                  </p>
                 </div>
-                <span style={{ fontSize: '11px', padding: '3px 10px', background: 'var(--cream-2)', borderRadius: '20px' }}>{k.permissions}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '11px', padding: '3px 10px', background: 'var(--cream-2)', borderRadius: '20px' }}>
+                    {Array.isArray(k.scopes) ? k.scopes.join(', ') : (k.permissions ?? '—')}
+                  </span>
+                  <button 
+                    onClick={() => handleDeleteKey(k.id)}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -272,126 +516,135 @@ const DevelopersTab = () => {
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Globe size={18} style={{ color: 'var(--orange)' }} /> Webhooks
+            <Webhook size={18} style={{ color: 'var(--orange)' }} /> Webhooks
           </h3>
-          <button style={{
-            padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)',
-            borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer'
-          }}>Add Endpoint</button>
+          <button onClick={() => setShowWebhookModal(true)} style={btnSecondary}>
+            <Plus size={13} /> Add Endpoint
+          </button>
         </div>
         {loading ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {webhooks.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No webhooks yet</p>}
-            {webhooks.map((w: any) => (
-              <div key={w.id} style={{ padding: '16px', border: '1px solid var(--cream-2)', borderRadius: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: w.isActive ? 'var(--green)' : 'var(--text-muted)' }} />
-                  <span style={{ fontWeight: 600 }}>{w.name}</span>
+            {webhooks.map((w: any) => {
+              const isActive = w.is_active ?? w.isActive ?? true;
+              const isExpanded = selectedWebhook?.id === w.id;
+              return (
+                <div key={w.id} style={{ border: '1px solid var(--card-border)', borderRadius: '8px', overflow: 'hidden' }}>
+                  <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ 
+                      width: '8px', height: '8px', borderRadius: '50%', 
+                      background: isActive ? 'var(--green)' : 'var(--text-muted)', 
+                      flexShrink: 0 
+                    }} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontWeight: 600, fontSize: '13px' }}>{w.name || 'Untitled Webhook'}</span>
+                        {!isActive && <span style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream2)', borderRadius: '4px', color: 'var(--text-muted)' }}>Inactive</span>}
+                      </div>
+                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)', marginTop: '2px' }}>{w.url}</p>
+                    </div>
+                    <button 
+                      onClick={() => isExpanded ? setSelectedWebhook(null) : loadWebhookLogs(w)}
+                      style={{ ...btnSecondary, padding: '6px 12px', fontSize: '11px' }}
+                    >
+                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      Logs
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteWebhook(w.id)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                  
+                  {w.events?.length > 0 && !isExpanded && (
+                    <div style={{ padding: '8px 16px', background: 'var(--cream2)', borderTop: '1px solid var(--card-border)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {w.events.slice(0, 4).map((ev: string) => (
+                          <span key={ev} style={{ fontSize: '10px', fontFamily: 'var(--mono)', padding: '2px 7px', borderRadius: '4px', background: 'var(--card-bg)', color: 'var(--text-muted)' }}>{ev}</span>
+                        ))}
+                        {w.events.length > 4 && <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>+{w.events.length - 4} more</span>}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Webhook Logs */}
+                  {isExpanded && (
+                    <div style={{ borderTop: '1px solid var(--card-border)', background: 'var(--cream2)' }}>
+                      {loadingLogs ? (
+                        <div style={{ padding: '24px', textAlign: 'center' }}>
+                          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                        </div>
+                      ) : webhookLogs.length === 0 ? (
+                        <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                          <p style={{ fontSize: '13px' }}>No delivery logs yet</p>
+                        </div>
+                      ) : (
+                        <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                          {webhookLogs.map((log: any) => (
+                            <div key={log.id} style={{ padding: '12px 16px', borderBottom: '1px solid var(--card-border)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <span style={{ 
+                                    fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+                                    background: log.status_code >= 200 && log.status_code < 300 ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                                    color: log.status_code >= 200 && log.status_code < 300 ? 'var(--green)' : 'var(--red)',
+                                  }}>
+                                    {log.status_code}
+                                  </span>
+                                  <code style={{ fontSize: '11px', fontFamily: 'var(--mono)' }}>{log.event_type}</code>
+                                </div>
+                                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                  {new Date(log.created_at).toLocaleString('en-IN')}
+                                </span>
+                              </div>
+                              {log.error_message && (
+                                <p style={{ fontSize: '11px', color: 'var(--red)', marginTop: '4px' }}>{log.error_message}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>{w.url}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
-    </div>
-  );
-};
 
-// ─── Audit Logs Tab ───────────────────────────────────────────────────────────
-const AuditTab = () => {
-  const [logs, setLogs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.audit.getLogs({ limit: 100 }).catch(() => []);
-      setLogs(Array.isArray(data) ? data : []);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  const filtered = logs.filter(l => 
-    (l.user || '').toLowerCase().includes(search.toLowerCase()) ||
-    (l.action || '').toLowerCase().includes(search.toLowerCase()) ||
-    (l.resource || '').toLowerCase().includes(search.toLowerCase())
-  );
-
-  const cardStyleNoPad = { 
-    background: 'var(--card-bg)', border: '1px solid var(--card-border)', 
-    borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden'
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ position: 'relative', flex: 1, maxWidth: '320px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input 
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search logs..."
-            style={{ ...inp, paddingLeft: '36px' }}
-          />
+      {/* Documentation Card */}
+      <div style={{ ...cardStyle, background: 'rgba(59,130,246,0.05)', borderColor: 'rgba(59,130,246,0.2)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+          <div style={{ 
+            width: '40px', height: '40px', borderRadius: '10px', 
+            background: 'rgba(59,130,246,0.15)', 
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            flexShrink: 0,
+          }}>
+            <Terminal size={20} style={{ color: 'var(--blue)' }} />
+          </div>
+          <div>
+            <h4 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>API Documentation</h4>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+              Explore our REST API documentation to integrate with your systems.
+            </p>
+            <a 
+              href="/api/docs" 
+              target="_blank" 
+              rel="noreferrer"
+              style={{ 
+                display: 'inline-flex', alignItems: 'center', gap: '6px',
+                fontSize: '13px', fontWeight: 600, color: 'var(--blue)', textDecoration: 'none'
+              }}
+            >
+              View Documentation <ArrowRight size={14} />
+            </a>
+          </div>
         </div>
-        <button onClick={load} style={{
-          display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px',
-          background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px',
-          fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer'
-        }}>
-          <RefreshCw size={13} /> Refresh
-        </button>
       </div>
-
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
-        </div>
-      ) : (
-        <div style={cardStyleNoPad}>
-          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
-              <tr>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Time</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>User</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Action</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Resource</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>No logs found</td></tr>
-              )}
-              {filtered.map((log: any) => (
-                <tr key={log.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
-                  <td style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Clock size={12} /> {log.timestamp ? new Date(log.timestamp).toLocaleString() : '—'}
-                    </div>
-                  </td>
-                  <td style={{ padding: '12px 16px', fontWeight: 600 }}>{log.user}</td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{ 
-                      fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
-                      background: log.action === 'CREATE' ? 'var(--green)' : log.action === 'DELETE' ? 'var(--red)' : 'var(--blue)',
-                      color: '#fff'
-                    }}>{log.action}</span>
-                  </td>
-                  <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--blue)' }}>{log.resource}</td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{ color: log.status === 'SUCCESS' ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>{log.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 };
@@ -436,8 +689,8 @@ const ModulesTab = () => {
               const isOn = enabled.has(mod.id);
               const Icon = mod.icon;
               return (
-                <div 
-                  key={mod.id} 
+                <div
+                  key={mod.id}
                   onClick={() => !mod.required && toggle(mod.id)}
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -448,7 +701,7 @@ const ModulesTab = () => {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ 
+                    <div style={{
                       width: '36px', height: '36px', borderRadius: '8px',
                       background: isOn ? 'rgba(255,107,53,0.1)' : 'var(--cream-3)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
@@ -467,7 +720,7 @@ const ModulesTab = () => {
                     width: '44px', height: '24px', borderRadius: '12px', padding: '2px',
                     background: isOn ? 'var(--orange)' : 'var(--text-muted)',
                   }}>
-                    <div style={{ 
+                    <div style={{
                       width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
                       transform: isOn ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
                     }} />
@@ -492,12 +745,17 @@ export default function Settings() {
     { id: 'developers', label: 'Developers', icon: <Code size={16} /> },
     { id: 'audit', label: 'Audit Logs', icon: <History size={16} /> },
     { id: 'modules', label: 'Modules', icon: <Puzzle size={16} /> },
+    { id: 'integrations', label: 'Integrations', icon: <LinkIcon size={16} /> },
+    { id: 'notifications', label: 'Notifications', icon: <Bell size={16} /> },
+    { id: 'security', label: 'Security', icon: <Shield size={16} /> },
+    { id: 'feature_flags', label: 'Feature Flags', icon: <ToggleLeft size={16} /> },
+    { id: 'ai_decisions', label: 'AI Decisions', icon: <Brain size={16} /> },
   ];
 
   return (
     <div className="animate-fade-in">
       {/* Tabs */}
-      <div style={{ 
+      <div style={{
         display: 'flex', gap: '4px', marginBottom: '24px',
         background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content'
       }}>
@@ -523,6 +781,11 @@ export default function Settings() {
       {activeTab === 'developers' && <DevelopersTab />}
       {activeTab === 'audit' && <AuditTab />}
       {activeTab === 'modules' && <ModulesTab />}
+      {activeTab === 'notifications' && <NotificationsTab />}
+      {activeTab === 'security' && <SecurityTab />}
+      {activeTab === 'feature_flags' && <FeatureFlagsTab />}
+      {activeTab === 'ai_decisions' && <AIDecisionsTab />}
+      {activeTab === 'integrations' && <IntegrationsTab />}
     </div>
   );
 }

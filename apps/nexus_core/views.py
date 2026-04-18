@@ -10,7 +10,13 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from .models import (
     ApiKey,
     AuditLog,
+    CustomTriggerDefinition,
+    DashboardLayout,
     FeatureFlag,
+    FlowAssignment,
+    FlowDefinition,
+    FlowStatus,
+    FlowTransition,
     Permission,
     PluginConfig,
     RolePermission,
@@ -35,7 +41,13 @@ from .serializers import (
     ApiKeyCreateSerializer,
     ApiKeySerializer,
     AuditLogSerializer,
+    CustomTriggerDefinitionSerializer,
+    DashboardLayoutSerializer,
     FeatureFlagSerializer,
+    FlowAssignmentSerializer,
+    FlowDefinitionSerializer,
+    FlowStatusSerializer,
+    FlowTransitionSerializer,
     NexusTokenObtainPairSerializer,
     PermissionSerializer,
     PluginConfigSerializer,
@@ -340,8 +352,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsOwnerOrSuperAdmin]
     filterset_fields = ['action', 'log_type', 'model_name', 'actor_role', 'resource_type']
     search_fields = ['resource_label', 'actor_name', 'model_name', 'object_id']
-    ordering_fields = ['created_at']
-    ordering = ['-created_at']
+    ordering_fields = []  # Ordering applied in get_queryset before slice; DRF must not reorder a sliced qs
 
     def get_queryset(self):
         qs = AuditLog.objects.filter(tenant=self.request.nexus_tenant)
@@ -364,7 +375,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         if before:
             qs = qs.filter(created_at__lt=before)
 
-        return qs.select_related('user')[:2000]  # Hard cap for list view
+        return qs.order_by('-created_at').select_related('user')[:2000]  # Hard cap for list view
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
@@ -1176,3 +1187,273 @@ class GlobalSearchView(APIView):
 
         from apps.nexus_core.search import global_search
         return Response(global_search(request.nexus_tenant, q, limit=min(limit, 100)))
+
+
+# ─────────────────────────────────────────────────────────────────
+# Flow Builder ViewSets
+# ─────────────────────────────────────────────────────────────────
+
+
+class FlowDefinitionViewSet(viewsets.ModelViewSet):
+    """
+    Manage custom order lifecycle flow definitions.
+
+    GET    /api/flow-definitions/              — list flows
+    POST   /api/flow-definitions/              — create flow
+    GET    /api/flow-definitions/:id/          — retrieve flow
+    PATCH  /api/flow-definitions/:id/          — update flow
+    DELETE /api/flow-definitions/:id/          — soft-delete flow
+    POST   /api/flow-definitions/:id/publish/  — activate + bump version
+    POST   /api/flow-definitions/:id/test/     — dry-run simulation
+    GET    /api/flow-definitions/active_for_context/ — resolve flow for context
+    """
+    serializer_class = FlowDefinitionSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['is_active', 'is_default']
+    search_fields = ['name', 'description']
+    ordering_fields = ['name', 'version', 'created_at']
+    ordering = ['-created_at']
+
+    def get_queryset(self):
+        return FlowDefinition.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(user=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def publish(self, request, pk=None):
+        """Mark flow as active and bump version."""
+        flow = self.get_object()
+        flow.is_active = True
+        flow.version += 1
+        flow.published_at = timezone.now()
+        flow.save(update_fields=['is_active', 'version', 'published_at', 'updated_at'])
+        return Response(FlowDefinitionSerializer(flow).data)
+
+    @action(detail=True, methods=['post'])
+    def test(self, request, pk=None):
+        """
+        Dry-run: simulate order progression through this flow.
+        Body: { simulated_order: {...}, simulate_transitions: [status_codes] }
+        Returns: { simulation: [...], warnings: [...] }
+        """
+        flow = self.get_object()
+        transitions = request.data.get('simulate_transitions', [])
+
+        results = []
+        warnings = []
+
+        # Validate: has an initial status?
+        initial = flow.statuses.filter(status_type='INITIAL').first()
+        if not initial:
+            warnings.append('No INITIAL status defined — orders cannot start')
+
+        # Validate: has a terminal status?
+        terminal = flow.statuses.filter(status_type__startswith='TERMINAL').first()
+        if not terminal:
+            warnings.append('No TERMINAL status defined — orders can never complete')
+
+        # Simulate transitions
+        current_code = initial.code if initial else None
+        for next_code in transitions:
+            transition = flow.transitions.filter(
+                from_status__code=current_code,
+                to_status__code=next_code,
+            ).first()
+
+            if transition:
+                results.append({
+                    'from': current_code,
+                    'to': next_code,
+                    'valid': True,
+                    'label': transition.label,
+                    'role_required': transition.role_required,
+                    'requires_note': transition.requires_note,
+                })
+                current_code = next_code
+            else:
+                results.append({
+                    'from': current_code,
+                    'to': next_code,
+                    'valid': False,
+                    'error': f'No transition defined from {current_code} to {next_code}',
+                })
+                break
+
+        return Response({
+            'flow_name': flow.name,
+            'simulation': results,
+            'warnings': warnings,
+        })
+
+    @action(detail=False, methods=['get'], url_path='active-for-context')
+    def active_for_context(self, request):
+        """
+        Returns which flow would apply given a context.
+        Query params: channel, product_id, category_id
+        """
+        from apps.nexus_core.services.flow_resolver import FlowResolver
+
+        class Ctx:
+            def __init__(self, channel='', product_id=None, category_id=None):
+                self.channel = channel
+                self.primary_product_id = product_id
+                self.primary_category_id = category_id
+
+        ctx = Ctx(
+            channel=request.query_params.get('channel', ''),
+            product_id=request.query_params.get('product_id'),
+            category_id=request.query_params.get('category_id'),
+        )
+
+        flow = FlowResolver.resolve_for_order(ctx, request.nexus_tenant)
+        return Response({
+            'flow_id': str(flow.id) if flow else None,
+            'flow_name': flow.name if flow else 'System Default',
+        })
+
+
+class FlowStatusViewSet(viewsets.ModelViewSet):
+    """CRUD for status nodes within a FlowDefinition."""
+    serializer_class = FlowStatusSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['flow', 'status_type']
+    ordering = ['position_y', 'position_x']
+
+    def get_queryset(self):
+        return FlowStatus.objects.filter(tenant=self.request.nexus_tenant).select_related('flow')
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class FlowTransitionViewSet(viewsets.ModelViewSet):
+    """CRUD for directed transition edges in a FlowDefinition."""
+    serializer_class = FlowTransitionSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['flow', 'from_status', 'to_status']
+
+    def get_queryset(self):
+        return FlowTransition.objects.filter(tenant=self.request.nexus_tenant).select_related(
+            'flow', 'from_status', 'to_status'
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+class FlowAssignmentViewSet(viewsets.ModelViewSet):
+    """Assign FlowDefinitions to product/category/channel/default scopes."""
+    serializer_class = FlowAssignmentSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['flow', 'scope']
+    ordering = ['priority']
+
+    def get_queryset(self):
+        return FlowAssignment.objects.filter(tenant=self.request.nexus_tenant).select_related('flow')
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+# ─────────────────────────────────────────────────────────────────
+# CustomTriggerDefinition ViewSet
+# ─────────────────────────────────────────────────────────────────
+
+
+class CustomTriggerDefinitionViewSet(viewsets.ModelViewSet):
+    """
+    Manage tenant-defined custom trigger events.
+
+    POST /api/custom-triggers/:id/publish/ — record a custom event
+    """
+    serializer_class = CustomTriggerDefinitionSerializer
+    permission_classes = [IsSettingsAdmin]
+    filterset_fields = ['is_active']
+    search_fields = ['event_code', 'label', 'description']
+    ordering = ['event_code']
+
+    def get_queryset(self):
+        return CustomTriggerDefinition.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def publish(self, request, pk=None):
+        """
+        Publish a custom event. Increments counter and fires to EventBus.
+        Body: { payload: {...} }
+        """
+        trigger = self.get_object()
+        payload = request.data.get('payload', {})
+
+        trigger.total_published += 1
+        trigger.last_published_at = timezone.now()
+        trigger.save(update_fields=['total_published', 'last_published_at', 'updated_at'])
+
+        # Fire to EventBus for workflow rule evaluation
+        try:
+            from apps.nexus_core.services.event_bus import EventBus
+            EventBus.publish(
+                tenant=request.nexus_tenant,
+                event=trigger.event_code,
+                entity_type='CustomTrigger',
+                entity_id=str(trigger.id),
+                payload=payload,
+            )
+        except Exception:
+            pass  # EventBus failure should not block the response
+
+        return Response({
+            'event_code': trigger.event_code,
+            'total_published': trigger.total_published,
+            'published_at': trigger.last_published_at,
+        })
+
+
+# ─────────────────────────────────────────────────────────────────
+# DashboardLayout ViewSet
+# ─────────────────────────────────────────────────────────────────
+
+
+class DashboardLayoutViewSet(viewsets.ModelViewSet):
+    """
+    Per-user dashboard widget layout.
+
+    GET  /api/dashboard-layouts/me/  — get current user's layout
+    PUT  /api/dashboard-layouts/me/  — save current user's layout
+    """
+    serializer_class = DashboardLayoutSerializer
+    permission_classes = [IsNexusAuthenticated]
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        return DashboardLayout.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            user=self.request.user,
+            created_by=self.request.user,
+        )
+
+    @action(detail=False, methods=['get', 'put', 'patch'], url_path='me')
+    def me(self, request):
+        """Get or update the current user's dashboard layout."""
+        layout, created = DashboardLayout.objects.get_or_create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            defaults={'created_by': request.user},
+        )
+        if request.method in ('PUT', 'PATCH'):
+            serializer = DashboardLayoutSerializer(
+                layout, data=request.data, partial=(request.method == 'PATCH')
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
+        return Response(DashboardLayoutSerializer(layout).data)

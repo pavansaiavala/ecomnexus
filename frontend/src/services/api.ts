@@ -1,126 +1,62 @@
-import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
-import type {
-  User,
-  Order,
-  Product,
-  ProductCategory,
-  Customer,
-  Payment,
-  Refund,
-  Shipment,
-  Carrier,
-  Manifest,
-  Invoice,
-  Ticket,
-  DashboardStats,
-  PaginatedResponse,
-  StockBucket,
-  PlatformInventory,
-  InventoryTransaction,
-  CODRemittance,
-  NDR,
-  TaxRule,
-  Reconciliation,
-  Settlement,
-  Return,
-  NotificationTemplate,
-  NotificationLog,
-  Campaign,
-  LoyaltyProgram,
-  AuditLog,
-  TenantSetting,
-  ZeronTask,
-  ZeronUsage,
-  OrderStatus,
-  SLAAlertsResponse,
-} from '../types';
+import axios, { AxiosInstance, AxiosError, AxiosRequestConfig } from 'axios';
 
-const TOKEN_KEY = 'nexus_access_token';
-const REFRESH_KEY = 'nexus_refresh_token';
+// ─── Configuration ──────────────────────────────────────────────
 
-function getAccessToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_KEY);
-}
-function setTokens(access: string, refresh: string) {
-  localStorage.setItem(TOKEN_KEY, access);
-  localStorage.setItem(REFRESH_KEY, refresh);
-}
-function clearTokens() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_KEY);
-}
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const TOKEN_KEY    = 'nexus_access_token';
+const REFRESH_KEY  = 'nexus_refresh_token';
+
+// ─── HTTP Client ────────────────────────────────────────────────
 
 const client: AxiosInstance = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
+  timeout: 30000,
 });
 
+// Request interceptor — attach JWT
 client.interceptors.request.use((config) => {
-  const token = getAccessToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-let isRefreshing = false;
-let failedQueue: { resolve: (token: string) => void; reject: (err: unknown) => void }[] = [];
-
-function processQueue(error: unknown, token: string | null) {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token!);
-    }
-  });
-  failedQueue = [];
-}
+// Response interceptor — auto-refresh token, unwrap data
+let refreshPromise: Promise<string> | null = null;
 
 client.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+  (response) => response.data,  // Unwrap: so api.foo.bar() returns data directly
+  async (error: AxiosError) => {
+    const original = error.config as AxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({
-            resolve: (token: string) => {
-              originalRequest.headers = { ...originalRequest.headers, Authorization: `Bearer ${token}` };
-              resolve(client(originalRequest));
-            },
-            reject,
-          });
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refresh = getRefreshToken();
-      if (!refresh) {
-        clearTokens();
-        window.location.href = '/';
-        return Promise.reject(error);
-      }
-
+    // 401: attempt refresh once
+    if (error.response?.status === 401 && !original._retry && !original.url?.includes('/auth/')) {
+      original._retry = true;
       try {
-        const { data } = await axios.post('/api/auth/refresh/', { refresh });
-        setTokens(data.access, refresh);
-        processQueue(null, data.access);
-        originalRequest.headers = { ...originalRequest.headers, Authorization: `Bearer ${data.access}` };
-        return client(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        clearTokens();
-        window.location.href = '/';
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
+        if (!refreshPromise) {
+          const refresh = localStorage.getItem(REFRESH_KEY);
+          if (!refresh) throw new Error('No refresh token');
+          refreshPromise = axios
+            .post(`${API_BASE_URL}/auth/refresh/`, { refresh })
+            .then((res) => {
+              const access = res.data.access;
+              localStorage.setItem(TOKEN_KEY, access);
+              refreshPromise = null;
+              return access;
+            })
+            .catch((err) => {
+              refreshPromise = null;
+              localStorage.removeItem(TOKEN_KEY);
+              localStorage.removeItem(REFRESH_KEY);
+              window.location.href = '/login';
+              throw err;
+            });
+        }
+        const newToken = await refreshPromise;
+        if (original.headers) original.headers.Authorization = `Bearer ${newToken}`;
+        return client(original);
+      } catch {
+        return Promise.reject(error);
       }
     }
 
@@ -128,227 +64,912 @@ client.interceptors.response.use(
   }
 );
 
-// --- Helpers ---
-type Params = Record<string, unknown>;
+// ─── Type Helpers ───────────────────────────────────────────────
 
-async function get<T>(url: string, params?: Params): Promise<T> {
-  const { data } = await client.get<T>(url, { params });
-  return data;
+interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
 }
 
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const { data } = await client.post<T>(url, body);
-  return data;
-}
+// Convenience: unwrapped client.get returns data, so these are typed as-is
+const get  = <T = any>(url: string, config?: AxiosRequestConfig): Promise<T> => client.get(url, config) as any;
+const post = <T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> => client.post(url, data, config) as any;
+const patch = <T = any>(url: string, data?: any): Promise<T> => client.patch(url, data) as any;
+const put  = <T = any>(url: string, data?: any): Promise<T> => client.put(url, data) as any;
+const del  = <T = any>(url: string): Promise<T> => client.delete(url) as any;
 
-export async function put<T>(url: string, body?: unknown): Promise<T> {
-  const { data } = await client.put<T>(url, body);
-  return data;
-}
+// ─── Auth ───────────────────────────────────────────────────────
 
-async function patch<T>(url: string, body?: unknown): Promise<T> {
-  const { data } = await client.patch<T>(url, body);
-  return data;
-}
-
-async function del<T>(url: string): Promise<T> {
-  const { data } = await client.delete<T>(url);
-  return data;
-}
-
-// --- Auth ---
 export const auth = {
   login: (email: string, password: string) =>
-    post<{ access: string; refresh: string }>('/auth/login/', { email, password }).then((tokens) => {
-      setTokens(tokens.access, tokens.refresh);
-      return tokens;
+    post('/auth/login/', { email, password }).then((r: any) => {
+      if (r.access) {
+        localStorage.setItem(TOKEN_KEY, r.access);
+        localStorage.setItem(REFRESH_KEY, r.refresh);
+      }
+      return r;  // May also return { challenge_token } if MFA required
     }),
+
   logout: () => {
-    clearTokens();
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+    return post('/auth/logout/').catch(() => { /* ignore */ });
   },
-  refreshToken: async () => {
-    const refresh = getRefreshToken();
-    if (!refresh) throw new Error('No refresh token');
-    const data = await post<{ access: string }>('/auth/refresh/', { refresh });
-    setTokens(data.access, refresh);
-    return data.access;
+
+  refreshToken: () => {
+    const refresh = localStorage.getItem(REFRESH_KEY);
+    return post('/auth/refresh/', { refresh }).then((r: any) => {
+      localStorage.setItem(TOKEN_KEY, r.access);
+      return r;
+    });
   },
-  getMe: () => get<{ user: User; tenant: unknown }>('/auth/me/'),
+
+  getMe: () => get('/auth/me/'),
+
+  // Password
+  changePassword: (current_password: string, new_password: string) =>
+    post('/auth/change-password/', { current_password, new_password }),
+  requestPasswordReset: (email: string) =>
+    post('/auth/password-reset-request/', { email }),
+  confirmPasswordReset: (token: string, new_password: string) =>
+    post('/auth/password-reset-confirm/', { token, new_password }),
+
+  // MFA
+  getMfaStatus: () => get('/auth/mfa/status/'),
+  setupMfa: () => post('/auth/mfa/setup/'),                         // → { qr_code_data_url, secret }
+  enrollMfa: (otp: string) => post('/auth/mfa/enroll/', { otp }),   // → { backup_codes: [] }
+  disableMfa: (password: string) => post('/auth/mfa/disable/', { password }),
+  regenerateBackupCodes: () => post('/auth/mfa/regenerate-backup/'),
+  verifyMfaChallenge: (challenge_token: string, otp: string) =>
+    post('/auth/mfa/verify/', { challenge_token, otp }),
 };
 
-// --- Orders ---
-export const orders = {
-  getOrders: (params?: Params) => get<PaginatedResponse<Order>>('/orders/', params),
-  getOrder: (id: number) => get<Order>(`/orders/${id}/`),
-  createOrder: (data: Partial<Order>) => post<Order>('/orders/', data),
-  transitionOrder: (id: number, status: OrderStatus) => post<Order>(`/orders/${id}/transition/`, { status }),
-  cancelOrder: (id: number, reason?: string) => post<Order>(`/orders/${id}/cancel/`, { reason }),
-  getOrderStats: () => get<DashboardStats>('/orders/stats/'),
-  getSLAAlerts: () => get<SLAAlertsResponse>('/orders/sla-alerts/'),
-};
+// ─── Users ──────────────────────────────────────────────────────
 
-// --- Products ---
-export const products = {
-  getProducts: (params?: Params) => get<PaginatedResponse<Product>>('/products/', params),
-  getProduct: (id: number) => get<Product>(`/products/${id}/`),
-  createProduct: (data: Partial<Product>) => post<Product>('/products/', data),
-  updateProduct: (id: number, data: Partial<Product>) => patch<Product>(`/products/${id}/`, data),
-  deleteProduct: (id: number) => del<void>(`/products/${id}/`),
-};
-
-// --- Categories ---
-export const categories = {
-  getCategories: (params?: Params) => get<PaginatedResponse<ProductCategory>>('/categories/', params),
-  getCategoryTree: () => get<ProductCategory[]>('/categories/tree/'),
-  createCategory: (data: Partial<ProductCategory>) => post<ProductCategory>('/categories/', data),
-};
-
-// --- Inventory ---
-export const inventory = {
-  getStockBuckets: (params?: Params) => get<PaginatedResponse<StockBucket>>('/inventory/stock-buckets/', params),
-  getPlatformInventory: (params?: Params) => get<PaginatedResponse<PlatformInventory>>('/inventory/platform/', params),
-  getTransactions: (params?: Params) => get<PaginatedResponse<InventoryTransaction>>('/inventory/transactions/', params),
-};
-
-// --- Customers ---
-export const customers = {
-  getCustomers: (params?: Params) => get<PaginatedResponse<Customer>>('/customers/', params),
-  getCustomer: (id: number) => get<Customer>(`/customers/${id}/`),
-  lookupByPhone: (phone: string) => get<Customer[]>('/customers/lookup/', { phone }),
-};
-
-// --- Payments ---
-export const payments = {
-  getPayments: (params?: Params) => get<PaginatedResponse<Payment>>('/payments/', params),
-  getRefunds: (params?: Params) => get<PaginatedResponse<Refund>>('/payments/refunds/', params),
-  getCODRemittances: (params?: Params) => get<PaginatedResponse<CODRemittance>>('/payments/cod-remittances/', params),
-};
-
-// --- Logistics ---
-export const logistics = {
-  getShipments: (params?: Params) => get<PaginatedResponse<Shipment>>('/logistics/shipments/', params),
-  getCarriers: (params?: Params) => get<PaginatedResponse<Carrier>>('/logistics/carriers/', params),
-  getManifests: (params?: Params) => get<PaginatedResponse<Manifest>>('/logistics/manifests/', params),
-  getNdrs: (params?: Params) => get<PaginatedResponse<NDR>>('/logistics/ndrs/', params),
-  updateNdr: (id: string, data: { action?: string }) => patch(`/logistics/ndrs/${id}/`, data),
-};
-
-// --- Finance ---
-export const finance = {
-  getInvoices: (params?: Params) => get<PaginatedResponse<Invoice>>('/finance/invoices/', params),
-  getInvoice: (id: string) => get<Invoice>(`/finance/invoices/${id}/`),
-  getInvoiceStats: () => get<{ totalInvoiced: number; totalGst: number; issued: number; paid: number }>('/finance/stats/'),
-  markInvoicePaid: (id: string) => post(`/finance/invoices/${id}/mark-paid/`, {}),
-  downloadInvoicePdf: (id: string) => `/api/finance/invoices/${id}/pdf/`,
-  getPayments: (params?: Params) => get<PaginatedResponse<Payment>>('/payments/', params),
-  getReconciliation: (params?: Params) => get<PaginatedResponse<Reconciliation>>('/finance/reconciliations/', params),
-  getTaxRules: (params?: Params) => get<PaginatedResponse<TaxRule>>('/finance/tax-rules/', params),
-  getSettlements: (params?: Params) => get<PaginatedResponse<Settlement>>('/finance/settlements/', params),
-};
-
-// --- Tickets ---
-export const tickets = {
-  getTickets: (params?: Params) => get<PaginatedResponse<Ticket>>('/tickets/', params),
-  createTicket: (data: Partial<Ticket>) => post<Ticket>('/tickets/', data),
-  confirmTicket: (id: number) => post<Ticket>(`/tickets/${id}/confirm/`),
-  overrideTicket: (id: number, data: { resolution: string }) => post<Ticket>(`/tickets/${id}/override/`, data),
-};
-
-// --- Notifications ---
-export const notifications = {
-  getTemplates: (params?: Params) => get<PaginatedResponse<NotificationTemplate>>('/notifications/templates/', params),
-  getLogs: (params?: Params) => get<PaginatedResponse<NotificationLog>>('/notifications/logs/', params),
-};
-
-// --- Returns ---
-export const returns = {
-  getReturns: (params?: Params) => get<PaginatedResponse<Return>>('/returns/', params),
-  getReturn: (id: string) => get<Return>(`/returns/${id}/`),
-  createReturn: (data: Partial<Return>) => post<Return>('/returns/', data),
-  updateReturn: (id: string, data: Partial<Return>) => patch<Return>(`/returns/${id}/`, data),
-  approveReturn: (id: number) => post<Return>(`/returns/${id}/approve/`),
-  submitQC: (id: string, data: { condition?: string; notes?: string; decision?: string }) => post(`/returns/${id}/qc/`, data),
-  processRefund: (id: string) => post(`/returns/${id}/refund/`, {}),
-  qcPass: (id: number) => post<Return>(`/returns/${id}/qc-pass/`),
-};
-
-// --- Engagement ---
-export const engagement = {
-  getCampaigns: (params?: Params) => get<PaginatedResponse<Campaign>>('/engagement/campaigns/', params),
-  getLoyaltyPrograms: (params?: Params) => get<PaginatedResponse<LoyaltyProgram>>('/engagement/loyalty/', params),
-};
-
-// --- Zeron AI ---
-export const zeron = {
-  submitTask: (data: { task_type: string; prompt: string }) => post<ZeronTask>('/zeron/tasks/', data),
-  getUsage: () => get<ZeronUsage>('/zeron/usage/'),
-};
-
-// --- Settings ---
-export const settings = {
-  get: (key: string) => get(`/settings/${key}/`),
-  getTenantSettings: (params?: Params) => get<PaginatedResponse<TenantSetting>>('/settings/', params),
-  save: (key: string, data: unknown) => post(`/settings/${key}/`, data),
-  updateSetting: (id: number, data: { value: string }) => patch<TenantSetting>(`/settings/${id}/`, data),
-};
-
-// --- Users ---
 export const users = {
-  getUsers: (params?: Params) => get<PaginatedResponse<User>>('/users/', params),
-  getUser: (id: string) => get<User>(`/users/${id}/`),
-  createUser: (data: Partial<User> & { password: string }) => post<User>('/users/', data),
-  updateUser: (id: string, data: Partial<User>) => patch<User>(`/users/${id}/`, data),
-  deleteUser: (id: string) => del<void>(`/users/${id}/`),
-  deactivateUser: (id: string) => post<User>(`/users/${id}/deactivate/`, {}),
-  activateUser: (id: string) => post<User>(`/users/${id}/activate/`, {}),
-  resetPassword: (id: string, newPassword: string) => post<void>(`/users/${id}/reset-password/`, { newPassword }),
-  changeRole: (id: number, role: string) => patch<User>(`/users/${id}/`, { role }),
+  list: (params?: any) => get('/users/', { params }),
+  get: (id: string) => get(`/users/${id}/`),
+  create: (data: any) => post('/users/', data),
+  update: (id: string, data: any) => patch(`/users/${id}/`, data),
+  delete: (id: string) => del(`/users/${id}/`),
+
+  invite: (email: string, role: string, first_name: string = '') =>
+    post('/users/invite/', { email, role, first_name }),
+  resendInvite: (id: string) => post(`/users/${id}/resend-invite/`),
+  revokeInvite: (id: string) => post(`/users/${id}/revoke-invite/`),
+
+  listRoles: () => get('/users/roles/'),
+  updateRole: (id: string, role: string) => patch(`/users/${id}/`, { role }),
+
+  // Session management (from current user)
+  listSessions: () => get('/users/me/sessions/'),
+  revokeSession: (id: string) => del(`/users/me/sessions/${id}/`),
+  revokeAllOtherSessions: () => del('/users/me/sessions/revoke-all/'),
 };
 
-// --- Audit Logs ---
-export const audit = {
-  getLogs: (params?: Params) => get<PaginatedResponse<AuditLog>>('/audit-logs/', params),
+// ─── Orders ─────────────────────────────────────────────────────
+
+export const orders = {
+  list: (params?: any) => get('/orders/', { params }),
+  get: (id: string) => get(`/orders/${id}/`),
+  create: (data: any) => post('/orders/', data),
+  update: (id: string, data: any) => patch(`/orders/${id}/`, data),
+
+  // Transitions (Sprint 2)
+  transition: (id: string, status: string, note?: string) =>
+    post(`/orders/${id}/transition/`, { status, note }),
+
+  cancel: (id: string, reason: string, note?: string) =>
+    post(`/orders/${id}/cancel/`, { reason, note }),
+
+  approveCancel: (id: string) => post(`/orders/${id}/approve-cancel/`),
+  rejectCancel: (id: string, reason: string) =>
+    post(`/orders/${id}/reject-cancel/`, { reason }),
+
+  // Notes and priority
+  addNote: (id: string, text: string, pinned = false) =>
+    post(`/orders/${id}/notes/`, { text, pinned }),
+
+  setPriority: (id: string, priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT') =>
+    patch(`/orders/${id}/`, { priority }),
+
+  addTag: (id: string, tag: string) => post(`/orders/${id}/tags/`, { tag }),
+  removeTag: (id: string, tag: string) => del(`/orders/${id}/tags/${tag}/`),
+
+  // Bulk operations
+  bulkTransition: (order_ids: string[], status: string) =>
+    post('/orders/bulk-transition/', { order_ids, status }),
+  bulkCancel: (order_ids: string[], reason: string) =>
+    post('/orders/bulk-cancel/', { order_ids, reason }),
+  bulkAssignCarrier: (order_ids: string[], carrier_id: string) =>
+    post('/orders/bulk-assign-carrier/', { order_ids, carrier_id }),
+
+  // Search / filters
+  searchByCustomer: (phone_or_email: string) =>
+    get('/orders/', { params: { customer_search: phone_or_email } }),
+
+  // B2B
+  listB2B: (params?: any) => get('/orders/', { params: { ...params, is_b2b: true } }),
+
+  // SLA
+  getSLAAlerts: () => get('/orders/sla-alerts/'),
+
+  // Custom flow status (Sprint 10)
+  transitionFlow: (id: string, flow_status_code: string, note?: string) =>
+    post(`/orders/${id}/transition-flow/`, { flow_status_code, note }),
 };
 
-// --- Vendors ---
+// ─── Products ───────────────────────────────────────────────────
+
+export const products = {
+  list: (params?: any) => get('/products/', { params }),
+  get: (id: string) => get(`/products/${id}/`),
+  create: (data: any) => post('/products/', data),
+  update: (id: string, data: any) => patch(`/products/${id}/`, data),
+  delete: (id: string) => del(`/products/${id}/`),
+  archive: (id: string) => patch(`/products/${id}/`, { is_active: false }),
+
+  // Variants
+  listVariants: (productId: string) => get(`/products/${productId}/variants/`),
+  createVariant: (productId: string, data: any) =>
+    post(`/products/${productId}/variants/`, data),
+  updateVariant: (productId: string, variantId: string, data: any) =>
+    patch(`/products/${productId}/variants/${variantId}/`, data),
+  deleteVariant: (productId: string, variantId: string) =>
+    del(`/products/${productId}/variants/${variantId}/`),
+
+  // Images
+  uploadImage: (productId: string, file: File) => {
+    const form = new FormData();
+    form.append('image', file);
+    return post(`/products/${productId}/images/`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  deleteImage: (productId: string, imageId: string) =>
+    del(`/products/${productId}/images/${imageId}/`),
+
+  // Categories
+  listCategories: () => get('/categories/'),
+  createCategory: (data: any) => post('/categories/', data),
+};
+
+// ─── Inventory ──────────────────────────────────────────────────
+
+export const inventory = {
+  list: (params?: any) => get('/inventory/stock-balances/', { params }),
+  get: (id: string) => get(`/inventory/stock-balances/${id}/`),
+
+  // ✅ Fixed from Sprint 1
+  getPlatform: (params?: any) => get('/inventory/platform-inventory/', { params }),
+  getTransactions: (params?: any) => get('/inventory/inventory-transactions/', { params }),
+
+  // Ledger (history)
+  getLedger: (sku: string, params?: any) => get(`/inventory/stock-ledger/`, { params: { ...params, sku } }),
+
+  // Adjustments
+  adjust: (data: { sku: string; warehouse_id: string; quantity: number; reason: string; notes?: string }) =>
+    post('/inventory/adjustments/', data),
+
+  // Transfers
+  listTransfers: (params?: any) => get('/inventory/transfers/', { params }),
+  createTransfer: (data: any) => post('/inventory/transfers/', data),
+  approveTransfer: (id: string) => post(`/inventory/transfers/${id}/approve/`),
+  cancelTransfer: (id: string) => post(`/inventory/transfers/${id}/cancel/`),
+
+  // Reorder rules
+  listReorderRules: (params?: any) => get('/inventory/reorder-rules/', { params }),
+  createReorderRule: (data: any) => post('/inventory/reorder-rules/', data),
+  updateReorderRule: (id: string, data: any) => patch(`/inventory/reorder-rules/${id}/`, data),
+  deleteReorderRule: (id: string) => del(`/inventory/reorder-rules/${id}/`),
+
+  // Platform thresholds
+  listPlatformThresholds: () => get('/inventory/platform-thresholds/'),
+  setPlatformThreshold: (data: any) => post('/inventory/platform-thresholds/', data),
+
+  // Sync
+  syncPlatform: (platform: string) => post('/inventory/sync/', { platform }),
+};
+
+// ─── Customers ──────────────────────────────────────────────────
+
+export const customers = {
+  list: (params?: any) => get('/customers/', { params }),
+  get: (id: string) => get(`/customers/${id}/`),
+  create: (data: any) => post('/customers/', data),
+  update: (id: string, data: any) => patch(`/customers/${id}/`, data),
+
+  // Lookup by phone/email
+  lookup: (query: string) => get('/customers/lookup/', { params: { q: query } }),
+
+  // Addresses
+  listAddresses: (customerId: string) => get(`/customers/${customerId}/addresses/`),
+  addAddress: (customerId: string, data: any) => post(`/customers/${customerId}/addresses/`, data),
+  updateAddress: (customerId: string, addressId: string, data: any) =>
+    patch(`/customers/${customerId}/addresses/${addressId}/`, data),
+  deleteAddress: (customerId: string, addressId: string) =>
+    del(`/customers/${customerId}/addresses/${addressId}/`),
+  setDefaultAddress: (customerId: string, addressId: string) =>
+    post(`/customers/${customerId}/addresses/${addressId}/set-default/`),
+
+  // Order history
+  getOrders: (customerId: string, params?: any) =>
+    get(`/customers/${customerId}/orders/`, { params }),
+
+  // Loyalty
+  getLoyaltyBalance: (customerId: string) =>
+    get(`/customers/${customerId}/loyalty/`),
+  // Preserved from prior phase: loyalty tier management
+  getLoyaltyTiers: (programId: string) => get(`/engagement/loyalty-programs/${programId}/tiers/`),
+  updateLoyaltyTier: (programId: string, tierId: string, data: any) =>
+    patch(`/engagement/loyalty-programs/${programId}/tiers/${tierId}/`, data),
+  listCustomerLoyalty: (params?: any) => get('/engagement/customer-loyalty/', { params }),
+
+  // Segments
+  listSegments: () => get('/customers/segments/'),
+  createSegment: (data: any) => post('/customers/segments/', data),
+};
+
+// ─── Payments ───────────────────────────────────────────────────
+
+export const payments = {
+  list: (params?: any) => get('/payments/', { params }),
+  get: (id: string) => get(`/payments/${id}/`),
+  capture: (data: any) => post('/payments/capture/', data),
+  refund: (id: string, amount_paise?: number, reason?: string) =>
+    post(`/payments/${id}/refund/`, { amount_paise, reason }),
+};
+
+// ─── Logistics ──────────────────────────────────────────────────
+
+export const logistics = {
+  listCarriers: () => get('/logistics/carriers/'),
+  getCarrier: (id: string) => get(`/logistics/carriers/${id}/`),
+  createCarrier: (data: any) => post('/logistics/carriers/', data),
+  updateCarrier: (id: string, data: any) => patch(`/logistics/carriers/${id}/`, data),
+
+  listShipments: (params?: any) => get('/logistics/shipments/', { params }),
+  getShipment: (id: string) => get(`/logistics/shipments/${id}/`),
+  createShipment: (data: any) => post('/logistics/shipments/', data),
+
+  // NDR management
+  listNDRs: (params?: any) => get('/logistics/ndrs/', { params }),
+  reattemptNDR: (id: string, notes?: string) =>
+    post(`/logistics/ndrs/${id}/reattempt/`, { notes }),
+  convertToRTO: (id: string, reason: string) =>
+    post(`/logistics/ndrs/${id}/rto/`, { reason }),
+
+  // Manifests
+  listManifests: () => get('/logistics/manifests/'),
+  createManifest: (data: any) => post('/logistics/manifests/', data),
+  closeManifest: (id: string) => post(`/logistics/manifests/${id}/close/`),
+
+  // Routing rules
+  listRoutingRules: () => get('/logistics/routing-rules/'),
+  createRoutingRule: (data: any) => post('/logistics/routing-rules/', data),
+
+  // Carrier API test
+  testCarrier: (id: string) => post(`/logistics/carriers/${id}/test/`),
+
+  // Preserved from prior phase: control tower, tracking, NDR update, rate cards, routing rule CRUD
+  getStats: () => get('/logistics/stats/'),
+  getControlTower: () => get('/logistics/control-tower/'),
+  getShipmentTracking: (awb: string) => get(`/logistics/shipments/${awb}/tracking/`),
+  updateNdr: (id: string, data: any) => patch(`/logistics/ndrs/${id}/`, data),
+  listRateCards: (params?: any) => get('/logistics/rate-cards/', { params }),
+  createRateCard: (data: any) => post('/logistics/rate-cards/', data),
+  getRoutingRule: (id: string) => get(`/logistics/routing-rules/${id}/`),
+  updateRoutingRule: (id: string, data: any) => patch(`/logistics/routing-rules/${id}/`, data),
+  deleteRoutingRule: (id: string) => del(`/logistics/routing-rules/${id}/`),
+
+  // Rate Card CRUD
+  updateRateCard: (id: string, data: any) => patch(`/logistics/rate-cards/${id}/`, data),
+  deleteRateCard: (id: string) => del(`/logistics/rate-cards/${id}/`),
+
+  // Manifest PDF
+  getManifestPdf: (id: string) => get(`/logistics/manifests/${id}/pdf/`),
+};
+
+// ─── Returns ────────────────────────────────────────────────────
+
+export const returns = {
+  list: (params?: any) => get('/returns/returns/', { params }),
+  get: (id: string) => get(`/returns/returns/${id}/`),
+  create: (data: any) => post('/returns/returns/', data),
+
+  // ✅ Fixed from Sprint 1 (was wrong endpoint + wrong status case)
+  approve: (id: string, notes?: string) =>
+    patch(`/returns/returns/${id}/`, { status: 'APPROVED', notes }),
+  reject: (id: string, reason: string) =>
+    patch(`/returns/returns/${id}/`, { status: 'REJECTED', rejection_reason: reason }),
+
+  submitQc: (id: string, grade: 'A' | 'B' | 'C', notes?: string) =>
+    post(`/returns/returns/${id}/qc-grade/`, { grade, notes }),
+
+  generateLabel: (id: string) => post(`/returns/returns/${id}/generate-label/`),
+  markReceived: (id: string) => post(`/returns/returns/${id}/mark-received/`),
+  issueRefund: (id: string, amount_paise?: number) =>
+    post(`/returns/returns/${id}/refund/`, { amount_paise }),
+
+  // Policies
+  listPolicies: () => get('/returns/policies/'),
+  createPolicy: (data: any) => post('/returns/policies/', data),
+  updatePolicy: (id: string, data: any) => patch(`/returns/policies/${id}/`, data),
+};
+
+// ─── WMS (Warehouse) ────────────────────────────────────────────
+
+export const wms = {
+  // Warehouses
+  listWarehouses: () => get('/wms/warehouses/'),
+  createWarehouse: (data: any) => post('/wms/warehouses/', data),
+
+  // Zones & Bins
+  listZones: (warehouseId: string) => get(`/wms/warehouses/${warehouseId}/zones/`),
+  listBins: (params?: any) => get('/wms/bins/', { params }),
+
+  // Pick tasks
+  listPickTasks: (params?: any) => get('/wms/pick-tasks/', { params }),
+  scanPickItem: (taskId: string, scanned_barcode: string) =>
+    post(`/wms/pick-tasks/${taskId}/scan/`, { scanned_barcode }),
+  completePickTask: (taskId: string) =>
+    post(`/wms/pick-tasks/${taskId}/complete/`),
+
+  // Cycle counts
+  listCycleCounts: () => get('/wms/cycle-counts/'),
+  createCycleCount: (data: any) => post('/wms/cycle-counts/', data),
+  submitCount: (id: string, counts: any[]) =>
+    post(`/wms/cycle-counts/${id}/submit/`, { counts }),
+
+  // Packing stations
+  listPackingStations: () => get('/wms/packing-stations/'),
+
+  // Putaway
+  listPutawayTasks: (params?: any) => get('/wms/putaway-tasks/', { params }),
+
+  // Operator shifts
+  listShifts: () => get('/wms/shifts/'),
+  startShift: (data: any) => post('/wms/shifts/start/', data),
+  endShift: (id: string) => post(`/wms/shifts/${id}/end/`),
+};
+
+// ─── Vendors ────────────────────────────────────────────────────
+
 export const vendors = {
-  getVendors: (params?: Params) => get<PaginatedResponse<any>>('/vendors/', params),
-  createVendor: (data: unknown) => post('/vendors/', data),
+  list: (params?: any) => get('/vendors/vendors/', { params }),
+  get: (id: string) => get(`/vendors/vendors/${id}/`),
+  create: (data: any) => post('/vendors/vendors/', data),
+  update: (id: string, data: any) => patch(`/vendors/vendors/${id}/`, data),
+
+  approveKyc: (id: string) => post(`/vendors/vendors/${id}/approve-kyc/`),
+  rejectKyc: (id: string, reason: string) => post(`/vendors/vendors/${id}/reject-kyc/`, { reason }),
+  suspendKyc: (id: string, reason: string) => post(`/vendors/vendors/${id}/suspend-kyc/`, { reason }),
+
+  // Documents
+  listDocuments: (vendorId: string) => get(`/vendors/vendors/${vendorId}/documents/`),
+  uploadDocument: (vendorId: string, doc_type: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('doc_type', doc_type);
+    return post(`/vendors/vendors/${vendorId}/documents/`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  // Purchase Orders
+  listPOs: (params?: any) => get('/vendors/purchase-orders/', { params }),
+  getPO: (id: string) => get(`/vendors/purchase-orders/${id}/`),
+  // Preserved aliases from prior phase
+  getPurchaseOrders: (params?: any) => get('/vendors/purchase-orders/', { params }),
+  createPO: (data: any) => post('/vendors/purchase-orders/', data),
+  createPurchaseOrder: (data: any) => post('/vendors/purchase-orders/', data),
+  approvePO: (id: string) => post(`/vendors/purchase-orders/${id}/approve/`),
+  cancelPO: (id: string, reason: string) => post(`/vendors/purchase-orders/${id}/cancel/`, { reason }),
+
+  // GRNs
+  listGRNs: (params?: any) => get('/vendors/grns/', { params }),
+  // Preserved aliases from prior phase
+  getGrns: (params?: any) => get('/vendors/grns/', { params }),
+  createGRN: (data: any) => post('/vendors/grns/', data),
+  createGrn: (poId: string, data: any) => post(`/vendors/purchase-orders/${poId}/grn/`, data),
+
+  // Vendor Invoices
+  listInvoices: (params?: any) => get('/vendors/invoices/', { params }),
+  // Preserved aliases from prior phase
+  getVendorInvoices: (params?: any) => get('/vendors/invoices/', { params }),
+  matchInvoice: (id: string) => post(`/vendors/invoices/${id}/match/`),
+  runInvoiceMatch: (id: string) => post(`/vendors/invoices/${id}/match/`),
+  approveInvoice: (id: string) => post(`/vendors/invoices/${id}/approve/`),
+
+  // Vendor-uploaded products (approval flow)
+  listVendorProducts: (params?: any) => get('/vendors/vendor-products/', { params }),
+  approveVendorProduct: (id: string) => post(`/vendors/vendor-products/${id}/approve/`),
+  rejectVendorProduct: (id: string, reason: string) =>
+    post(`/vendors/vendor-products/${id}/reject/`, { reason }),
+
+  // Financial ledger
+  getLedger: (vendorId: string) => get(`/vendors/vendors/${vendorId}/ledger/`),
+  recordPayment: (vendorId: string, data: any) =>
+    post(`/vendors/vendors/${vendorId}/payments/`, data),
 };
 
-// --- Workflows ---
+// ─── B2B ────────────────────────────────────────────────────────
+
+export const b2b = {
+  listAccounts: (params?: any) => get('/b2b/accounts/', { params }),
+  // Preserved aliases from prior phase
+  getAccounts: (params?: any) => get('/b2b/accounts/', { params }),
+  getAccount: (id: string) => get(`/b2b/accounts/${id}/`),
+  createAccount: (data: any) => post('/b2b/accounts/', data),
+  updateAccount: (id: string, data: any) => patch(`/b2b/accounts/${id}/`, data),
+  deleteAccount: (id: string) => del(`/b2b/accounts/${id}/`),
+  updateCreditLimit: (id: string, credit_limit_paise: number) =>
+    patch(`/b2b/accounts/${id}/`, { credit_limit_paise }),
+
+  listQuotes: (params?: any) => get('/b2b/quotes/', { params }),
+  // Preserved aliases from prior phase
+  getQuotes: (params?: any) => get('/b2b/quotes/', { params }),
+  createQuote: (data: any) => post('/b2b/quotes/', data),
+  updateQuote: (id: string, data: any) => patch(`/b2b/quotes/${id}/`, data),
+  deleteQuote: (id: string) => del(`/b2b/quotes/${id}/`),
+  sendQuote: (id: string) => post(`/b2b/quotes/${id}/send/`),
+  acceptQuote: (id: string) => post(`/b2b/quotes/${id}/accept/`),
+  convertQuoteToOrder: (id: string) => post(`/b2b/quotes/${id}/convert/`),
+  convertToOrder: (id: string) => post(`/b2b/quotes/${id}/convert-to-order/`),
+
+  listInvoices: (params?: any) => get('/b2b/invoices/', { params }),
+  // Preserved aliases from prior phase
+  getInvoices: (params?: any) => get('/b2b/invoices/', { params }),
+  recordPayment: (id: string, data: { amount_paid: number; payment_date?: string; notes?: string }) =>
+    post(`/b2b/invoices/${id}/record-payment/`, data),
+  consolidateInvoices: (data: { invoice_ids: string[] }) => post('/b2b/invoices/consolidate/', data),
+
+  listApprovals: (params?: any) => get('/b2b/approvals/', { params }),
+  // Preserved aliases from prior phase
+  getApprovals: (params?: any) => get('/b2b/approvals/', { params }),
+  approve: (id: string, notes?: string) => post(`/b2b/approvals/${id}/approve/`, { notes }),
+  reject: (id: string, reason: string) => post(`/b2b/approvals/${id}/reject/`, { reason }),
+  approveRequest: (id: string) => post(`/b2b/approvals/${id}/approve/`),
+  rejectRequest: (id: string, reason: string) => post(`/b2b/approvals/${id}/reject/`, { reason }),
+
+  listPriceTiers: (accountId?: string) =>
+    get('/b2b/price-tiers/', { params: accountId ? { b2b_account: accountId } : undefined }),
+  createPriceTier: (data: any) => post('/b2b/price-tiers/', data),
+  updatePriceTier: (id: string, data: any) => patch(`/b2b/price-tiers/${id}/`, data),
+
+  createApproval: (data: any) => post('/b2b/approvals/', data),
+};
+
+// ─── Finance ────────────────────────────────────────────────────
+
+export const finance = {
+  // ✅ Fixed from Sprint 1
+  getStats: () => get('/finance/dashboard-stats/'),
+
+  // Invoices
+  listInvoices: (params?: any) => get('/finance/invoices/', { params }),
+  getInvoice: (id: string) => get(`/finance/invoices/${id}/`),
+  createInvoice: (data: any) => post('/finance/invoices/', data),
+  generatePdf: (id: string) => post(`/finance/invoices/${id}/pdf/`),
+  emailInvoice: (id: string, email: string) =>
+    post(`/finance/invoices/${id}/email/`, { email }),
+  cancelInvoice: (id: string, reason: string) =>
+    post(`/finance/invoices/${id}/cancel/`, { reason }),
+
+  // ✅ Fixed from Sprint 1
+  getReconciliations: (params?: any) => get('/finance/carrier-reconciliations/', { params }),
+  createReconciliationClaim: (id: string) =>
+    post(`/finance/carrier-reconciliations/${id}/claim/`),
+  settleReconciliation: (id: string, amount_paise: number) =>
+    post(`/finance/carrier-reconciliations/${id}/settle/`, { amount_paise }),
+
+  // Platform Settlements
+  listPlatformSettlements: (params?: any) => get('/finance/platform-settlements/', { params }),
+
+  // Settlement Files
+  listSettlementFiles: () => get('/finance/settlement-files/'),
+  uploadSettlementFile: (file: File, source: 'CARRIER' | 'PLATFORM', carrier_or_platform: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('source', source);
+    form.append('carrier_or_platform', carrier_or_platform);
+    return post('/finance/settlement-files/', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  processSettlementFile: (id: string) => post(`/finance/settlement-files/${id}/process/`),
+
+  // Tax Rules
+  listTaxRules: () => get('/finance/tax-rules/'),
+  createTaxRule: (data: any) => post('/finance/tax-rules/', data),
+  updateTaxRule: (id: string, data: any) => patch(`/finance/tax-rules/${id}/`, data),
+
+  // Reports
+  listReportTemplates: () => get('/finance/report-templates/'),
+  getReportTemplate: (id: string) => get(`/finance/report-templates/${id}/`),
+  createReportTemplate: (data: any) => post('/finance/report-templates/', data),
+  updateReportTemplate: (id: string, data: any) => patch(`/finance/report-templates/${id}/`, data),
+  deleteReportTemplate: (id: string) => del(`/finance/report-templates/${id}/`),
+  runReport: (id: string, params?: any) =>
+    post(`/finance/report-templates/${id}/run/`, params),
+
+  listReportRuns: (templateId?: string) =>
+    get('/finance/report-runs/', { params: templateId ? { template: templateId } : undefined }),
+  getReportRun: (id: string) => get(`/finance/report-runs/${id}/`),
+
+  // GSTR exports
+  exportGSTR1: (month: string, year: number) =>
+    post('/finance/gstr1-export/', { month, year }),
+  exportGSTR3B: (month: string, year: number) =>
+    post('/finance/gstr3b-export/', { month, year }),
+};
+
+// ─── Marketplace ────────────────────────────────────────────────
+
+export const marketplace = {
+  getChannelHealth: () => get('/marketplace/channel-health/'),
+  getSKUMappings: (params?: any) => get('/marketplace/sku-mappings/', { params }),
+  createSKUMapping: (data: any) => post('/marketplace/sku-mappings/', data),
+  updateSKUMapping: (id: string, data: any) => patch(`/marketplace/sku-mappings/${id}/`, data),
+  deleteSKUMapping: (id: string) => del(`/marketplace/sku-mappings/${id}/`),
+  syncSKU: (id: string) => post(`/marketplace/sku-mappings/${id}/sync/`),
+  bulkMap: (data: any) => post('/marketplace/sku-mappings/bulk-map/', data),
+
+  getChannelPnL: (params?: any) => get('/marketplace/channel-pnl/', { params }),
+};
+
+// ─── Engagement ─────────────────────────────────────────────────
+
+export const engagement = {
+  // ✅ Fixed from Sprint 1
+  listLoyaltyPrograms: () => get('/engagement/loyalty-programs/'),
+  getLoyaltyProgram: (id: string) => get(`/engagement/loyalty-programs/${id}/`),
+  updateLoyaltyProgram: (id: string, data: any) =>
+    patch(`/engagement/loyalty-programs/${id}/`, data),
+
+  getCustomerLoyalty: (customerId: string | { page_size?: number; customer?: string }) =>
+    typeof customerId === 'string' 
+      ? get(`/engagement/customer-loyalty/`, { params: { customer: customerId } })
+      : get(`/engagement/customer-loyalty/`, { params: customerId }),
+  addLoyaltyPoints: (customerId: string, points: number, reason: string) =>
+    post('/engagement/loyalty-transactions/', { customer: customerId, points, reason, type: 'EARN' }),
+
+  // Campaigns
+  listCampaigns: (params?: any) => get('/engagement/campaigns/', { params }),
+  createCampaign: (data: any) => post('/engagement/campaigns/', data),
+  scheduleCampaign: (id: string, scheduled_at: string) =>
+    post(`/engagement/campaigns/${id}/schedule/`, { scheduled_at }),
+  pauseCampaign: (id: string) => post(`/engagement/campaigns/${id}/pause/`),
+  sendCampaign: (id: string) => post(`/engagement/campaigns/${id}/send-now/`),
+
+  // Automation flows (engagement-level, separate from WorkflowRule)
+  listAutomationFlows: () => get('/engagement/automation-flows/'),
+  toggleAutomationFlow: (id: string, active: boolean) =>
+    patch(`/engagement/automation-flows/${id}/`, { is_active: active }),
+  // Preserved from prior phase
+  createAutomationFlow: (data: any) => post('/engagement/automation-flows/', data),
+
+  // Segments (engagement-level, preserved from prior phase)
+  listSegments: (params?: any) => get('/engagement/segments/', { params }),
+
+  // Referrals
+  listReferralCodes: () => get('/engagement/referral-codes/'),
+  createReferralCode: (data: any) => post('/engagement/referral-codes/', data),
+};
+
+// ─── Tickets ────────────────────────────────────────────────────
+
+export const tickets = {
+  list: (params?: any) => get('/tickets/', { params }),
+  get: (id: string) => get(`/tickets/${id}/`),
+  create: (data: any) => post('/tickets/', data),
+  update: (id: string, data: any) => patch(`/tickets/${id}/`, data),
+
+  confirmVerdict: (id: string) => post(`/tickets/${id}/confirm-verdict/`),
+  overrideVerdict: (id: string, choice: string, notes?: string) =>
+    post(`/tickets/${id}/override/`, { choice, notes }),
+
+  escalate: (id: string) => post(`/tickets/${id}/escalate/`),
+  close: (id: string, resolution: string) => post(`/tickets/${id}/close/`, { resolution }),
+
+  addComment: (id: string, text: string) => post(`/tickets/${id}/comments/`, { text }),
+  listComments: (id: string) => get(`/tickets/${id}/comments/`),
+
+  // Preserved from prior phase: AI verdict
+  getAIVerdict: (id: string) => get(`/tickets/${id}/ai-verdict/`),
+  applyAIVerdict: (id: string, action: 'confirm' | 'override', category?: string) =>
+    post(`/tickets/${id}/apply-ai-verdict/`, { action, category }),
+};
+
+// ─── Zeron AI ───────────────────────────────────────────────────
+
+export const zeron = {
+  chat: (message: string, context?: any) =>
+    post('/zeron/chat/', { message, context }),
+
+  submitTask: (data: { task_type: string; input_json: any }) =>
+    post('/zeron/tasks/', data),
+  getTask: (id: string) => get(`/zeron/tasks/${id}/`),
+  listTasks: (params?: any) => get('/zeron/tasks/', { params }),
+
+  // ✅ Fixed from Sprint 1
+  getUsage: () => get('/zeron/tasks/usage/'),
+
+  getGrowthInsights: () => get('/zeron/growth-insights/'),
+
+  // Demand forecast (Sprint 12)
+  getDemandForecast: (sku: string) => get('/zeron/demand-forecast/', { params: { sku } }),
+
+  // Decision log (Sprint 12)
+  logDecision: (data: any) => post('/zeron/decisions/', data),
+  listDecisions: (params?: any) => get('/zeron/decisions/', { params }),
+};
+
+// ─── Flows (Sprint 10) ──────────────────────────────────────────
+
+export const flows = {
+  list: (params?: any) => get('/flow-definitions/', { params }),
+  get: (id: string) => get(`/flow-definitions/${id}/`),
+  create: (data: any) => post('/flow-definitions/', data),
+  update: (id: string, data: any) => patch(`/flow-definitions/${id}/`, data),
+  delete: (id: string) => del(`/flow-definitions/${id}/`),
+  publish: (id: string) => post(`/flow-definitions/${id}/publish/`),
+  test: (id: string, payload: any) => post(`/flow-definitions/${id}/test/`, payload),
+
+  // Statuses (nested)
+  listStatuses: (flowId: string) => get(`/flow-definitions/${flowId}/statuses/`),
+  createStatus: (flowId: string, data: any) =>
+    post(`/flow-definitions/${flowId}/statuses/`, data),
+  updateStatus: (flowId: string, statusId: string, data: any) =>
+    patch(`/flow-definitions/${flowId}/statuses/${statusId}/`, data),
+  deleteStatus: (flowId: string, statusId: string) =>
+    del(`/flow-definitions/${flowId}/statuses/${statusId}/`),
+
+  // Transitions (nested)
+  listTransitions: (flowId: string) => get(`/flow-definitions/${flowId}/transitions/`),
+  createTransition: (flowId: string, data: any) =>
+    post(`/flow-definitions/${flowId}/transitions/`, data),
+  updateTransition: (flowId: string, tId: string, data: any) =>
+    patch(`/flow-definitions/${flowId}/transitions/${tId}/`, data),
+  deleteTransition: (flowId: string, tId: string) =>
+    del(`/flow-definitions/${flowId}/transitions/${tId}/`),
+
+  // Assignments (nested)
+  listAssignments: (flowId: string) => get(`/flow-definitions/${flowId}/assignments/`),
+  setAssignment: (flowId: string, data: any) =>
+    post(`/flow-definitions/${flowId}/assignments/`, data),
+  deleteAssignment: (flowId: string, assignmentId: string) =>
+    del(`/flow-definitions/${flowId}/assignments/${assignmentId}/`),
+
+  // Helpers for Order detail panel (Sprint 11)
+  getValidTransitionsForOrder: (orderId: string) =>
+    get(`/orders/${orderId}/valid-transitions/`),
+};
+
+// ─── Workflows (Sprint 9) ───────────────────────────────────────
+
 export const workflows = {
-  getRules: (params?: Params) => get<PaginatedResponse<any>>('/workflows/rules/', params),
-  toggleRule: (id: string, isActive: boolean) => patch(`/workflows/rules/${id}/`, { isActive }),
+  // ✅ Fixed from Sprint 1 (was /workflows/rules/)
+  list: (params?: any) => get('/workflow-rules/', { params }),
+  get: (id: string) => get(`/workflow-rules/${id}/`),
+  create: (data: any) => post('/workflow-rules/', data),
+  update: (id: string, data: any) => patch(`/workflow-rules/${id}/`, data),
+  delete: (id: string) => del(`/workflow-rules/${id}/`),
+
+  test: (id: string, payload: any) => post(`/workflow-rules/${id}/test/`, payload),
+
+  listExecutions: (params?: any) => get('/workflow-executions/', { params }),
+  getExecution: (id: string) => get(`/workflow-executions/${id}/`),
+
+  listVersions: (ruleId: string) =>
+    get('/workflow-rule-versions/', { params: { rule: ruleId } }),
+
+  // Custom triggers (Sprint 9 / 11)
+  listCustomTriggers: () => get('/custom-triggers/'),
+  createCustomTrigger: (data: any) => post('/custom-triggers/', data),
+  publishCustomTrigger: (data: any) => post('/custom-triggers/publish/', data),
 };
 
-// --- Developers ---
-export const developers = {
-  getApiKeys: () => get<any[]>('/developers/api-keys/'),
-  getWebhooks: () => get<any[]>('/developers/webhooks/'),
+// ─── Notifications ──────────────────────────────────────────────
+
+export const notifications = {
+  listTemplates: (params?: any) => get('/notification-templates/', { params }),
+  getTemplate: (id: string) => get(`/notification-templates/${id}/`),
+  createTemplate: (data: any) => post('/notification-templates/', data),
+  updateTemplate: (id: string, data: any) => patch(`/notification-templates/${id}/`, data),
+
+  previewTemplate: (id: string, sample_data: any) =>
+    post(`/notification-templates/${id}/preview/`, { sample_data }),
+  testSend: (id: string, recipient: string) =>
+    post(`/notification-templates/${id}/test-send/`, { recipient }),
+
+  listLogs: (params?: any) => get('/notification-logs/', { params }),
+  // Preserved from prior phase
+  getDeliveryLogs: (params?: any) => get('/notifications/delivery-logs/', { params }),
+
+  // Inbox (in-app notifications)
+  listInbox: () => get('/notifications/inbox/'),
+  markRead: (id: string) => post(`/notifications/inbox/${id}/read/`),
+  markAllRead: () => post('/notifications/inbox/mark-all-read/'),
 };
+
+// ─── Global Search ──────────────────────────────────────────────
+
+export const search = {
+  query: (q: string, limit = 20) => get('/search/', { params: { q, limit } }),
+};
+
+// ─── Security ───────────────────────────────────────────────────
+
+export const security = {
+  getAlerts: (params?: any) => get('/security-alerts/', { params }),
+  acknowledgeAlert: (id: string) => patch(`/security-alerts/${id}/`, { status: 'ACKNOWLEDGED' }),
+  dismissAlert: (id: string) => post(`/security-alerts/${id}/dismiss/`),
+  resolveAlert: (id: string, notes: string) => post(`/security-alerts/${id}/resolve/`, { notes }),
+
+  // IP Allowlist (ENTERPRISE)
+  getAllowlist: () => get('/security/ip-allowlist/'),
+  addAllowlist: (data: { ip_cidr: string; label: string }) =>
+    post('/security/ip-allowlist/', data),
+  removeAllowlist: (id: string) => del(`/security/ip-allowlist/${id}/`),
+  toggleAllowlist: (enabled: boolean) =>
+    patch('/security/ip-allowlist/config/', { enabled }),
+};
+
+// ─── Audit ──────────────────────────────────────────────────────
+
+export const audit = {
+  list: (params?: any) => get('/audit-logs/', { params }),
+  export: (params: any) => post('/audit-logs/export/', params),
+};
+
+// ─── Settings ───────────────────────────────────────────────────
+
+export const settings = {
+  list: () => get('/settings/'),
+  get: (key: string) => get(`/settings/${key}/`),
+  set: (key: string, value: any) =>
+    patch(`/settings/${key}/`, { value }),
+
+  getTenant: () => get('/settings/tenant/'),
+  updateTenant: (data: any) => patch('/settings/tenant/', data),
+
+  // Feature flags
+  listFeatureFlags: () => get('/feature-flags/'),
+  toggleFeatureFlag: (key: string, enabled: boolean) =>
+    patch(`/feature-flags/${key}/`, { enabled }),
+  // Preserved from prior phase
+  createFeatureFlag: (data: any) => post('/feature-flags/', data),
+  updateFeatureFlag: (key: string, data: any) => patch(`/feature-flags/${key}/`, data),
+  deleteFeatureFlag: (key: string) => del(`/feature-flags/${key}/`),
+
+  // Plugins
+  listPlugins: () => get('/plugins/'),
+  togglePlugin: (key: string, enabled: boolean) =>
+    patch(`/plugins/${key}/`, { is_active: enabled }),
+};
+
+// ─── API Keys ───────────────────────────────────────────────────
+
+export const apiKeys = {
+  // ✅ Fixed from Sprint 1 (was /developers/api-keys/)
+  list: () => get('/api-keys/'),
+  get: (id: string) => get(`/api-keys/${id}/`),
+  create: (data: { name: string; scopes: string[] }) =>
+    post('/api-keys/', data),  // Response includes plaintext key ONCE
+  revoke: (id: string) => del(`/api-keys/${id}/`),
+  regenerate: (id: string) => post(`/api-keys/${id}/regenerate/`),
+};
+
+// ─── Webhooks ───────────────────────────────────────────────────
+
+export const webhooks = {
+  // ✅ Fixed from Sprint 1 (was /developers/webhooks/)
+  list: () => get('/webhook-endpoints/'),
+  get: (id: string) => get(`/webhook-endpoints/${id}/`),
+  create: (data: { url: string; events: string[]; description?: string }) =>
+    post('/webhook-endpoints/', data),
+  update: (id: string, data: any) => patch(`/webhook-endpoints/${id}/`, data),
+  delete: (id: string) => del(`/webhook-endpoints/${id}/`),
+
+  test: (id: string) => post(`/webhook-endpoints/${id}/test/`),
+  listDeliveryLogs: (id: string) => get(`/webhook-endpoints/${id}/delivery-logs/`),
+  retry: (logId: string) => post(`/webhook-delivery-logs/${logId}/retry/`),
+  // Preserved from prior phase
+  getWebhookLogs: (webhookId: string, params?: any) =>
+    get(`/webhook-endpoints/${webhookId}/logs/`, { params }),
+};
+
+// ─── Permissions ────────────────────────────────────────────────
+
+export const permissions = {
+  list: () => get('/permissions/'),
+
+  listRolePermissions: (role: string) =>
+    get('/role-permissions/', { params: { role } }),
+  setRolePermission: (role: string, permission_key: string, granted: boolean) =>
+    post('/role-permissions/', { role, permission_key, granted }),
+};
+
+// ─── Reports (preserved from prior phase) ───────────────────────
+
+export const reports = {
+  listTemplates: () => get('/finance/report-templates/'),
+  getTemplate: (id: string) => get(`/finance/report-templates/${id}/`),
+  createTemplate: (data: any) => post('/finance/report-templates/', data),
+  updateTemplate: (id: string, data: any) => patch(`/finance/report-templates/${id}/`, data),
+  deleteTemplate: (id: string) => del(`/finance/report-templates/${id}/`),
+  run: (id: string, params?: any) => post(`/finance/report-templates/${id}/run/`, params),
+
+  listRuns: (templateId?: string) =>
+    get('/finance/report-runs/', { params: templateId ? { template: templateId } : undefined }),
+  getRun: (id: string) => get(`/finance/report-runs/${id}/`),
+  createRun: (templateId: string) => post('/finance/report-runs/', { template_id: templateId }),
+  downloadRun: (id: string) => get(`/finance/report-runs/${id}/download/`, { responseType: 'blob' }),
+
+  // Custom reports
+  listCustomReports: () => get('/custom-reports/'),
+  createCustomReport: (data: any) => post('/custom-reports/', data),
+  updateCustomReport: (id: string, data: any) => patch(`/custom-reports/${id}/`, data),
+  deleteCustomReport: (id: string) => del(`/custom-reports/${id}/`),
+  runCustomReport: (id: string, params?: any) => post(`/custom-reports/${id}/run/`, params),
+};
+
+// ─── Developers (preserved from prior phase — convenience wrapper) ─
+
+export const developers = {
+  // API Keys
+  getApiKeys: () => get('/api-keys/'),
+  createApiKey: (data: { name: string; scopes?: string[] }) => post('/api-keys/', data),
+  deleteApiKey: (id: string) => del(`/api-keys/${id}/`),
+
+  // Webhooks
+  getWebhooks: () => get('/webhook-endpoints/'),
+  createWebhook: (data: { url: string; events: string[]; name?: string }) => post('/webhook-endpoints/', data),
+  deleteWebhook: (id: string) => del(`/webhook-endpoints/${id}/`),
+  getWebhookLogs: (webhookId: string, params?: any) => get(`/webhook-endpoints/${webhookId}/logs/`, { params }),
+  getWebhookSecret: (id: string) => get(`/webhook-endpoints/${id}/secret/`),
+  regenerateWebhookSecret: (id: string) => post(`/webhook-endpoints/${id}/regenerate-secret/`),
+};
+
+// ─── Default Export ─────────────────────────────────────────────
 
 const api = {
   auth,
+  users,
   orders,
   products,
-  categories,
   inventory,
   customers,
   payments,
   logistics,
-  finance,
-  tickets,
-  notifications,
   returns,
-  engagement,
-  zeron,
-  settings,
-  users,
-  audit,
+  wms,
   vendors,
+  b2b,
+  finance,
+  marketplace,
+  engagement,
+  tickets,
+  zeron,
+  flows,
   workflows,
+  notifications,
+  search,
+  security,
+  audit,
+  settings,
+  apiKeys,
+  webhooks,
+  permissions,
+  reports,
   developers,
 };
 
 export default api;
+
+// ─── Type Exports ───────────────────────────────────────────────
+
+export type { PaginatedResponse };

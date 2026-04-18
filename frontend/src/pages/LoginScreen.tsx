@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import MFAChallenge from '../components/auth/MFAChallenge';
+import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 
 export default function LoginScreen() {
   const { login, error: authError } = useAuth();
@@ -7,6 +9,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -17,12 +21,28 @@ export default function LoginScreen() {
     setLocalError('');
     setLoading(true);
     try {
-      await login(email, password);
+      const result = await login(email, password);
+      if (result.mfaRequired && result.challengeToken) {
+        setMfaChallenge(result.challengeToken);
+      }
     } catch {
       // error is set in AuthContext
     } finally {
       setLoading(false);
     }
+  }
+
+  // MFA challenge screen — replaces the login form
+  // verifyMfa (in AuthContext) stores tokens + calls fetchUser; user state updates
+  // automatically, so onSuccess is a no-op here.
+  if (mfaChallenge) {
+    return (
+      <MFAChallenge
+        challengeToken={mfaChallenge}
+        onSuccess={() => {}}
+        onCancel={() => setMfaChallenge(null)}
+      />
+    );
   }
 
   const displayError = localError || authError;
@@ -281,7 +301,11 @@ export default function LoginScreen() {
                   />
                   <span style={{ color: 'var(--text-secondary)' }}>Remember me</span>
                 </label>
-                <a href="#" style={{ color: 'var(--orange)', textDecoration: 'none' }}>Forgot password?</a>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotPassword(true)}
+                  style={{ background: 'none', border: 'none', color: 'var(--orange)', cursor: 'pointer', fontSize: '13px', padding: 0 }}
+                >Forgot password?</button>
               </div>
 
               <button
@@ -321,24 +345,25 @@ export default function LoginScreen() {
               </button>
             </form>
 
+            {import.meta.env.DEV && (
             <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--cream3)' }}>
               <p style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '12px' }}>Demo Credentials</p>
               <div className="grid grid-cols-2 gap-3" style={{ fontSize: '12px' }}>
-                <div 
-                  style={{ 
-                    background: 'var(--cream)', 
-                    borderRadius: '8px', 
-                    padding: '10px' 
+                <div
+                  style={{
+                    background: 'var(--cream)',
+                    borderRadius: '8px',
+                    padding: '10px'
                   }}
                 >
                   <span style={{ color: 'var(--text-muted)' }}>Email:</span>
                   <span style={{ marginLeft: '4px', fontFamily: 'var(--mono)', color: 'var(--text-primary)' }}>admin@nexus.test</span>
                 </div>
-                <div 
-                  style={{ 
-                    background: 'var(--cream)', 
-                    borderRadius: '8px', 
-                    padding: '10px' 
+                <div
+                  style={{
+                    background: 'var(--cream)',
+                    borderRadius: '8px',
+                    padding: '10px'
                   }}
                 >
                   <span style={{ color: 'var(--text-muted)' }}>Password:</span>
@@ -346,6 +371,7 @@ export default function LoginScreen() {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.3)', fontSize: '12px', marginTop: '24px' }}>
@@ -353,6 +379,10 @@ export default function LoginScreen() {
           </p>
         </div>
       </div>
+
+      {showForgotPassword && (
+        <ForgotPasswordModal onClose={() => setShowForgotPassword(false)} />
+      )}
     </div>
   );
 }

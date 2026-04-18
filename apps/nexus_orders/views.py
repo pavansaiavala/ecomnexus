@@ -224,11 +224,11 @@ class OrderViewSet(viewsets.ModelViewSet):
         from apps.nexus_orders.services.sla_service import SLAService
 
         approaching_order_ids = SLAService.get_approaching_orders(
-            request.tenant, lookahead_minutes=30
+            request.nexus_tenant, lookahead_minutes=30
         )
 
         orders = Order.objects.filter(
-            tenant=request.tenant,
+            tenant=request.nexus_tenant,
             id__in=approaching_order_ids
         )
 

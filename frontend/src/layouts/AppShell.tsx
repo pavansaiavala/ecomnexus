@@ -1,21 +1,34 @@
-import { useState, useEffect, Component, type ReactNode, type ErrorInfo } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
-import Dashboard from '../pages/Dashboard';
-import Orders from '../pages/orders/Orders';
-import Products from '../pages/products/Products';
-import Customers from '../pages/customers/Customers';
-import Inventory from '../pages/Inventory';
-import Finance from '../pages/finance/Finance';
-import Logistics from '../pages/logistics/Logistics';
-import Returns from '../pages/returns/Returns';
-import Settings from '../pages/settings/Settings';
-import Users from '../pages/users/Users';
-import Vendors from '../pages/vendors/Vendors';
-import Reports from '../pages/reports/Reports';
-import Zeron from '../pages/zeron/Zeron';
-import LoginScreen from '../pages/LoginScreen';
+import { PageLoader } from '../components/ui/PageLoader';
+import { SectionErrorFallback } from '../components/ErrorBoundary';
 import { useAuth } from '../contexts/AuthContext';
+import ZeronDrawer from '../components/zeron/ZeronDrawer';
+
+// Lazy load all page components
+import {
+  LazyDashboard,
+  LazyOrders,
+  LazyProducts,
+  LazyCustomers,
+  LazyInventory,
+  LazyFinance,
+  LazyReturns,
+  LazySettings,
+  LazyUsers,
+  LazyVendors,
+  LazyZeron,
+  LazyMarketplace,
+  LazyB2B,
+  LazyEngagement,
+  LazyTickets,
+  LazyWarehouse,
+  LazyLogistics,
+  LazyFlows,
+  LazyWorkflows,
+  LazyLogin,
+} from '../routes/lazyRoutes';
 
 const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Real-time operations overview' },
@@ -28,106 +41,50 @@ const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   returns: { title: 'Returns', subtitle: 'Return and refund processing' },
   finance: { title: 'Finance', subtitle: 'Revenue, invoices, and settlements' },
   zeron: { title: 'Zeron AI', subtitle: 'AI-powered insights and automation' },
-  reports: { title: 'Reports', subtitle: 'Analytics and business intelligence' },
   users: { title: 'Team & Roles', subtitle: 'User management and permissions' },
   settings: { title: 'Settings', subtitle: 'Platform configuration' },
-  vendors: { title: 'Vendors', subtitle: 'Vendor management and payouts' },
+  vendors: { title: 'Vendors', subtitle: 'Vendor management and purchase orders' },
+  marketplace: { title: 'Marketplace', subtitle: 'Channel health, SKU mapping, and P&L' },
+  b2b: { title: 'B2B Portal', subtitle: 'Accounts, quotes, and approvals' },
+  engagement: { title: 'Engagement', subtitle: 'Loyalty, campaigns, and automation' },
+  tickets: { title: 'Ticket Intelligence', subtitle: 'Support tickets and AI resolutions' },
+  flows: { title: 'Order Flows', subtitle: 'Visual order lifecycle designer' },
+  workflows: { title: 'Workflow Rules', subtitle: 'Automate actions with event-driven rules' },
 };
 
-const viewComponents: Record<string, React.ComponentType> = {
-  dashboard: Dashboard,
-  orders: Orders,
-  products: Products,
-  customers: Customers,
-  inventory: Inventory,
-  warehouse: () => <Placeholder title="Warehouse" message="Warehouse module coming in next release" />,
-  logistics: Logistics,
-  returns: Returns,
-  finance: Finance,
-  zeron: Zeron,
-  reports: Reports,
-  users: Users,
-  vendors: Vendors,
-  settings: Settings,
+const viewComponents: Record<string, React.ComponentType<any>> = {
+  dashboard: LazyDashboard,
+  orders: LazyOrders,
+  products: LazyProducts,
+  customers: LazyCustomers,
+  inventory: LazyInventory,
+  warehouse: LazyWarehouse,
+  returns: LazyReturns,
+  finance: LazyFinance,
+  zeron: LazyZeron,
+  users: LazyUsers,
+  vendors: LazyVendors,
+  settings: LazySettings,
+  marketplace: LazyMarketplace,
+  b2b: LazyB2B,
+  engagement: LazyEngagement,
+  tickets: LazyTickets,
+  logistics: LazyLogistics,
+  flows: LazyFlows,
+  workflows: LazyWorkflows,
 };
-
-function Placeholder({ title, message }: { title: string; message: string }) {
-  return (
-    <div className="animate-fade-in">
-      <div 
-        style={{
-          background: 'var(--card-bg)',
-          border: '1px solid var(--card-border)',
-          borderRadius: 'var(--radius)',
-          boxShadow: 'var(--shadow)',
-          padding: '60px 40px',
-          textAlign: 'center'
-        }}
-      >
-        <div 
-          style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '16px',
-            background: 'var(--cream-2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 20px'
-          }}
-        >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '28px', height: '28px', color: 'var(--text-muted)' }}>
-            <rect x="3" y="3" width="14" height="14" rx="2"/>
-            <path d="M7 7h6M7 11h4"/>
-          </svg>
-        </div>
-        <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>{title}</h2>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>{message}</p>
-      </div>
-    </div>
-  );
-}
-
-class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state: { error: Error | null } = { error: null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error('App error:', error, info); }
-  render() {
-    if (this.state.error) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[var(--cream)] p-8">
-          <div className="max-w-md text-center">
-            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-8 h-8 text-red-500">
-                <circle cx="10" cy="10" r="8"/><path d="M10 6v4M10 14h.01"/>
-              </svg>
-            </div>
-            <h1 className="text-2xl font-bold text-[var(--text-primary)] mb-2">Something went wrong</h1>
-            <p className="text-sm text-[var(--text-muted)] mb-4 font-mono break-all">{this.state.error.message}</p>
-            <button 
-              onClick={() => { this.setState({ error: null }); window.location.reload(); }}
-              className="bg-[var(--orange)] text-white px-6 py-2.5 rounded-lg font-semibold hover:bg-[var(--orange-hover)] transition-colors"
-            >
-              Reload Application
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 function AppShellContent() {
   const { user, loading } = useAuth();
   const [currentView, setCurrentView] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewError, setViewError] = useState<Error | null>(null);
 
-  // Listen for navigation events from child components
   useEffect(() => {
     const handleNavigate = (e: CustomEvent<{ view: string; search?: string }>) => {
       const { view, search } = e.detail;
       setCurrentView(view);
+      setViewError(null); // Clear error on navigation
       if (search) {
         setSearchQuery(search);
       }
@@ -138,26 +95,24 @@ function AppShellContent() {
 
   if (loading) {
     return (
-      <div 
+      <div
         className="flex items-center justify-center"
         style={{ minHeight: '100vh', background: 'var(--cream)' }}
       >
-        <div className="flex flex-col items-center gap-3">
-          <div 
-            className="border-2 border-[var(--orange)] border-t-transparent rounded-full animate-spin"
-            style={{ width: '32px', height: '32px' }}
-          />
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>Loading Nexus...</p>
-        </div>
+        <PageLoader text="Loading Nexus..." />
       </div>
     );
   }
 
   if (!user) {
-    return <LoginScreen />;
+    return (
+      <Suspense fallback={<PageLoader fullScreen text="Loading..." />}>
+        <LazyLogin />
+      </Suspense>
+    );
   }
 
-  const ViewComponent = viewComponents[currentView] || Dashboard;
+  const ViewComponent = viewComponents[currentView] || LazyDashboard;
   const pageInfo = pageTitles[currentView] || { title: 'Dashboard' };
 
   return (
@@ -166,17 +121,55 @@ function AppShellContent() {
       <div className="flex flex-col" style={{ flex: 1, minWidth: 0 }}>
         <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} />
         <main style={{ flex: 1, overflow: 'auto', padding: '24px' }}>
-          {currentView === 'orders' ? <Orders initialSearch={searchQuery} /> : <ViewComponent />}
+          {viewError ? (
+            <SectionErrorFallback
+              error={viewError}
+              onRetry={() => setViewError(null)}
+            />
+          ) : (
+            <Suspense fallback={<PageLoader text={`Loading ${pageInfo.title}...`} />}>
+              <ViewComponentErrorBoundary onError={setViewError}>
+                {currentView === 'orders' ? (
+                  <LazyOrders initialSearch={searchQuery} />
+                ) : (
+                  <ViewComponent />
+                )}
+              </ViewComponentErrorBoundary>
+            </Suspense>
+          )}
         </main>
       </div>
+      <ZeronDrawer initialContext={{ page: currentView }} />
     </div>
   );
 }
 
+// Simple error boundary wrapper for view components
+class ViewComponentErrorBoundary extends React.Component<
+  { children: React.ReactNode; onError: (error: Error) => void },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; onError: (error: Error) => void }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    this.props.onError(error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return null; // Error is handled by parent
+    }
+    return this.props.children;
+  }
+}
+
 export default function AppShell() {
-  return (
-    <ErrorBoundary>
-      <AppShellContent />
-    </ErrorBoundary>
-  );
+  return <AppShellContent />;
 }

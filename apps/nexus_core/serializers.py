@@ -4,7 +4,13 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import (
     ApiKey,
     AuditLog,
+    CustomTriggerDefinition,
+    DashboardLayout,
     FeatureFlag,
+    FlowAssignment,
+    FlowDefinition,
+    FlowStatus,
+    FlowTransition,
     MFABackupCode,
     Permission,
     PluginConfig,
@@ -352,3 +358,80 @@ class WebhookDeliveryLogSerializer(serializers.ModelSerializer):
             'error_message', 'created_at',
         ]
         read_only_fields = fields
+
+
+# ──────────────────────────────────────────────────────────────────
+# Flow Builder Serializers
+# ──────────────────────────────────────────────────────────────────
+
+
+class FlowDefinitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FlowDefinition
+        fields = [
+            'id', 'tenant', 'name', 'description', 'is_active', 'is_default',
+            'canvas_json', 'version', 'published_at', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'version', 'published_at', 'created_at', 'updated_at']
+
+
+class FlowStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FlowStatus
+        fields = [
+            'id', 'tenant', 'flow', 'code', 'label', 'description', 'status_type',
+            'color', 'sla_hours', 'sla_warning_hours', 'tax_trigger',
+            'shipping_type_constraint', 'auto_notify_on_enter',
+            'notification_template_code', 'position_x', 'position_y',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+
+class FlowTransitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FlowTransition
+        fields = [
+            'id', 'tenant', 'flow', 'from_status', 'to_status', 'label',
+            'role_required', 'requires_note', 'requires_reason', 'reason_choices',
+            'trigger_workflow_event', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+
+class FlowAssignmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FlowAssignment
+        fields = [
+            'id', 'tenant', 'flow', 'scope', 'product_id', 'category_id',
+            'channel', 'priority', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+
+# ──────────────────────────────────────────────────────────────────
+# CustomTriggerDefinition Serializer
+# ──────────────────────────────────────────────────────────────────
+
+
+class CustomTriggerDefinitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CustomTriggerDefinition
+        fields = [
+            'id', 'tenant', 'event_code', 'label', 'description',
+            'payload_schema', 'is_active', 'total_published', 'last_published_at',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'tenant', 'total_published', 'last_published_at', 'created_at', 'updated_at']
+
+
+# ──────────────────────────────────────────────────────────────────
+# DashboardLayout Serializer
+# ──────────────────────────────────────────────────────────────────
+
+
+class DashboardLayoutSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DashboardLayout
+        fields = ['id', 'tenant', 'user', 'widgets_json', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'tenant', 'user', 'created_at', 'updated_at']

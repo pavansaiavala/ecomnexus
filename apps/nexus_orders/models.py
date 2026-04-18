@@ -455,6 +455,23 @@ class Order(NexusBaseModel):
     )
     contract_pricing_applied = models.BooleanField(default=False)
 
+    # ── Custom flow support ───────────────────────────────────────────
+    flow_definition = models.ForeignKey(
+        'nexus_core.FlowDefinition',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='orders',
+        help_text='Custom flow assigned at order creation. Null = system default.'
+    )
+    flow_status_code = models.CharField(
+        max_length=50, blank=True,
+        help_text='Current status within custom flow. Empty if using system status field.'
+    )
+    flow_entered_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='When the current flow_status was entered (for SLA tracking)'
+    )
+
     # Custom manager with order-specific querysets
     objects = OrderManager()
 
@@ -472,6 +489,7 @@ class Order(NexusBaseModel):
             Index(fields=['order_number']),
             Index(fields=['external_order_id']),
             Index(fields=['checkout_token']),
+            Index(fields=['tenant', 'flow_definition', 'flow_status_code']),
         ]
 
     def save(self, *args, **kwargs):

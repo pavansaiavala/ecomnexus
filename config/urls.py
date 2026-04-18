@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.urls import include, path
-from drf_spectacular.views import SpectacularAPIView
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.nexus_core.views import GlobalSearchView, HealthCheckView
 
@@ -33,4 +33,5 @@ urlpatterns = [
     path('api/vendors/', include('apps.nexus_vendors.urls')),
     path('api/search/', GlobalSearchView.as_view(), name='global-search'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
 ]

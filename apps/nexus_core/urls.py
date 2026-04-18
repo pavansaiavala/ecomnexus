@@ -3,7 +3,13 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     ApiKeyViewSet,
     AuditLogViewSet,
+    CustomTriggerDefinitionViewSet,
+    DashboardLayoutViewSet,
     FeatureFlagViewSet,
+    FlowAssignmentViewSet,
+    FlowDefinitionViewSet,
+    FlowStatusViewSet,
+    FlowTransitionViewSet,
     PermissionViewSet,
     PluginConfigViewSet,
     RolePermissionViewSet,
@@ -32,5 +38,14 @@ router.register('workflow-rules', WorkflowRuleViewSet, basename='workflow-rule')
 router.register('workflow-rule-versions', WorkflowRuleVersionViewSet, basename='workflow-rule-version')
 router.register('workflow-executions', WorkflowExecutionViewSet, basename='workflow-execution')
 router.register('webhook-endpoints', WebhookEndpointViewSet, basename='webhook-endpoint')
+# Flow Builder
+router.register('flow-definitions', FlowDefinitionViewSet, basename='flow-definition')
+router.register('flow-statuses', FlowStatusViewSet, basename='flow-status')
+router.register('flow-transitions', FlowTransitionViewSet, basename='flow-transition')
+router.register('flow-assignments', FlowAssignmentViewSet, basename='flow-assignment')
+# Custom Triggers
+router.register('custom-triggers', CustomTriggerDefinitionViewSet, basename='custom-trigger')
+# Dashboard Layouts
+router.register('dashboard-layouts', DashboardLayoutViewSet, basename='dashboard-layout')
 
 urlpatterns = router.urls

@@ -1,0 +1,59 @@
+{
+  "swarms": {
+    "swarm-1776532818300-lg5bfl": {
+      "swarmId": "swarm-1776532818300-lg5bfl",
+      "topology": "hierarchical-mesh",
+      "maxAgents": 15,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical-mesh",
+        "maxAgents": 15,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-04-18T17:20:18.300Z",
+      "updatedAt": "2026-04-18T17:20:18.300Z"
+    },
+    "swarm-1776533712626-olfoqj": {
+      "swarmId": "swarm-1776533712626-olfoqj",
+      "topology": "hierarchical",
+      "maxAgents": 8,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical",
+        "maxAgents": 8,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-04-18T17:35:12.626Z",
+      "updatedAt": "2026-04-18T17:35:12.626Z"
+    },
+    "swarm-1776533718687-tde5xy": {
+      "swarmId": "swarm-1776533718687-tde5xy",
+      "topology": "hierarchical-mesh",
+      "maxAgents": 16,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical-mesh",
+        "maxAgents": 16,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-04-18T17:35:18.687Z",
+      "updatedAt": "2026-04-18T17:35:18.687Z"
+    }
+  },
+  "version": "3.0.0"
+}

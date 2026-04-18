@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ZeronPrompt, ZeronRateLimit, ZeronTask
+from .models import AIDecisionLog, ZeronPrompt, ZeronRateLimit, ZeronTask
 
 
 @admin.register(ZeronTask)
@@ -30,3 +30,23 @@ class ZeronRateLimitAdmin(admin.ModelAdmin):
     list_display = ['tenant', 'window_type', 'request_count', 'token_count', 'window_start']
     list_filter = ['window_type']
     readonly_fields = ['window_start']
+
+
+@admin.register(AIDecisionLog)
+class AIDecisionLogAdmin(admin.ModelAdmin):
+    list_display = [
+        'entity_type', 'entity_id', 'ai_confidence', 'decision_outcome',
+        'operator', 'tenant', 'created_at',
+    ]
+    list_filter = ['entity_type', 'decision_outcome']
+    search_fields = ['entity_id', 'operator_notes']
+    readonly_fields = [
+        'entity_type', 'entity_id', 'task', 'ai_verdict',
+        'ai_confidence', 'ai_reasoning', 'created_at', 'updated_at',
+    ]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

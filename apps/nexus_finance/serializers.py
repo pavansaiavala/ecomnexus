@@ -4,6 +4,8 @@ from .models import (
     CarrierReconciliation,
     Invoice,
     PlatformSettlement,
+    ReportRun,
+    ReportTemplate,
     SettlementFile,
     TaxRule,
 )
@@ -76,3 +78,15 @@ class PlatformSettlementSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+
+class ReportTemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReportTemplate
+        fields = '__all__'
+
+
+class ReportRunSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReportRun
+        fields = '__all__'

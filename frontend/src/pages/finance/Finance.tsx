@@ -1,16 +1,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { DollarSign, FileText, CreditCard, BarChart2, Download, CheckCircle, AlertTriangle, RefreshCw, Loader2, TrendingUp, Receipt, ChevronDown, ChevronUp } from 'lucide-react';
+import { DollarSign, FileText, CreditCard, BarChart2, Download, CheckCircle, AlertTriangle, RefreshCw, Loader2, TrendingUp, Receipt, ChevronDown, ChevronUp, Upload, Percent, Truck, FileSpreadsheet } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
+import { formatCurrency } from '../../utils/formatters';
 
-type FinanceTab = 'invoices' | 'payments' | 'reconciliation';
+type FinanceTab = 'invoices' | 'payments' | 'reconciliation' | 'tax' | 'settlements' | 'cod' | 'settlement_files';
 
-const fmt = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmt = (n: any) => formatCurrency(Number(n || 0) * 100);
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
 
 const cardStyle = { background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)' };
 const btnPrimary = { padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 const btnSecondary = { padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
+
+// Helper for direct API calls
+const post = (url: string, data?: any) => api.post(url, data);
+const patch = (url: string, data?: any) => api.patch(url, data);
+const del = (url: string) => api.del(url);
 
 const StatusBadge = ({ status }: { status: string }) => {
   const map: Record<string, { bg: string; color: string }> = {
@@ -22,10 +28,113 @@ const StatusBadge = ({ status }: { status: string }) => {
     DISCREPANCY: { bg: 'var(--red)', color: '#fff' },
     RESOLVED: { bg: 'var(--text-secondary)', color: '#fff' },
     PENDING: { bg: 'var(--amber)', color: '#fff' },
+    COLLECTED: { bg: 'var(--green)', color: '#fff' },
+    REMITTED: { bg: 'var(--blue)', color: '#fff' },
+    NOT_COLLECTED: { bg: 'var(--red)', color: '#fff' },
   };
   const style = map[status] || { bg: 'var(--text-muted)', color: '#fff' };
   return <span style={{ fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px', background: style.bg, color: style.color }}>{status}</span>;
 };
+
+// ─── Tax Rule Modal ───────────────────────────────────────────────────────────
+function TaxRuleModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [form, setForm] = useState({ 
+    name: '', 
+    hsn_code: '', 
+    rate: '', 
+    tax_type: 'GST',
+    cgst_rate: '',
+    sgst_rate: '',
+    igst_rate: '',
+    is_active: true 
+  });
+  const [saving, setSaving] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const setF = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  
+  const handleSubmit = async () => {
+    if (!form.name.trim() || !form.hsn_code.trim() || !form.rate) { 
+      toastError('Name, HSN code and tax rate are required'); 
+      return; 
+    }
+    setSaving(true);
+    try {
+      await post('/finance/tax-rules/', { 
+        name: form.name,
+        hsn_code: form.hsn_code,
+        rate: Number(form.rate),
+        tax_type: form.tax_type,
+        cgst_rate: form.cgst_rate ? Number(form.cgst_rate) : null,
+        sgst_rate: form.sgst_rate ? Number(form.sgst_rate) : null,
+        igst_rate: form.igst_rate ? Number(form.igst_rate) : null,
+        is_active: form.is_active,
+      });
+      success('Tax rule created');
+      onDone();
+      onClose();
+    } catch { toastError('Failed to create tax rule'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Add Tax Rule</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Rule Name *</label>
+            <input value={form.name} onChange={e => setF('name', e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px' }} placeholder="GST 18%" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>HSN Code *</label>
+              <input value={form.hsn_code} onChange={e => setF('hsn_code', e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px', fontFamily: 'var(--mono)' }} placeholder="61099090" />
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Tax Rate % *</label>
+              <input type="number" min="0" max="100" step="0.01" value={form.rate} onChange={e => setF('rate', e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px' }} placeholder="18" />
+            </div>
+          </div>
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Tax Type</label>
+            <select value={form.tax_type} onChange={e => setF('tax_type', e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}>
+              <option value="GST">GST</option>
+              <option value="IGST">IGST</option>
+              <option value="VAT">VAT</option>
+              <option value="SALES_TAX">Sales Tax</option>
+              <option value="SERVICE_TAX">Service Tax</option>
+            </select>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+            <div>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>CGST %</label>
+              <input type="number" min="0" value={form.cgst_rate} onChange={e => setF('cgst_rate', e.target.value)} style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px' }} placeholder="9" />
+            </div>
+            <div>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>SGST %</label>
+              <input type="number" min="0" value={form.sgst_rate} onChange={e => setF('sgst_rate', e.target.value)} style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px' }} placeholder="9" />
+            </div>
+            <div>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>IGST %</label>
+              <input type="number" min="0" value={form.igst_rate} onChange={e => setF('igst_rate', e.target.value)} style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px' }} placeholder="18" />
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 0' }}>
+            <input type="checkbox" checked={form.is_active} onChange={e => setF('is_active', e.target.checked)} id="tax_active" />
+            <label htmlFor="tax_active" style={{ fontSize: '13px', cursor: 'pointer' }}>Active</label>
+          </div>
+          <button onClick={handleSubmit} disabled={saving} style={{ padding: '10px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+            {saving ? 'Saving…' : 'Create Rule'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ─── Invoices Tab ─────────────────────────────────────────────────────────────
 const InvoicesTab = () => {
@@ -44,7 +153,7 @@ const InvoicesTab = () => {
     try {
       const [inv, s] = await Promise.all([
         api.finance.getInvoices().catch(() => ({ results: [] })),
-        api.finance.getInvoiceStats().catch(() => ({})),
+        api.finance.getDashboardStats().catch(() => ({})),
       ]);
       setInvoices(Array.isArray(inv.results) ? inv.results : Array.isArray(inv) ? inv : []);
       setStats(s || {});
@@ -132,7 +241,7 @@ const InvoicesTab = () => {
           {['ALL', 'ISSUED', 'PAID', 'OVERDUE'].map(s => (
             <button key={s} onClick={() => setStatusFilter(s)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: statusFilter === s ? 'var(--orange)' : 'var(--cream-2)',
+              background: statusFilter === s ? 'var(--orange)' : 'var(--cream2)',
               color: statusFilter === s ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{s}</button>
           ))}
@@ -148,7 +257,7 @@ const InvoicesTab = () => {
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
               <tr>
                 <th style={{ padding: '12px 16px', width: '40px' }}><input type="checkbox" checked={selected.size === filteredInvoices.length && filteredInvoices.length > 0} onChange={toggleAll} /></th>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Invoice #</th>
@@ -165,7 +274,7 @@ const InvoicesTab = () => {
               {filteredInvoices.length === 0 && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>No invoices found</td></tr>}
               {filteredInvoices.map((inv: any) => (
                 <React.Fragment key={inv.id}>
-                  <tr style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                  <tr style={{ borderBottom: '1px solid var(--cream2)' }}>
                     <td style={{ padding: '12px 16px' }} onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.has(inv.id)} onChange={() => toggleSelect(inv.id)} /></td>
                     <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600, color: 'var(--blue)' }}>{inv.invoice_number || inv.id}</td>
                     <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>{inv.order_number || '—'}</td>
@@ -260,7 +369,7 @@ const PaymentsTab = () => {
           {['ALL', 'RAZORPAY', 'COD', 'UPI'].map(m => (
             <button key={m} onClick={() => setMethodFilter(m)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: methodFilter === m ? (methodColors[m] || 'var(--orange)') : 'var(--cream-2)',
+              background: methodFilter === m ? (methodColors[m] || 'var(--orange)') : 'var(--cream2)',
               color: methodFilter === m ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{m}</button>
           ))}
@@ -273,7 +382,7 @@ const PaymentsTab = () => {
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
               <tr>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Txn ID</th>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Order</th>
@@ -286,7 +395,7 @@ const PaymentsTab = () => {
             <tbody>
               {filteredPayments.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>No payment records</td></tr>}
               {filteredPayments.map((p: any) => (
-                <tr key={p.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                <tr key={p.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px' }}>{p.transaction_id || p.id}</td>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--blue)' }}>{p.order_number || '—'}</td>
                   <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px', background: `${methodColors[(p.method || '').toUpperCase()] || 'var(--text-muted)'}15`, color: methodColors[(p.method || '').toUpperCase()] || 'var(--text-muted)' }}>{p.method || '—'}</span></td>
@@ -305,14 +414,14 @@ const PaymentsTab = () => {
 
 // ─── Reconciliation Tab ───────────────────────────────────────────────────────
 const ReconciliationTab = () => {
-  const { success, error: toastError } = useToast();
+  const { error: toastError } = useToast();
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api.finance.getReconciliation().catch(() => ({ results: [] }));
+      const data = await api.finance.getCarrierReconciliations().catch(() => ({ results: [] }));
       setRecords(Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : []);
     } finally {
       setLoading(false);
@@ -346,7 +455,7 @@ const ReconciliationTab = () => {
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
               <tr>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>AWB</th>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Carrier</th>
@@ -358,7 +467,7 @@ const ReconciliationTab = () => {
             </thead>
             <tbody>
               {records.map((rec: any) => (
-                <tr key={rec.id} style={{ borderBottom: '1px solid var(--cream-2)', background: ['DISCREPANCY', 'PENDING'].includes(rec.status) ? 'rgba(239,68,68,0.03)' : undefined }}>
+                <tr key={rec.id} style={{ borderBottom: '1px solid var(--cream2)', background: ['DISCREPANCY', 'PENDING'].includes(rec.status) ? 'rgba(239,68,68,0.03)' : undefined }}>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px' }}>{rec.awb || '—'}</td>
                   <td style={{ padding: '12px 16px', fontSize: '12px' }}>{rec.carrier_code || '—'}</td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>{fmt(rec.expected_amount || 0)}</td>
@@ -375,28 +484,410 @@ const ReconciliationTab = () => {
   );
 };
 
+// ─── Tax Rules Tab ────────────────────────────────────────────────────────────
+const TaxTab = () => {
+  const [rules, setRules] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api.finance.getTaxRules().then(d => setRules((d as any).results || [])).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const toggleActive = async (id: number, current: boolean) => {
+    try {
+      await patch(`/finance/tax-rules/${id}/`, { is_active: !current });
+      success(`Tax rule ${current ? 'deactivated' : 'activated'}`);
+      load();
+    } catch {
+      toastError('Failed to update');
+    }
+  };
+
+  const deleteRule = async (id: number) => {
+    if (!confirm('Delete this tax rule?')) return;
+    try {
+      await del(`/finance/tax-rules/${id}/`);
+      success('Tax rule deleted');
+      load();
+    } catch {
+      toastError('Failed to delete');
+    }
+  };
+
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+    </div>
+  );
+
+  return (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+        <button onClick={() => setShowCreate(true)} style={btnPrimary}>
+          <Percent size={14} /> Add Tax Rule
+        </button>
+      </div>
+      <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead style={{ background: 'var(--cream2)' }}>
+            <tr>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>HSN Code</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Name</th>
+              <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Rate %</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Type</th>
+              <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>CGST/SGST/IGST</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
+              <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rules.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No tax rules configured</td></tr>}
+            {rules.map(r => (
+              <tr key={r.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+                <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px' }}>{r.hsn_code || r.hsn || '—'}</td>
+                <td style={{ padding: '12px 16px', fontWeight: 600 }}>{r.name}</td>
+                <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--orange)' }}>{r.rate}%</td>
+                <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: 'var(--cream2)', color: 'var(--text-secondary)' }}>{r.tax_type || r.type || 'GST'}</span></td>
+                <td style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px' }}>
+                  {r.cgst_rate ? `${r.cgst_rate}%` : '—'} / {r.sgst_rate ? `${r.sgst_rate}%` : '—'} / {r.igst_rate ? `${r.igst_rate}%` : '—'}
+                </td>
+                <td style={{ padding: '12px 16px' }}>
+                  <button onClick={() => toggleActive(r.id, r.is_active)} style={{ fontSize: '11px', fontWeight: 700, color: r.is_active ? 'var(--green)' : 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                    {r.is_active ? '● Active' : '○ Inactive'}
+                  </button>
+                </td>
+                <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                  <button onClick={() => deleteRule(r.id)} style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', fontSize: '10px', cursor: 'pointer' }}>Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {showCreate && <TaxRuleModal onClose={() => setShowCreate(false)} onDone={load} />}
+    </>
+  );
+};
+
+// ─── Settlements Tab ──────────────────────────────────────────────────────────
+const SettlementsTab = () => {
+  const [settlements, setSettlements] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    api.finance.getPlatformSettlements().then(d => setSettlements((d as any).results || [])).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+  const fmtS = (n: number) => formatCurrency(n || 0);
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+    </div>
+  );
+  return (
+    <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead style={{ background: 'var(--cream2)' }}>
+          <tr>
+            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Platform</th>
+            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Settlement ID</th>
+            <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Amount</th>
+            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Orders</th>
+            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Settled On</th>
+            <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {settlements.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No settlements yet</td></tr>}
+          {settlements.map(s => (
+            <tr key={s.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+              <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)' }}>{s.platform}</span></td>
+              <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '11.5px' }}>{s.settlement_id}</td>
+              <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700 }}>{fmtS(s.amount)}</td>
+              <td style={{ padding: '12px 16px' }}>{s.orders_count || '—'}</td>
+              <td style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: '12px' }}>{s.settled_at ? new Date(s.settled_at).toLocaleDateString('en-IN') : '—'}</td>
+              <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)' }}>{s.status || 'SETTLED'}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+// ─── COD Reconciliation Tab ───────────────────────────────────────────────────
+const CodTab = () => {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [shipments, setShipments] = useState<any[]>([]);
+  const [shipmentsLoading, setShipmentsLoading] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const codData = await api.finance.getCodReconciliation();
+      setData(codData);
+      // Load COD shipments
+      setShipmentsLoading(true);
+      const shipmentsData = await api.payments.getCODRemittances({ page_size: 50, ordering: '-created_at' });
+      setShipments((shipmentsData as any).results || []);
+    } catch {}
+    finally { 
+      setLoading(false); 
+      setShipmentsLoading(false);
+    }
+  };
+
+  const updateRemittanceStatus = async (id: number, status: string) => {
+    try {
+      await patch(`/payments/cod-remittances/${id}/`, { status });
+      success('Status updated');
+      loadData();
+    } catch {
+      toastError('Failed to update');
+    }
+  };
+
+  const fmtC = (n: number) => formatCurrency(n || 0);
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+    </div>
+  );
+  
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Stats Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '12px' }}>
+        {[
+          { label: 'COD Pending', value: fmtC(data?.total_cod_pending || 0), color: 'var(--amber)', icon: Truck },
+          { label: 'Matched', value: fmtC(data?.total_matched || 0), color: 'var(--green)', icon: CheckCircle },
+          { label: 'Discrepancy', value: fmtC(data?.total_discrepancy || 0), color: 'var(--red)', icon: AlertTriangle },
+          { label: 'Not Collected', value: fmtC(data?.total_not_collected || 0), color: 'var(--text-muted)', icon: FileText },
+        ].map(s => (
+          <div key={s.label} style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '10px', padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: `${s.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <s.icon size={18} style={{ color: s.color }} />
+            </div>
+            <div>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>{s.label}</p>
+              <p style={{ fontSize: '20px', fontWeight: 800, color: s.color }}>{s.value}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Carrier Breakdown */}
+      {data?.by_carrier && (
+        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', padding: '16px' }}>
+          <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '12px' }}>By Carrier</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+            {Object.entries(data.by_carrier).map(([carrier, info]: [string, any]) => (
+              <div key={carrier} style={{ background: 'var(--cream)', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>{carrier}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Pending: {fmtC(info.pending)}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Remitted: {fmtC(info.remitted)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* COD Shipments Table */}
+      <div>
+        <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '12px' }}>COD Shipments</h4>
+        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
+              <tr>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>AWB</th>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Carrier</th>
+                <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Amount</th>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Collected</th>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shipmentsLoading ? (
+                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>
+              ) : shipments.length === 0 ? (
+                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No COD shipments found</td></tr>
+              ) : (
+                shipments.map(s => (
+                  <tr key={s.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+                    <td style={{ padding: '10px 16px', fontFamily: 'var(--mono)', fontSize: '12px' }}>{s.awb_number || s.awb || '—'}</td>
+                    <td style={{ padding: '10px 16px', fontSize: '12px' }}>{s.carrier || '—'}</td>
+                    <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>{fmtC(s.amount || s.cod_amount)}</td>
+                    <td style={{ padding: '10px 16px' }}><StatusBadge status={s.status} /></td>
+                    <td style={{ padding: '10px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                      {s.collected_at ? new Date(s.collected_at).toLocaleDateString('en-IN') : '—'}
+                    </td>
+                    <td style={{ padding: '10px 16px' }}>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        {s.status === 'PENDING' && (
+                          <button onClick={() => updateRemittanceStatus(s.id, 'COLLECTED')} style={{ padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'var(--green)', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Mark Collected</button>
+                        )}
+                        {s.status === 'COLLECTED' && (
+                          <button onClick={() => updateRemittanceStatus(s.id, 'REMITTED')} style={{ padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'var(--blue)', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Mark Remitted</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Settlement Files Tab ─────────────────────────────────────────────────────
+const SettlementFilesTab = () => {
+  const [files, setFiles] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const load = () => {
+    setLoading(true);
+    api.finance.getSettlementFiles().then(d => setFiles((d as any).results || [])).catch(() => {}).finally(() => setLoading(false));
+  };
+
+  useEffect(load, []);
+
+  const handleProcess = async (id: string) => {
+    setProcessingId(id);
+    try { 
+      await api.finance.processSettlementFile(id); 
+      success('File processed');
+      load(); 
+    } catch {
+      toastError('Failed to process file');
+    } finally { setProcessingId(null); }
+  };
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      await fetch('/api/finance/settlement-files/', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('nexus_access_token')}` },
+        body: formData,
+      });
+      success('File uploaded');
+      load();
+    } catch {
+      toastError('Failed to upload');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+    </div>
+  );
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+        <label style={{ ...btnPrimary, cursor: uploading ? 'not-allowed' : 'pointer', opacity: uploading ? 0.6 : 1 }}>
+          {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+          {uploading ? 'Uploading…' : 'Upload Settlement File'}
+          <input type="file" accept=".csv,.xlsx,.xls" onChange={handleUpload} style={{ display: 'none' }} disabled={uploading} />
+        </label>
+      </div>
+      <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead style={{ background: 'var(--cream2)' }}>
+            <tr>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Filename</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Uploaded</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Status</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Rows</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Matched</th>
+              <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {files.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No settlement files uploaded yet</td></tr>}
+            {files.map(f => (
+              <tr key={f.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+                <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '11.5px' }}>{f.filename || f.file_name}</td>
+                <td style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>{f.created_at ? new Date(f.created_at).toLocaleDateString('en-IN') : '—'}</td>
+                <td style={{ padding: '12px 16px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '5px', background: f.status === 'PROCESSED' ? 'rgba(34,197,94,0.1)' : 'rgba(245,158,11,0.1)', color: f.status === 'PROCESSED' ? 'var(--green)' : 'var(--amber)' }}>
+                    {f.status}
+                  </span>
+                </td>
+                <td style={{ padding: '12px 16px' }}>{f.row_count || '—'}</td>
+                <td style={{ padding: '12px 16px' }}>{f.matched_count || '—'}</td>
+                <td style={{ padding: '12px 16px' }}>
+                  {f.status !== 'PROCESSED' && (
+                    <button onClick={() => handleProcess(f.id)} disabled={processingId === f.id} style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: 'var(--orange)', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                      {processingId === f.id ? <Loader2 size={12} className="animate-spin" /> : '▶ Process'}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function Finance() {
   const [activeTab, setActiveTab] = useState<FinanceTab>('invoices');
 
-  const tabs: { id: FinanceTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'invoices', label: 'Invoices', icon: <FileText size={16} /> },
-    { id: 'payments', label: 'Payments', icon: <CreditCard size={16} /> },
-    { id: 'reconciliation', label: 'Reconciliation', icon: <BarChart2 size={16} /> },
+  const tabs: { id: FinanceTab; label: string; icon: any }[] = [
+    { id: 'invoices',         label: 'Invoices', icon: FileText },
+    { id: 'payments',         label: 'Payments', icon: CreditCard },
+    { id: 'reconciliation',   label: 'Carrier Recon', icon: BarChart2 },
+    { id: 'tax',              label: 'Tax Rules', icon: Percent },
+    { id: 'settlements',      label: 'Settlements', icon: DollarSign },
+    { id: 'cod',              label: 'COD Recon', icon: Truck },
+    { id: 'settlement_files', label: 'Settlement Files', icon: FileSpreadsheet },
   ];
 
   return (
     <div className="animate-fade-in">
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content' }}>
+      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content', flexWrap: 'wrap' }}>
         {tabs.map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--orange)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>
-            {tab.icon} {tab.label}
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: '10px 16px', borderRadius: '8px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--orange)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <tab.icon size={14} />
+            {tab.label}
           </button>
         ))}
       </div>
-      {activeTab === 'invoices' && <InvoicesTab />}
-      {activeTab === 'payments' && <PaymentsTab />}
-      {activeTab === 'reconciliation' && <ReconciliationTab />}
+      {activeTab === 'invoices'         && <InvoicesTab />}
+      {activeTab === 'payments'         && <PaymentsTab />}
+      {activeTab === 'reconciliation'   && <ReconciliationTab />}
+      {activeTab === 'tax'              && <TaxTab />}
+      {activeTab === 'settlements'      && <SettlementsTab />}
+      {activeTab === 'cod'              && <CodTab />}
+      {activeTab === 'settlement_files' && <SettlementFilesTab />}
     </div>
   );
 }

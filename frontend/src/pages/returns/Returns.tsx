@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { RotateCcw, CheckCircle, XCircle, AlertTriangle, ClipboardCheck, RefreshCw, DollarSign, Search, PackageOpen, FileText, Loader2 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
+import { QCGradeBadge } from '../../components/ui/AIBadge';
 
-type ReturnsTab = 'dashboard' | 'requests' | 'qc' | 'refunds';
+type ReturnsTab = 'dashboard' | 'requests' | 'qc' | 'refunds' | 'policies';
 
 const fmt = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
@@ -112,11 +113,31 @@ const RequestsTab = () => {
 
   const handleApprove = async (id: string) => {
     try {
-      await api.returns.updateReturn(id, { status: 'Approved' });
+      await api.returns.updateReturn(id, { status: 'APPROVED' });
       success('Return approved');
       load();
     } catch (e: any) {
       toastError(e.message || 'Failed to approve');
+    }
+  };
+
+  const handleGenerateLabel = async (id: string) => {
+    try {
+      await api.returns.generateLabel(id);
+      success('Label generated');
+      load();
+    } catch (e: any) {
+      toastError(e.message || 'Failed to generate label');
+    }
+  };
+
+  const handleMarkReceived = async (id: string) => {
+    try {
+      await (api.returns as any).markReceived(id);
+      success('Marked as received');
+      load();
+    } catch (e: any) {
+      toastError(e.message || 'Failed to mark received');
     }
   };
 
@@ -160,7 +181,11 @@ const RequestsTab = () => {
                   <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '12px' }}>{r.reason || 'N/A'}</td>
                   <td style={{ padding: '12px 16px' }}><StatusBadge status={r.status} /></td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                    {r.status === 'Requested' && <button onClick={() => handleApprove(r.id)} style={{ ...btnPrimary, padding: '6px 12px', fontSize: '12px' }}>Approve</button>}
+                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                      {r.status === 'Requested' && <button onClick={() => handleApprove(r.id)} style={{ ...btnPrimary, padding: '6px 12px', fontSize: '12px' }}>Approve</button>}
+                      {r.status === 'APPROVED' && <button onClick={() => handleGenerateLabel(r.id)} style={{ ...btnSecondary, padding: '6px 12px', fontSize: '12px' }}>Generate Label</button>}
+                      {r.status === 'PICKED_UP' && <button onClick={() => handleMarkReceived(r.id)} style={{ ...btnPrimary, padding: '6px 12px', fontSize: '12px', background: 'var(--teal)' }}>Mark Received</button>}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -172,13 +197,72 @@ const RequestsTab = () => {
   );
 };
 
+// ─── QC Grade Suggestion ─────────────────────────────────────────────────────
+function QCGradeSuggestion({ returnId, onApply }: { returnId: string; onApply: (grade: string) => void }) {
+  const [suggestion, setSuggestion] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    setSuggestion(null);
+    api.zeron.submitTask({
+      task_type: 'qc_grade_suggest',
+      input_json: { return_id: returnId },
+    }).then(async (res: any) => {
+      setTimeout(async () => {
+        try {
+          const task: any = await api.zeron.getTask(res.task_id);
+          if (task.status === 'COMPLETED') setSuggestion(task.output_json);
+        } catch { /* ignore */ }
+        setLoading(false);
+      }, 1500);
+    }).catch(() => setLoading(false));
+  }, [returnId]);
+
+  if (loading) return (
+    <div style={{ fontSize: '11px', color: 'var(--text-muted)', padding: '8px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <Loader2 size={12} className="animate-spin" /> ✨ Analysing return images...
+    </div>
+  );
+  if (!suggestion) return null;
+
+  const gradeColors: Record<string, string> = { A: '#22c55e', B: '#f59e0b', C: '#ef4444' };
+
+  return (
+    <div style={{
+      padding: '10px 12px', background: 'rgba(139,92,246,0.06)',
+      border: '1px solid rgba(139,92,246,0.2)', borderRadius: '8px',
+      marginBottom: '12px',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+        <QCGradeBadge suggestedGrade={suggestion.grade} confidence={suggestion.confidence} size="sm" />
+      </div>
+      {suggestion.rationale && (
+        <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px', lineHeight: 1.5 }}>
+          {suggestion.rationale}
+        </div>
+      )}
+      <button
+        onClick={() => onApply(suggestion.grade)}
+        style={{
+          padding: '5px 12px',
+          background: gradeColors[suggestion.grade] || 'var(--orange)',
+          color: '#fff', border: 'none', borderRadius: '5px',
+          fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+        }}
+      >Apply Grade {suggestion.grade}</button>
+      <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginLeft: '8px' }}>or grade manually below</span>
+    </div>
+  );
+}
+
 // ─── QC Tab ───────────────────────────────────────────────────────────────────
 const QcTab = () => {
   const { success, error: toastError } = useToast();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<any>(null);
-  const [qcForm, setQcForm] = useState({ condition: 'New', notes: '' });
+  const [qcForm, setQcForm] = useState({ condition: 'A', notes: '' });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -195,7 +279,8 @@ const QcTab = () => {
   const handleQCSubmit = async (decision: 'Pass' | 'Fail') => {
     if (!selected) return;
     try {
-      await api.returns.submitQC(selected.id, { condition: qcForm.condition, notes: qcForm.notes, decision });
+      const grade = (['A', 'B', 'C'].includes(qcForm.condition) ? qcForm.condition : 'C') as 'A' | 'B' | 'C';
+      await api.returns.qcGrade(selected.id, { grade, notes: qcForm.notes });
       success(`QC ${decision.toLowerCase()}ed`);
       setSelected(null);
       setQcForm({ condition: 'New', notes: '' });
@@ -237,16 +322,25 @@ const QcTab = () => {
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Order: {selected.order_number}</p>
             </div>
 
+            <QCGradeSuggestion
+              returnId={selected.id}
+              onApply={(grade) => setQcForm(f => ({ ...f, condition: grade }))}
+            />
+
             <div style={{ marginBottom: '20px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '8px', display: 'block' }}>Item Condition</label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {['New / Resellable', 'Open Box', 'Damaged', 'Wrong Item'].map(c => (
-                  <label key={c} style={{
-                    padding: '12px', borderRadius: '8px', border: `1px solid ${qcForm.condition === c ? 'var(--orange)' : 'var(--cream-2)'}`,
-                    background: qcForm.condition === c ? 'rgba(255,107,53,0.05)' : 'transparent', cursor: 'pointer'
+                {[
+                  { value: 'A', label: 'Grade A — Good (Restock)' },
+                  { value: 'B', label: 'Grade B — Minor Defect (Discount)' },
+                  { value: 'C', label: 'Grade C — Damaged (Scrap)' },
+                ].map(opt => (
+                  <label key={opt.value} style={{
+                    padding: '12px', borderRadius: '8px', border: `1px solid ${qcForm.condition === opt.value ? 'var(--orange)' : 'var(--cream-2)'}`,
+                    background: qcForm.condition === opt.value ? 'rgba(255,107,53,0.05)' : 'transparent', cursor: 'pointer'
                   }}>
-                    <input type="radio" name="condition" checked={qcForm.condition === c} onChange={() => setQcForm({ ...qcForm, condition: c })} style={{ marginRight: '8px' }} />
-                    {c}
+                    <input type="radio" name="condition" checked={qcForm.condition === opt.value} onChange={() => setQcForm({ ...qcForm, condition: opt.value })} style={{ marginRight: '8px' }} />
+                    {opt.label}
                   </label>
                 ))}
               </div>
@@ -344,19 +438,74 @@ const RefundsTab = () => {
   );
 };
 
+// ─── Policies Tab ─────────────────────────────────────────────────────────────
+const PoliciesTab = () => {
+  const [policies, setPolicies] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    api.returns.getReturnPolicies().then(d => setPolicies((d as any).results || [])).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+  return (
+    <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ background: 'rgba(0,0,0,0.02)' }}>
+            {['Reason', 'Window (days)', 'Grade B Refund %', 'Allow Exchange', 'Active'].map(h => (
+              <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {loading && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px' }}><div style={{ width: '20px', height: '20px', border: '2px solid var(--orange)', borderTopColor: 'transparent', borderRadius: '50%' }} className="animate-spin mx-auto" /></td></tr>}
+          {!loading && policies.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No return policies configured</td></tr>}
+          {!loading && policies.map(p => (
+            <tr key={p.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+              <td style={{ padding: '12px 16px', fontSize: '13px', fontWeight: 600 }}>{p.reason}</td>
+              <td style={{ padding: '12px 16px', fontSize: '13px' }}>{p.return_window_days || p.window_days || '—'}</td>
+              <td style={{ padding: '12px 16px', fontSize: '13px' }}>{p.grade_b_refund_pct !== undefined ? `${p.grade_b_refund_pct}%` : '—'}</td>
+              <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', fontWeight: 700, color: p.allow_exchange ? 'var(--green)' : 'var(--text-muted)' }}>{p.allow_exchange ? '✓ Yes' : '✗ No'}</span></td>
+              <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', fontWeight: 700, color: p.is_active ? 'var(--green)' : 'var(--text-muted)' }}>{p.is_active ? '● Active' : '○ Inactive'}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function Returns() {
   const [activeTab, setActiveTab] = useState<ReturnsTab>('dashboard');
+  const [analytics, setAnalytics] = useState<any>(null);
+  useEffect(() => {
+    api.returns.getAnalytics().then(setAnalytics).catch(() => {});
+  }, []);
 
   const tabs: { id: ReturnsTab; label: string; icon: React.ReactNode }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <FileText size={16} /> },
-    { id: 'requests', label: 'Requests', icon: <RotateCcw size={16} /> },
-    { id: 'qc', label: 'QC Station', icon: <ClipboardCheck size={16} /> },
-    { id: 'refunds', label: 'Refunds', icon: <DollarSign size={16} /> },
+    { id: 'requests',  label: 'Requests',  icon: <RotateCcw size={16} /> },
+    { id: 'qc',        label: 'QC Station', icon: <ClipboardCheck size={16} /> },
+    { id: 'refunds',   label: 'Refunds',   icon: <DollarSign size={16} /> },
+    { id: 'policies',  label: 'Policies',  icon: <CheckCircle size={16} /> },
   ];
 
   return (
     <div className="animate-fade-in">
+      {analytics && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
+          {[
+            { label: 'Returns (30d)',  value: analytics.total_30d || 0,           color: 'var(--text-primary)' },
+            { label: 'Approval Rate', value: `${analytics.approval_rate || 0}%`,  color: 'var(--green)' },
+            { label: 'Avg Refund',    value: `₹${((analytics.avg_refund_amount || 0)/100).toLocaleString('en-IN')}`, color: 'var(--orange)' },
+            { label: 'Top Reason',    value: analytics.top_reason || '—',          color: 'var(--text-secondary)' },
+          ].map(k => (
+            <div key={k.label} style={{ background: '#fff', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: '14px', boxShadow: 'var(--shadow)' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>{k.label}</div>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: k.color }}>{k.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content' }}>
         {tabs.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--orange)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>
@@ -365,9 +514,10 @@ export default function Returns() {
         ))}
       </div>
       {activeTab === 'dashboard' && <DashboardTab />}
-      {activeTab === 'requests' && <RequestsTab />}
-      {activeTab === 'qc' && <QcTab />}
-      {activeTab === 'refunds' && <RefundsTab />}
+      {activeTab === 'requests'  && <RequestsTab />}
+      {activeTab === 'qc'        && <QcTab />}
+      {activeTab === 'refunds'   && <RefundsTab />}
+      {activeTab === 'policies'  && <PoliciesTab />}
     </div>
   );
 }

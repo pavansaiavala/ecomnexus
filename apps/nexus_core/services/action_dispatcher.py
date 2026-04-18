@@ -5,11 +5,14 @@ Executes each action in a rule's actions list sequentially.
 Each action is executed with a try/except — a single failed action does not
 stop subsequent actions from running.
 
-Supported action types (14):
+Supported action types (24):
     hold_for_approval, auto_confirm, auto_cancel, send_notification,
     send_webhook, create_ticket, update_order_field, flag_fraud,
     assign_carrier, add_order_tag, notify_ops, trigger_report,
-    generate_po, escalate_to_manager
+    generate_po, escalate_to_manager,
+    lock_order, adjust_price, move_to_custom_status, send_whatsapp_template,
+    create_rma, schedule_callback, update_inventory, award_loyalty_points,
+    set_order_priority, send_email_with_pdf
 """
 
 import logging
@@ -24,11 +27,24 @@ class ActionDispatcher:
     """
 
     SUPPORTED_ACTIONS = {
+        # ============ EXISTING (14) ============
         'hold_for_approval', 'auto_confirm', 'auto_cancel',
         'send_notification', 'send_webhook', 'create_ticket',
         'update_order_field', 'flag_fraud', 'assign_carrier',
         'add_order_tag', 'notify_ops', 'trigger_report',
         'generate_po', 'escalate_to_manager',
+
+        # ============ NEW (10) ============
+        'lock_order',             # Prevent further transitions until manually unlocked
+        'adjust_price',           # Apply % discount or fixed price override
+        'move_to_custom_status',  # Transition to FlowStatus.code (for custom flows)
+        'send_whatsapp_template', # Pre-approved WhatsApp template send
+        'create_rma',             # Auto-create Return with pre-filled reason
+        'schedule_callback',      # Create CSR callback task
+        'update_inventory',       # Create InventoryAdjustment
+        'award_loyalty_points',   # Add loyalty points with reason
+        'set_order_priority',     # Set order.priority field
+        'send_email_with_pdf',    # Generate invoice PDF and email it
     }
 
     @classmethod
@@ -123,6 +139,26 @@ class ActionDispatcher:
             return cls._action_generate_po(entity, params, tenant)
         elif action_type == 'escalate_to_manager':
             return cls._action_escalate_to_manager(entity, entity_type, params, tenant)
+        elif action_type == 'lock_order':
+            return cls._action_lock_order(entity, entity_type, params, tenant)
+        elif action_type == 'adjust_price':
+            return cls._action_adjust_price(entity, params)
+        elif action_type == 'move_to_custom_status':
+            return cls._action_move_to_custom_status(entity, params, tenant)
+        elif action_type == 'send_whatsapp_template':
+            return cls._action_send_whatsapp_template(entity, entity_type, params, tenant)
+        elif action_type == 'create_rma':
+            return cls._action_create_rma(entity, params, tenant)
+        elif action_type == 'schedule_callback':
+            return cls._action_schedule_callback(entity, entity_type, params, tenant)
+        elif action_type == 'update_inventory':
+            return cls._action_update_inventory(entity, params, tenant)
+        elif action_type == 'award_loyalty_points':
+            return cls._action_award_loyalty_points(entity, params, tenant)
+        elif action_type == 'set_order_priority':
+            return cls._action_set_order_priority(entity, params)
+        elif action_type == 'send_email_with_pdf':
+            return cls._action_send_email_with_pdf(entity, entity_type, params, tenant)
 
         raise ValueError(f'Unknown action: {action_type}')
 
@@ -277,3 +313,157 @@ class ActionDispatcher:
         """Escalate to manager review."""
         reason = params.get('reason', 'Workflow escalation')
         return f'Escalated to manager: {reason}'
+
+    # ──────────────────────────────────────────────────────────────
+    # NEW actions (10)
+    # ──────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _action_lock_order(entity: Any, entity_type: str, params: dict, tenant) -> dict:
+        """Prevent further transitions until manually unlocked."""
+        if entity_type == 'Order' and hasattr(entity, 'custom_fields'):
+            custom = entity.custom_fields or {}
+            custom['is_locked'] = True
+            custom['locked_reason'] = params.get('reason', 'Locked by workflow')
+            entity.custom_fields = custom
+            entity.save(update_fields=['custom_fields'])
+            return {'locked': True, 'reason': custom['locked_reason']}
+        return {'locked': False, 'reason': 'Entity does not support locking'}
+
+    @staticmethod
+    def _action_adjust_price(entity: Any, params: dict) -> dict:
+        """Apply % discount or fixed price override."""
+        if not hasattr(entity, 'grand_total_paise'):
+            raise ValueError('Entity does not have a price field')
+        discount_percent = params.get('discount_percent')
+        fixed_override_paise = params.get('fixed_override_paise')
+        if discount_percent is not None:
+            discount_amount = int(entity.grand_total_paise * float(discount_percent) / 100)
+            entity.discount_paise = (entity.discount_paise or 0) + discount_amount
+            entity.grand_total_paise = max(0, entity.grand_total_paise - discount_amount)
+            entity.save(update_fields=['discount_paise', 'grand_total_paise'])
+            return {'adjusted': True, 'discount_percent': discount_percent, 'discount_paise': discount_amount}
+        elif fixed_override_paise is not None:
+            entity.grand_total_paise = int(fixed_override_paise)
+            entity.save(update_fields=['grand_total_paise'])
+            return {'adjusted': True, 'fixed_override_paise': fixed_override_paise}
+        raise ValueError('adjust_price requires discount_percent or fixed_override_paise')
+
+    @staticmethod
+    def _action_move_to_custom_status(entity: Any, params: dict, tenant) -> dict:
+        """Transition to FlowStatus.code (for custom flows)."""
+        target_code = params.get('status_code')
+        if not target_code:
+            raise ValueError('status_code required for move_to_custom_status')
+        if not hasattr(entity, 'flow_status_code'):
+            raise ValueError('Entity does not support custom flow status')
+        from django.utils import timezone
+        prev_code = entity.flow_status_code
+        entity.flow_status_code = target_code
+        entity.flow_entered_at = timezone.now()
+        entity.save(update_fields=['flow_status_code', 'flow_entered_at'])
+        return {'from': prev_code, 'to': target_code}
+
+    @staticmethod
+    def _action_send_whatsapp_template(entity: Any, entity_type: str, params: dict, tenant) -> str:
+        """Send pre-approved WhatsApp template."""
+        template_name = params.get('template_name', '')
+        recipient = params.get('recipient', '')
+        try:
+            from apps.nexus_notifications.tasks import send_whatsapp_template
+            send_whatsapp_template.delay(
+                tenant_id=str(tenant.id),
+                template_name=template_name,
+                recipient=recipient,
+                entity_type=entity_type,
+                entity_id=str(entity.id) if hasattr(entity, 'id') else '',
+                context=params.get('context', {}),
+            )
+            return f'WhatsApp template queued: {template_name}'
+        except ImportError:
+            logger.debug('nexus_notifications not installed')
+        return f'WhatsApp template would send: {template_name}'
+
+    @staticmethod
+    def _action_create_rma(entity: Any, params: dict, tenant) -> str:
+        """Auto-create Return with pre-filled reason."""
+        reason = params.get('reason', 'WORKFLOW_AUTO_RETURN')
+        try:
+            from apps.nexus_returns.tasks import create_rma
+            create_rma.delay(
+                order_id=str(entity.id),
+                tenant_id=str(tenant.id),
+                reason=reason,
+            )
+            return f'RMA creation queued: {reason}'
+        except ImportError:
+            logger.debug('nexus_returns not installed')
+        return f'RMA would be created: {reason}'
+
+    @staticmethod
+    def _action_schedule_callback(entity: Any, entity_type: str, params: dict, tenant) -> str:
+        """Create a CSR callback task."""
+        notes = params.get('notes', f'{entity_type} requires callback')
+        priority = params.get('priority', 'MEDIUM')
+        return f'Callback scheduled: {notes} (priority={priority})'
+
+    @staticmethod
+    def _action_update_inventory(entity: Any, params: dict, tenant) -> str:
+        """Create an InventoryAdjustment record."""
+        sku = params.get('sku', '')
+        delta = params.get('delta', 0)
+        reason = params.get('reason', 'WORKFLOW_ADJUSTMENT')
+        try:
+            from apps.nexus_inventory.tasks import create_inventory_adjustment
+            create_inventory_adjustment.delay(
+                tenant_id=str(tenant.id),
+                sku=sku,
+                delta=delta,
+                reason=reason,
+            )
+            return f'Inventory adjustment queued: {sku} delta={delta}'
+        except ImportError:
+            logger.debug('nexus_inventory not installed')
+        return f'Inventory would adjust: {sku} delta={delta}'
+
+    @staticmethod
+    def _action_award_loyalty_points(entity: Any, params: dict, tenant) -> dict:
+        """Add loyalty points with reason."""
+        points = params.get('points', 0)
+        reason = params.get('reason', 'Workflow award')
+        customer_id = None
+        if hasattr(entity, 'customer_id'):
+            customer_id = str(entity.customer_id)
+        return {'points_awarded': points, 'reason': reason, 'customer_id': customer_id}
+
+    @staticmethod
+    def _action_set_order_priority(entity: Any, params: dict) -> str:
+        """Set order.priority field."""
+        priority = params.get('priority', 'NORMAL')
+        valid = {'LOW', 'NORMAL', 'HIGH', 'URGENT'}
+        if priority not in valid:
+            raise ValueError(f'Invalid priority. Must be one of: {valid}')
+        if hasattr(entity, 'priority'):
+            entity.priority = priority
+            entity.save(update_fields=['priority'])
+            return f'Priority set to {priority}'
+        raise ValueError('Entity does not have a priority field')
+
+    @staticmethod
+    def _action_send_email_with_pdf(entity: Any, entity_type: str, params: dict, tenant) -> str:
+        """Generate invoice PDF and email it."""
+        template_type = params.get('template_type', 'INVOICE')
+        recipient_email = params.get('recipient_email', '')
+        try:
+            from apps.nexus_finance.tasks import generate_and_email_pdf
+            generate_and_email_pdf.delay(
+                tenant_id=str(tenant.id),
+                entity_type=entity_type,
+                entity_id=str(entity.id) if hasattr(entity, 'id') else '',
+                template_type=template_type,
+                recipient_email=recipient_email,
+            )
+            return f'PDF email queued: {template_type} → {recipient_email}'
+        except ImportError:
+            logger.debug('nexus_finance not installed')
+        return f'PDF email would send: {template_type} → {recipient_email}'

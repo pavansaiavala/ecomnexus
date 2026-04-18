@@ -7,9 +7,12 @@ interface AuthState {
   loading: boolean;
   error: string | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ mfaRequired: boolean; challengeToken?: string }>;
   logout: () => void;
   refreshToken: () => Promise<void>;
+  verifyMfa: (challengeToken: string, otp: string) => Promise<void>;
+  hasFeature: (feature: string) => boolean;
+  hasRole: (role: string) => boolean;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -21,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchUser = useCallback(async () => {
     try {
-      const me = await api.auth.getMe();
+      const me = await api.auth.getMe() as { user: User };
       setUser(me.user);
       setError(null);
     } catch {
@@ -42,10 +45,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     setLoading(true);
     try {
-      await api.auth.login(email, password);
+      const res = await api.auth.login(email, password) as { challenge_token?: string; access?: string };
+      
+      // MFA required
+      if (res.challenge_token) {
+        return { mfaRequired: true, challengeToken: res.challenge_token };
+      }
+      
+      // Login complete
       await fetchUser();
+      return { mfaRequired: false };
     } catch (err: unknown) {
       const message =
+        (err as { response?: { data?: { detail?: string; error?: { message?: string } } } })?.response?.data?.error?.message ||
         (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
         'Login failed. Please check your credentials.';
       setError(message);
@@ -53,7 +65,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchUser]);
+
+  const verifyMfa = useCallback(async (challengeToken: string, otp: string) => {
+    setLoading(true);
+    try {
+      const res = await api.auth.verifyMfaChallenge(challengeToken, otp) as { access_token?: string; refresh_token?: string };
+      if (res.access_token) {
+        localStorage.setItem('nexus_access_token', res.access_token);
+        if (res.refresh_token) {
+          localStorage.setItem('nexus_refresh_token', res.refresh_token);
+        }
+      }
+      await fetchUser();
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchUser]);
 
   const logout = useCallback(() => {
     api.auth.logout();
@@ -70,6 +98,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchUser, logout]);
 
+  const hasFeature = useCallback((feature: string) => {
+    const u = user as { features?: string[]; plan?: string } | null;
+    if (!u) return false;
+    if (u.plan === 'ENTERPRISE') return true;
+    return u.features?.includes(feature) ?? false;
+  }, [user]);
+
+  const hasRole = useCallback((role: string) => {
+    const u = user as { role?: string; is_superuser?: boolean } | null;
+    if (!u) return false;
+    if (u.is_superuser) return true;
+    return u.role === role;
+  }, [user]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -80,6 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         refreshToken,
+        verifyMfa,
+        hasFeature,
+        hasRole,
       }}
     >
       {children}

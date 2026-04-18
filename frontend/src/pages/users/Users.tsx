@@ -7,17 +7,15 @@ import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 
 const ROLES = [
-  { value: 'SUPER_ADMIN', label: 'Super Admin', color: 'var(--red)', desc: 'Full system access' },
-  { value: 'ADMIN', label: 'Admin', color: 'var(--orange)', desc: 'Manage users & settings' },
-  { value: 'FINANCE', label: 'Finance', color: 'var(--purple)', desc: 'Payments, invoices, reports' },
-  { value: 'OPS', label: 'Operations', color: 'var(--blue)', desc: 'Orders, inventory, fulfillment' },
-  { value: 'CSR', label: 'CSR', color: 'var(--teal)', desc: 'Customer service & support' },
-  { value: 'STORE_STAFF', label: 'Store Staff', color: 'var(--green)', desc: 'Store fulfillment & BOPIS' },
-  { value: 'VENDOR', label: 'Vendor', color: 'var(--amber)', desc: 'Vendor portal access' },
-  { value: 'B2B_ACCOUNT_ADMIN', label: 'B2B Admin', color: 'var(--indigo)', desc: 'Manage B2B account' },
-  { value: 'B2B_BUYER', label: 'B2B Buyer', color: 'var(--slate)', desc: 'Place B2B orders' },
-  { value: 'B2B_APPROVER', label: 'B2B Approver', color: 'var(--cyan)', desc: 'Approve B2B orders' },
-  { value: 'B2B_VIEWER', label: 'B2B Viewer', color: 'var(--gray)', desc: 'View-only B2B access' },
+  { value: 'OWNER', label: 'Owner', color: 'var(--red)', desc: 'Full system access - Business owner' },
+  { value: 'SUPER_ADMIN', label: 'Super Admin', color: 'var(--orange)', desc: 'Full system access - IT Admin' },
+  { value: 'OPS_MANAGER', label: 'Ops Manager', color: 'var(--blue)', desc: 'Orders, inventory, fulfillment management' },
+  { value: 'WAREHOUSE_OPERATOR', label: 'Warehouse Operator', color: 'var(--green)', desc: 'Pick, pack, ship operations' },
+  { value: 'CSR', label: 'Customer Service', color: 'var(--teal)', desc: 'Customer support & service' },
+  { value: 'FINANCE_MANAGER', label: 'Finance Manager', color: 'var(--purple)', desc: 'Payments, invoices, reconciliation' },
+  { value: 'MARKETING', label: 'Marketing', color: 'var(--pink)', desc: 'Campaigns, loyalty, engagement' },
+  { value: 'IT_ADMIN', label: 'IT Admin', color: 'var(--slate)', desc: 'API keys, webhooks, settings' },
+  { value: 'READ_ONLY', label: 'Read Only', color: 'var(--gray)', desc: 'View-only access to all data' },
 ];
 
 const getRoleMeta = (role: string) => ROLES.find(r => r.value === role) || { value: role, label: role, color: 'var(--text-muted)', desc: '' };
@@ -46,7 +44,7 @@ export default function UserManagement() {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [showModal, setShowModal] = useState(false);
   const [editUser, setEditUser] = useState<any>(null);
-  const [form, setForm] = useState({ email: '', password: '', first_name: '', last_name: '', role: 'OPS' });
+  const [form, setForm] = useState({ email: '', password: '', first_name: '', last_name: '', role: 'OPS_MANAGER' });
   const [saving, setSaving] = useState(false);
   const [resetPass, setResetPass] = useState<{ user: any; newPassword: string } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
@@ -68,7 +66,7 @@ export default function UserManagement() {
 
   const openAdd = () => {
     setEditUser(null);
-    setForm({ email: '', password: '', first_name: '', last_name: '', role: 'OPS' });
+    setForm({ email: '', password: '', first_name: '', last_name: '', role: 'OPS_MANAGER' });
     setShowModal(true);
   };
 
@@ -356,13 +354,14 @@ export default function UserManagement() {
             </thead>
             <tbody>
               {[
+                { role: 'OWNER', perms: [true, true, true, true, true, true, true, true] },
                 { role: 'SUPER_ADMIN', perms: [true, true, true, true, true, true, true, true] },
-                { role: 'ADMIN', perms: [true, true, true, true, true, true, true, true] },
-                { role: 'FINANCE', perms: [false, false, true, true, true, true, false, false] },
-                { role: 'OPS', perms: [true, true, true, false, false, true, false, false] },
+                { role: 'OPS_MANAGER', perms: [true, true, true, true, false, true, false, false] },
+                { role: 'WAREHOUSE_OPERATOR', perms: [true, true, true, false, false, false, false, false] },
                 { role: 'CSR', perms: [false, false, true, true, false, false, false, false] },
-                { role: 'STORE_STAFF', perms: [false, true, true, false, false, false, false, false] },
-                { role: 'VENDOR', perms: [false, false, false, false, false, false, false, false] },
+                { role: 'FINANCE_MANAGER', perms: [false, false, true, true, true, true, false, false] },
+                { role: 'MARKETING', perms: [true, false, false, true, false, true, false, false] },
+                { role: 'IT_ADMIN', perms: [false, false, false, false, false, false, true, true] },
               ].map(row => {
                 const meta = getRoleMeta(row.role);
                 return (
