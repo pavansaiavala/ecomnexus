@@ -1554,3 +1554,50 @@ class ConsentRecord(NexusBaseModel):
 
     def __str__(self):
         return f'{self.subject_type}:{self.subject_id} {self.purpose} → {self.action}'
+
+
+# ──────────────────────────────────────────────────────────────────
+# ToSAcceptance — click-through tracking for legal acceptance
+# ──────────────────────────────────────────────────────────────────
+
+
+class ToSAcceptance(NexusBaseModel):
+    """
+    One row per (user, document_type, version). When a tenant's ToS or
+    privacy policy version is bumped, middleware forces users to re-accept
+    before any non-GET request succeeds.
+    """
+    DOC_CHOICES = [
+        ('TOS', 'Terms of Service'),
+        ('PRIVACY', 'Privacy Policy'),
+        ('DPA', 'Data Processing Agreement'),
+        ('COOKIE', 'Cookie Policy'),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='tos_acceptances',
+    )
+    document_type = models.CharField(max_length=20, choices=DOC_CHOICES, db_index=True)
+    version = models.CharField(max_length=40, db_index=True)
+    ip = models.CharField(max_length=64, blank=True)
+    user_agent = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        unique_together = ('tenant', 'user', 'document_type', 'version')
+        indexes = [
+            models.Index(fields=['tenant', 'user', 'document_type', '-created_at']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and ToSAcceptance.objects.filter(pk=self.pk).exists():
+            raise IntegrityError('ToSAcceptance rows are append-only.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise IntegrityError('ToSAcceptance rows cannot be deleted.')
+
+    def __str__(self):
+        return f'{self.user} accepted {self.document_type} v{self.version}'

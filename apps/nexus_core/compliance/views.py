@@ -99,6 +99,77 @@ class DSAREraseView(APIView):
         return Response(summary, status=code)
 
 
+class ToSAcceptanceView(APIView):
+    """
+    POST /api/compliance/tos/accept/
+      Body: {document_type: 'TOS'|'PRIVACY'|'DPA'|'COOKIE', version: str}
+      → Records that the authenticated user has accepted this document version.
+
+    GET /api/compliance/tos/status/?document_type=TOS
+      → {current_version, accepted_version, needs_acceptance: bool}
+    """
+    permission_classes = [IsNexusAuthenticated]
+
+    def post(self, request):
+        from apps.nexus_core.models import ToSAcceptance
+        data = request.data
+        doc_type = (data.get('document_type') or '').upper()
+        version = (data.get('version') or '').strip()
+        if doc_type not in ('TOS', 'PRIVACY', 'DPA', 'COOKIE'):
+            return Response(
+                {'error': {'code': 'INVALID_DOCUMENT', 'message': 'document_type must be TOS/PRIVACY/DPA/COOKIE'}},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+        if not version:
+            return Response(
+                {'error': {'code': 'VERSION_REQUIRED', 'message': 'version is required'}},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+
+        ip = (request.META.get('HTTP_X_FORWARDED_FOR') or request.META.get('REMOTE_ADDR', ''))[:64]
+        ua = request.headers.get('User-Agent', '')[:500]
+
+        row, created = ToSAcceptance.objects.get_or_create(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            document_type=doc_type,
+            version=version,
+            defaults={'ip': ip, 'user_agent': ua},
+        )
+        return Response({
+            'id': str(row.pk),
+            'document_type': row.document_type,
+            'version': row.version,
+            'created': created,
+            'accepted_at': row.created_at.isoformat(),
+        }, status=http_status.HTTP_201_CREATED if created else http_status.HTTP_200_OK)
+
+    def get(self, request):
+        from apps.nexus_core.models import TenantSettings, ToSAcceptance
+        doc_type = (request.query_params.get('document_type') or '').upper()
+        if doc_type not in ('TOS', 'PRIVACY', 'DPA', 'COOKIE'):
+            return Response(
+                {'error': {'code': 'INVALID_DOCUMENT', 'message': 'document_type required (TOS/PRIVACY/DPA/COOKIE)'}},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+        current_version = TenantSettings.get(
+            request.nexus_tenant, f'tos:{doc_type.lower()}:version', '1.0',
+        )
+        latest_acceptance = ToSAcceptance.objects.filter(
+            tenant=request.nexus_tenant,
+            user=request.user,
+            document_type=doc_type,
+        ).order_by('-created_at').first()
+        accepted_version = latest_acceptance.version if latest_acceptance else ''
+        return Response({
+            'document_type': doc_type,
+            'current_version': current_version,
+            'accepted_version': accepted_version,
+            'needs_acceptance': accepted_version != current_version,
+            'accepted_at': latest_acceptance.created_at.isoformat() if latest_acceptance else None,
+        })
+
+
 class ConsentView(APIView):
     """
     POST /api/compliance/consent/

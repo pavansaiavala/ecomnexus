@@ -116,6 +116,7 @@ MIDDLEWARE = [
     'apps.nexus_core.middleware.XSSQueryStringMiddleware',
     'apps.nexus_core.middleware.idempotency.IdempotencyMiddleware',
     'apps.nexus_core.middleware.ApiUsageLoggingMiddleware',
+    'apps.nexus_core.middleware.session_fingerprint.SessionFingerprintMiddleware',
     'apps.nexus_core.services.rate_limit_middleware.RateLimitMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'csp.middleware.CSPMiddleware',
@@ -418,16 +419,29 @@ CSRF_COOKIE_HTTPONLY = False  # Must be readable by JS for CSRF token submission
 CSRF_COOKIE_SAMESITE = 'Strict'
 
 # --- Content Security Policy (django-csp 4.x format) ---
+#
+# Production tightens style-src to remove 'unsafe-inline' and adopts a
+# nonce-based approach (front-end must read the CSP-Nonce response header
+# and attach it to any inline <style>/<script>). Development keeps
+# unsafe-inline because Vite dev server injects inline styles.
+_CSP_PROD = (config('DJANGO_ENV', default='development') or '').lower() == 'production'
+
 CONTENT_SECURITY_POLICY = {
     'DIRECTIVES': {
         'default-src': ("'self'",),
         'script-src': ("'self'",),
-        'style-src': ("'self'", "'unsafe-inline'"),
-        'img-src': ("'self'", 'data:', 'https:'),
+        'style-src': ("'self'",) if _CSP_PROD else ("'self'", "'unsafe-inline'"),
+        'style-src-elem': ("'self'",) if _CSP_PROD else ("'self'", "'unsafe-inline'"),
+        'img-src': ("'self'", 'data:', 'https:', 'blob:'),
         'font-src': ("'self'", 'https:'),
-        'connect-src': ("'self'",),
+        'connect-src': ("'self'", 'wss:'),
         'frame-ancestors': ("'none'",),
+        'base-uri': ("'self'",),
+        'form-action': ("'self'",),
+        'object-src': ("'none'",),
+        'upgrade-insecure-requests': True if _CSP_PROD else [],
     },
+    'INCLUDE_NONCE_IN': ['script-src', 'style-src'] if _CSP_PROD else [],
 }
 
 # --- Upload size limits ---
