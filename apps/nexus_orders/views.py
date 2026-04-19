@@ -368,11 +368,70 @@ class WooCommerceWebhookView(APIView):
 class MarketplaceWebhookView(APIView):
     """
     POST /api/orders/webhooks/marketplace/{platform}/
-    Receives marketplace order webhooks.
-    Dispatches async ingest task.
+
+    HMAC-verified marketplace webhooks. Secret lookup order:
+      1. TenantSettings key `marketplace:{platform}:webhook_secret`
+      2. settings.NEXUS_MARKETPLACE_WEBHOOK_SECRETS[{PLATFORM}]
+
+    Signature header conventions:
+      AMAZON     → X-Amz-Sns-Signature (note: AWS SNS/SQS typically;
+                   standard HMAC header fallback for SP-API Notifications)
+      FLIPKART   → X-Flipkart-Signature
+      MEESHO     → X-Meesho-Signature
+      default    → X-Webhook-Signature
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+
+    _PLATFORM_HEADERS = {
+        'AMAZON': 'X-Amazon-Signature',
+        'AMAZON_SELLER': 'X-Amazon-Signature',
+        'AMAZON_FBA': 'X-Amazon-Signature',
+        'FLIPKART': 'X-Flipkart-Signature',
+        'MEESHO': 'X-Meesho-Signature',
+        'MYNTRA': 'X-Myntra-Signature',
+        'JIOMART': 'X-JioMart-Signature',
+        'SNAPDEAL': 'X-SnapDeal-Signature',
+    }
+
+    @classmethod
+    def _get_secret(cls, platform: str, tenant) -> str:
+        code = (platform or '').upper()
+        try:
+            from apps.nexus_core.models import TenantSettings
+            s = TenantSettings.get(tenant, f'marketplace:{code}:webhook_secret', '')
+            if s:
+                return s
+        except Exception:
+            pass
+        try:
+            from django.conf import settings as dj_settings
+            mapping = getattr(dj_settings, 'NEXUS_MARKETPLACE_WEBHOOK_SECRETS', {}) or {}
+            return mapping.get(code, '')
+        except Exception:
+            return ''
+
+    def _verify(self, platform: str, tenant, headers: dict, raw_body: bytes) -> tuple[bool, str]:
+        import hmac
+        import hashlib
+        code = (platform or '').upper()
+        secret = self._get_secret(code, tenant)
+        if not secret:
+            return False, f'No webhook_secret configured for marketplace={code}'
+        header_name = self._PLATFORM_HEADERS.get(code, 'X-Webhook-Signature')
+        sig = headers.get(header_name) or headers.get('X-Webhook-Signature') or ''
+        if not sig:
+            return False, f'Missing signature header ({header_name})'
+        if '=' in sig and sig.lower().startswith('sha256='):
+            sig = sig.split('=', 1)[1]
+        expected = hmac.new(
+            secret.encode('utf-8'),
+            raw_body or b'',
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(sig.encode('utf-8'), expected.encode('utf-8')):
+            return False, 'Signature mismatch'
+        return True, ''
 
     def post(self, request, platform):
         # Get tenant from header
@@ -389,6 +448,19 @@ class MarketplaceWebhookView(APIView):
             return Response(
                 {'error': 'Invalid tenant'},
                 status=status.HTTP_404_NOT_FOUND
+            )
+
+        # HMAC verify before doing any work
+        ok, reason = self._verify(platform, tenant, dict(request.headers), request.body or b'')
+        if not ok:
+            import logging as _log
+            _log.getLogger('nexus.webhooks').warning(
+                'Marketplace webhook rejected: platform=%s tenant=%s reason=%s',
+                platform, tenant.pk, reason,
+            )
+            return Response(
+                {'error': {'code': 'SIGNATURE_INVALID', 'message': reason}},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         try:

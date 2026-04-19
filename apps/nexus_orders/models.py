@@ -673,10 +673,24 @@ class OrderLineItem(NexusBaseModel):
             self.sku = self.product.sku
         if not self.product_name:
             self.product_name = self.product.name
-        self.line_total_paise = (
-            (self.unit_price_paise * self.quantity)
-            - self.line_discount_paise
-        )
+
+        # Delegate subtotal math to the pure calculation engine so it stays
+        # deterministic and unit-testable outside Django.
+        try:
+            from apps.nexus_core.calculations.pricing import (
+                LineItem as _CalcLine, compute_line_subtotal as _calc_subtotal,
+            )
+            base = _calc_subtotal(_CalcLine(
+                line_id=str(self.pk or 'new'),
+                product_id=str(self.product_id or ''),
+                quantity=int(self.quantity or 0),
+                unit_price_paise=int(self.unit_price_paise or 0),
+            ))
+        except Exception:
+            # Extremely defensive: never let a calc-engine import fail a save
+            base = int(self.unit_price_paise or 0) * int(self.quantity or 0)
+
+        self.line_total_paise = max(0, base - int(self.line_discount_paise or 0))
         super().save(*args, **kwargs)
 
     @property

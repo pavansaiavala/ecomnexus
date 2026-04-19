@@ -382,6 +382,10 @@ def _generate_invoice_pdf(invoice, order, line_items_data: list) -> bytes:
     elements.append(Spacer(1, 5 * mm))
 
     rows = [['#', 'Item', 'HSN', 'Qty', 'Rate', 'Total', 'GST']]
+    # Use the pure money helpers so paise→rupee conversion is consistent
+    # everywhere and easily swappable for multi-currency later.
+    from apps.nexus_core.calculations.money import to_rupees
+
     for i, item in enumerate(line_items_data, 1):
         gst_amt = item.get('cgst', 0) + item.get('sgst', 0) + item.get('igst', 0)
         rows.append([
@@ -389,9 +393,9 @@ def _generate_invoice_pdf(invoice, order, line_items_data: list) -> bytes:
             str(item.get('name', ''))[:35],
             str(item.get('hsn', '')),
             str(item.get('qty', 0)),
-            f"{item.get('unit_price', 0) / 100:.2f}",
-            f"{item.get('line_total', 0) / 100:.2f}",
-            f"{gst_amt / 100:.2f}",
+            f"{to_rupees(item.get('unit_price', 0)):.2f}",
+            f"{to_rupees(item.get('line_total', 0)):.2f}",
+            f"{to_rupees(gst_amt):.2f}",
         ])
     it = Table(rows, colWidths=[8 * mm, 55 * mm, 15 * mm, 10 * mm, 25 * mm, 25 * mm, 22 * mm])
     it.setStyle(TableStyle([
@@ -407,9 +411,9 @@ def _generate_invoice_pdf(invoice, order, line_items_data: list) -> bytes:
     tax_paise = invoice.igst_paise or (invoice.cgst_paise + invoice.sgst_paise)
     tax_label = 'IGST' if invoice.igst_paise else 'CGST + SGST'
     totals = [
-        ['Subtotal', f"Rs.{invoice.subtotal_paise / 100:.2f}"],
-        [tax_label, f"Rs.{tax_paise / 100:.2f}"],
-        ['TOTAL', f"Rs.{invoice.grand_total_paise / 100:.2f}"],
+        ['Subtotal', f"Rs.{to_rupees(invoice.subtotal_paise):.2f}"],
+        [tax_label, f"Rs.{to_rupees(tax_paise):.2f}"],
+        ['TOTAL', f"Rs.{to_rupees(invoice.grand_total_paise):.2f}"],
     ]
     tt = Table(totals, colWidths=[130 * mm, 30 * mm])
     tt.setStyle(TableStyle([

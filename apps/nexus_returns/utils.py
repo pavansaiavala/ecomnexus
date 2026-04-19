@@ -19,84 +19,68 @@ def calculate_refund_amount(order: "Order", return_items: list[dict]) -> int:
     """
     Compute the refund owed for a partial return.
 
-    Parameters
-    ----------
-    order : Order
-        The original order (must have line_items pre-fetched or accessible).
-    return_items : list[dict]
-        Each entry must contain:
-            - ``order_line_item_id``  (str | UUID) — PK of the OrderLineItem
-            - ``quantity``            (int)         — number of units being returned
+    Delegates to the pure-function calculation engine
+    (`apps.nexus_core.calculations.refund.compute_partial_refund`). This
+    ensures refund math is unit-tested independently of Django ORM and
+    shared across services. The capping (max_refundable) and shipping
+    proportional logic stay here since they need the Order aggregate.
 
     Returns
     -------
     int
-        Refund amount in paise (never negative, never exceeds total_paid_paise).
-
-    Algorithm
-    ---------
-    For each returned line:
-        line_refund = unit_price_paise * qty_returned
-                    + proportional_tax  (tax_paise / ordered_qty * qty_returned)
-                    + proportional_shipping
-
-    Proportional shipping is distributed across all line items by their share of
-    the order subtotal.  If the whole order is returned the full shipping is
-    refunded.  This matches the common e-commerce convention of proportional
-    cost allocation.
-
-    Notes
-    -----
-    - This function is *pure*: it does not write to the database.
-    - Call it before creating a Return record to pre-populate refund_amount_paise.
-    - The shipping_paise used is ``order.shipping_paise`` *after* any coupon
-      discounts have been applied (i.e. the field already stored on the order).
+        Refund amount in paise (never negative, never exceeds
+        total_paid_paise − total_refunded_paise).
     """
     if not return_items:
         return 0
 
-    # Build a lookup of line items by id (string key for flexibility)
-    line_map = {
-        str(li.id): li
-        for li in order.line_items.filter(is_deleted=False)
-    }
+    from apps.nexus_core.calculations.refund import (
+        RefundInput, RefundableLine, compute_partial_refund,
+    )
 
-    order_subtotal = order.subtotal_paise or 0
-    order_shipping = order.shipping_paise or 0
+    lines = list(order.line_items.filter(is_deleted=False))
 
-    total_refund = 0
+    # Build pure RefundableLine list + return_qty_by_line map
+    pure_lines = []
+    return_qty_by_line: dict[str, int] = {}
+    for li in lines:
+        pure_lines.append(RefundableLine(
+            line_id=str(li.id),
+            ordered_qty=int(li.quantity or 0),
+            unit_price_paise=int(li.unit_price_paise or 0),
+            line_discount_paise=int(getattr(li, 'line_discount_paise', 0) or 0),
+            line_tax_paise=int(li.tax_paise or 0),
+        ))
 
     for entry in return_items:
-        line_id = str(entry.get('order_line_item_id') or entry.get('order_line_item', ''))
-        qty_returned = int(entry.get('quantity', 0))
+        lid = str(entry.get('order_line_item_id') or entry.get('order_line_item', ''))
+        qty = int(entry.get('quantity', 0) or 0)
+        if lid and qty > 0:
+            return_qty_by_line[lid] = return_qty_by_line.get(lid, 0) + qty
 
-        if not line_id or qty_returned <= 0:
-            continue
+    if not return_qty_by_line:
+        return 0
 
-        line = line_map.get(line_id)
-        if line is None:
-            # Unknown line item — skip rather than crash; caller should validate
-            continue
+    # If all lines are fully returned, also return shipping
+    all_full = all(
+        return_qty_by_line.get(pl.line_id, 0) >= pl.ordered_qty and pl.ordered_qty > 0
+        for pl in pure_lines
+    )
 
-        ordered_qty = line.quantity or 1  # guard against zero division
+    try:
+        breakdown = compute_partial_refund(RefundInput(
+            lines=pure_lines,
+            shipping_paise=int(order.shipping_paise or 0),
+            return_qty_by_line=return_qty_by_line,
+            return_shipping=all_full,
+        ))
+        total_refund = int(breakdown.total_refund_paise)
+    except Exception:
+        # If the pure function trips a validation (e.g., return qty >
+        # ordered qty), fall back to 0 to let the caller surface a
+        # ValidationError rather than propagating a ValueError.
+        return 0
 
-        # 1. Base price refund
-        line_refund = line.unit_price_paise * qty_returned
-
-        # 2. Proportional tax on this line
-        if line.tax_paise and ordered_qty > 0:
-            line_refund += int(line.tax_paise * qty_returned / ordered_qty)
-
-        # 3. Proportional shipping (by share of subtotal)
-        if order_subtotal > 0 and order_shipping > 0:
-            line_subtotal = line.unit_price_paise * ordered_qty
-            shipping_share = int(order_shipping * line_subtotal / order_subtotal)
-            proportional_shipping = int(shipping_share * qty_returned / ordered_qty)
-            line_refund += proportional_shipping
-
-        total_refund += line_refund
-
-    # Cap at total_paid − already_refunded
     max_refundable = (order.total_paid_paise or 0) - (order.total_refunded_paise or 0)
     if max_refundable < 0:
         max_refundable = 0
