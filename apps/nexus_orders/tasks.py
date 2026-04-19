@@ -118,6 +118,24 @@ def on_order_confirmed(self, order_id: str, tenant_id: str):
         except ImportError:
             logger.debug(f"Order {order_id}: nexus_b2b not installed, skipping B2B processing")
 
+        # 8. Post to double-entry financial ledger
+        # Revenue recognition on order confirm: DR receivables, CR revenue
+        try:
+            from apps.nexus_finance.ledger import post_entry, ACCOUNTS
+            if order.grand_total_paise and order.grand_total_paise > 0:
+                post_entry(
+                    tenant=order.tenant,
+                    debits=[(ACCOUNTS.RECEIVABLES, order.grand_total_paise)],
+                    credits=[(ACCOUNTS.REVENUE, order.grand_total_paise)],
+                    description=f'Order {order.order_number} confirmed',
+                    entity_type='Order',
+                    entity_id=str(order.pk),
+                    idempotency_key=f'order-confirmed-{order.pk}',
+                )
+                logger.info(f"Order {order_id}: Ledger entry posted (revenue)")
+        except Exception as ledger_err:
+            logger.warning(f"Order {order_id}: ledger post failed: {ledger_err}")
+
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_confirmed")
         return

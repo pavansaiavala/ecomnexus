@@ -55,20 +55,120 @@ def sync_all_platforms():
     }
 
 
+def _extract_primary_line(order_data: dict) -> dict:
+    """
+    Extract the first/primary order line from a platform payload.
+    Handles Amazon SP-API (OrderItems), Flipkart (items), Meesho, etc.
+    Returns a normalized dict: sku, qty, price_paise, commission_paise,
+    fulfilment_fee_paise, storage_fee_paise, net_payout_paise.
+    """
+    items = (
+        order_data.get('OrderItems')
+        or order_data.get('items')
+        or order_data.get('line_items')
+        or []
+    )
+    first = items[0] if items else {}
+
+    def _to_paise(val) -> int:
+        try:
+            if isinstance(val, dict):
+                # Amazon shape: {Amount: '299.00', CurrencyCode: 'INR'}
+                amt = val.get('Amount') or val.get('amount') or 0
+                return int(float(amt) * 100)
+            if val is None:
+                return 0
+            return int(float(val) * 100)
+        except (TypeError, ValueError):
+            return 0
+
+    return {
+        'sku': first.get('SellerSKU') or first.get('sku') or first.get('seller_sku') or '',
+        'qty': int(first.get('QuantityOrdered') or first.get('quantity') or first.get('qty') or 1),
+        'price_paise': _to_paise(
+            first.get('ItemPrice') or first.get('selling_price') or first.get('price')
+        ),
+        'commission_paise': _to_paise(
+            first.get('ItemTaxWithheld')
+            or order_data.get('CommissionAmount')
+            or order_data.get('commission')
+        ),
+        'fulfilment_fee_paise': _to_paise(
+            order_data.get('FulfillmentFee') or order_data.get('fulfilment_fee')
+        ),
+        'storage_fee_paise': _to_paise(
+            order_data.get('StorageFee') or order_data.get('storage_fee')
+        ),
+    }
+
+
 def _upsert_marketplace_order(tenant, platform: str, order_data: dict):
     """Idempotent: create or update MarketplaceOrder from raw platform data."""
     from apps.nexus_marketplace.models import MarketplaceOrder
     external_id = order_data.get('AmazonOrderId', order_data.get('id', ''))
     if not external_id:
         return
+
+    parsed = _extract_primary_line(order_data)
+    net_payout = max(
+        0,
+        parsed['price_paise'] * parsed['qty']
+        - parsed['commission_paise']
+        - parsed['fulfilment_fee_paise']
+        - parsed['storage_fee_paise'],
+    )
+
+    # Try to link to an existing variant via SKU
+    variant_id = None
+    try:
+        if parsed['sku']:
+            from apps.nexus_products.models import ProductVariant
+            v = ProductVariant.objects.filter(
+                tenant=tenant, sku=parsed['sku'],
+            ).first()
+            variant_id = v.pk if v else None
+    except Exception:
+        variant_id = None
+
+    # Map platform status from payload
+    raw_status = (
+        order_data.get('OrderStatus') or order_data.get('status') or 'CONFIRMED'
+    ).upper()
+    status_map = {
+        'PENDING': 'PENDING',
+        'UNSHIPPED': 'CONFIRMED',
+        'CONFIRMED': 'CONFIRMED',
+        'SHIPPED': 'SHIPPED',
+        'DELIVERED': 'DELIVERED',
+        'CANCELED': 'CANCELLED',
+        'CANCELLED': 'CANCELLED',
+        'RETURNED': 'RETURNED',
+    }
+    mapped_status = status_map.get(raw_status, 'CONFIRMED')
+
+    # Prefer platform-supplied order_date; fall back to now
+    order_dt = order_data.get('PurchaseDate') or order_data.get('order_date')
+    try:
+        from django.utils.dateparse import parse_datetime
+        order_date = parse_datetime(order_dt) if isinstance(order_dt, str) else order_dt
+    except Exception:
+        order_date = None
+    if not order_date:
+        order_date = timezone.now()
+
     MarketplaceOrder.objects.all_tenants().update_or_create(
         tenant=tenant, platform=platform, external_order_id=external_id,
         defaults={
-            'sku': '',
-            'qty': 1,
-            'selling_price_paise': 0,
-            'status': 'CONFIRMED',
-            'order_date': timezone.now(),
+            'sku': parsed['sku'],
+            'variant_id': variant_id,
+            'qty': parsed['qty'],
+            'selling_price_paise': parsed['price_paise'],
+            'commission_paise': parsed['commission_paise'],
+            'fulfilment_fee_paise': parsed['fulfilment_fee_paise'],
+            'storage_fee_paise': parsed['storage_fee_paise'],
+            'net_payout_paise': net_payout,
+            'status': mapped_status,
+            'order_date': order_date,
         }
     )
 

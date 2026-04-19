@@ -223,6 +223,21 @@ def process_razorpay_webhook(self, tenant_id: str, event_type: str, payload: dic
                     'status', 'captured_at', 'webhook_payload', 'updated_at'
                 ])
 
+                # Post to double-entry ledger (DR CASH, CR RECEIVABLES)
+                try:
+                    from apps.nexus_finance.ledger import post_entry, ACCOUNTS
+                    post_entry(
+                        tenant=tenant,
+                        debits=[(ACCOUNTS.CASH, payment.amount_paise)],
+                        credits=[(ACCOUNTS.RECEIVABLES, payment.amount_paise)],
+                        description=f'Razorpay payment {gateway_ref} captured',
+                        entity_type='Payment',
+                        entity_id=str(payment.id),
+                        idempotency_key=f'payment-captured-{payment.id}',
+                    )
+                except Exception as ledger_err:
+                    logger.warning('Ledger post failed for payment %s: %s', payment.id, ledger_err)
+
                 # Update order payment_status
                 from apps.nexus_orders.models import Order
                 order = Order.objects.all_tenants().filter(
@@ -328,6 +343,21 @@ def process_payment_refund(self, refund_id: str, notes: dict = None):
             refund.status = 'FAILED'
             refund.save(update_fields=['status', 'updated_at'])
             raise self.retry(exc=exc)
+
+        # ── Post to double-entry ledger (refund DR REVENUE, CR CASH) ──
+        try:
+            from apps.nexus_finance.ledger import post_entry, ACCOUNTS
+            post_entry(
+                tenant=tenant,
+                debits=[(ACCOUNTS.REFUNDS, refund.amount_paise)],
+                credits=[(ACCOUNTS.CASH, refund.amount_paise)],
+                description=f'Refund {refund.id} for payment {payment.gateway_ref}',
+                entity_type='Refund',
+                entity_id=str(refund.id),
+                idempotency_key=f'refund-initiated-{refund.id}',
+            )
+        except Exception as ledger_err:
+            logger.warning('Ledger post failed for refund %s: %s', refund_id, ledger_err)
 
         # ── Auto-create CreditNote if an Invoice exists for this order ──
         _maybe_create_credit_note(refund, payment, tenant)
