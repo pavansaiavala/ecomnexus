@@ -39,15 +39,50 @@ class ReconciliationService:
 
         try:
             csv_content = cls._fetch_csv(settlement_file.upload_url)
-            rows = list(csv.DictReader(io.StringIO(csv_content)))
+
+            # Use the per-carrier parser when available — each carrier has
+            # its own CSV column names (AWB Number / waybill / Consignment
+            # No …). The generic DictReader is kept as a fallback for
+            # platform settlements or unknown carriers.
+            rows: list[dict] = []
+            used_parser = False
+            if settlement_file.source == 'CARRIER' and settlement_file.carrier:
+                try:
+                    from apps.nexus_finance.services.settlement_parser import (
+                        parse_settlement_csv,
+                    )
+                    parsed = parse_settlement_csv(settlement_file.carrier, csv_content)
+                    if parsed:
+                        rows = parsed
+                        used_parser = True
+                except Exception:
+                    logger.exception(
+                        'Per-carrier parser failed for %s; using generic',
+                        settlement_file.carrier,
+                    )
+            if not rows:
+                rows = list(csv.DictReader(io.StringIO(csv_content)))
+
             settlement_file.total_rows = len(rows)
             settlement_file.save(update_fields=['total_rows', 'updated_at'])
 
             for row in rows:
                 try:
                     if settlement_file.source == 'CARRIER':
+                        if used_parser:
+                            # Normalize parser output → legacy row shape
+                            match_row = {
+                                'waybill': row.get('awb', ''),
+                                'cod_amount': (row.get('amount_paise', 0) / 100)
+                                if isinstance(row.get('amount_paise'), (int, float))
+                                else 0,
+                                'remittance_date': row.get('remittance_date', ''),
+                                'ref': row.get('ref', ''),
+                            }
+                        else:
+                            match_row = row
                         result = cls._match_carrier_row(
-                            settlement_file.tenant, row,
+                            settlement_file.tenant, match_row,
                             settlement_file.carrier or ''
                         )
                     else:

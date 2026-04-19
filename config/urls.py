@@ -2,10 +2,11 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from apps.nexus_core.views import GlobalSearchView, HealthCheckView
+from apps.nexus_core.views import GlobalSearchView, HealthCheckView, SentryTestView
 
 urlpatterns = [
     path('api/health/', HealthCheckView.as_view(), name='health-check'),
+    path('api/health/sentry-test/', SentryTestView.as_view(), name='sentry-test'),
     path('django-admin/', admin.site.urls),
     path('api/auth/', include('apps.nexus_core.auth_urls')),
     path('api/', include('apps.nexus_core.urls')),

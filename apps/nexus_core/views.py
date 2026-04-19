@@ -120,6 +120,28 @@ class HealthCheckView(APIView):
         except Exception:
             checks['chromadb'] = 'skipped'
 
+        # Sentry check — report whether a DSN is configured and the SDK
+        # is initialised (doesn't send a test event).
+        try:
+            from django.conf import settings as dj_settings
+            import sentry_sdk
+            dsn = getattr(dj_settings, 'SENTRY_DSN', '') or ''
+            hub = sentry_sdk.Hub.current
+            client = hub.client
+            checks['sentry'] = (
+                'ok' if (dsn or client is not None) else 'not_configured'
+            )
+        except Exception as exc:
+            checks['sentry'] = f'error: {exc}'
+
+        # Ollama / Zeron AI provider check (optional)
+        try:
+            import os
+            ollama_host = os.environ.get('OLLAMA_HOST', 'http://localhost:11434')
+            checks['ollama_host'] = ollama_host
+        except Exception:
+            checks['ollama_host'] = 'skipped'
+
         elapsed_ms = int((time.time() - start) * 1000)
 
         http_status = 200 if status == 'ok' else 503
@@ -131,6 +153,38 @@ class HealthCheckView(APIView):
             },
             status=http_status,
         )
+
+
+class SentryTestView(APIView):
+    """
+    GET /api/health/sentry-test/
+    Intentionally raises so ops can confirm Sentry integration is capturing
+    events end-to-end. Only available when DJANGO_ENV != 'production' or
+    when the caller presents the ops-shared `X-Sentry-Test-Key` header
+    matching settings.SENTRY_TEST_KEY.
+
+    Does NOT require user auth — intended for CI / infra smoke tests.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from django.conf import settings as dj_settings
+        env = getattr(dj_settings, 'DJANGO_ENV', '') or ''
+        is_prod = (env or '').lower() == 'production'
+        test_key_cfg = getattr(dj_settings, 'SENTRY_TEST_KEY', '') or ''
+        test_key_hdr = request.headers.get('X-Sentry-Test-Key', '')
+
+        if is_prod and not (test_key_cfg and test_key_hdr == test_key_cfg):
+            return Response(
+                {'error': {'code': 'FORBIDDEN', 'message': 'Sentry test disabled in production without key.'}},
+                status=403,
+            )
+
+        # Intentionally raise — Sentry will capture and the response will
+        # be the default DRF 500 handler output, which is what we want
+        # for the probe.
+        raise RuntimeError('Deliberate Sentry test exception — ignore if triggered by /api/health/sentry-test/')
 
 
 class NexusTokenObtainPairView(TokenObtainPairView):
