@@ -73,6 +73,7 @@ SHARED_APPS = [
     'apps.nexus_fast_commerce',
     'apps.nexus_vendors',
     'apps.nexus_promotions',
+    'apps.nexus_channels',
     'django_celery_beat',
 ]
 
@@ -102,6 +103,7 @@ TENANT_APPS = [
     'apps.nexus_fast_commerce',
     'apps.nexus_vendors',
     'apps.nexus_promotions',
+    'apps.nexus_channels',
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -415,14 +417,18 @@ CSRF_COOKIE_SECURE = True
 CSRF_COOKIE_HTTPONLY = False  # Must be readable by JS for CSRF token submission
 CSRF_COOKIE_SAMESITE = 'Strict'
 
-# --- Content Security Policy (django-csp) ---
-CSP_DEFAULT_SRC = ("'self'",)
-CSP_SCRIPT_SRC = ("'self'",)
-CSP_STYLE_SRC = ("'self'", "'unsafe-inline'")   # for styled-components / inline styles
-CSP_IMG_SRC = ("'self'", 'data:', 'https:')
-CSP_FONT_SRC = ("'self'", 'https:')
-CSP_CONNECT_SRC = ("'self'",)
-CSP_FRAME_ANCESTORS = ("'none'",)
+# --- Content Security Policy (django-csp 4.x format) ---
+CONTENT_SECURITY_POLICY = {
+    'DIRECTIVES': {
+        'default-src': ("'self'",),
+        'script-src': ("'self'",),
+        'style-src': ("'self'", "'unsafe-inline'"),
+        'img-src': ("'self'", 'data:', 'https:'),
+        'font-src': ("'self'", 'https:'),
+        'connect-src': ("'self'",),
+        'frame-ancestors': ("'none'",),
+    },
+}
 
 # --- Upload size limits ---
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10 MB

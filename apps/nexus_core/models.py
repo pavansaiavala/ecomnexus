@@ -1437,3 +1437,54 @@ class DashboardLayout(NexusBaseModel):
 
     class Meta:
         app_label = 'nexus_core'
+
+
+# ──────────────────────────────────────────────────────────────────
+# AIDecisionLog — every AI call logged for cost, audit, training
+# ──────────────────────────────────────────────────────────────────
+
+
+class AIDecisionLog(NexusBaseModel):
+    """
+    One row per AI call. Enables:
+      - Cost tracking per tenant per feature
+      - Accuracy measurement via human_override flag
+      - Audit trail for compliance
+      - Training data collection for fine-tuning
+    """
+    # Override tenant FK to avoid reverse-accessor clash with nexus_zeron.AIDecisionLog
+    tenant = models.ForeignKey(
+        'nexus_core.Tenant',
+        on_delete=models.CASCADE,
+        db_index=True,
+        related_name='core_ai_decision_logs',
+    )
+    feature = models.CharField(
+        max_length=50,
+        db_index=True,
+        help_text="e.g. 'hsn_classify', 'fraud_score', 'ndr_triage'",
+    )
+    model = models.CharField(
+        max_length=64,
+        help_text="e.g. 'gemini-flash', 'claude-haiku-4-5', 'ollama:qwen2.5:7b'",
+    )
+    input = models.JSONField(default=dict, help_text='Redacted input payload')
+    output = models.JSONField(default=dict, help_text='Model output')
+    confidence = models.DecimalField(max_digits=4, decimal_places=3, null=True, blank=True)
+    latency_ms = models.IntegerField(null=True, blank=True)
+    cost_paise = models.IntegerField(default=0)
+    cache_hit = models.BooleanField(default=False)
+    human_override = models.BooleanField(default=False, db_index=True)
+    human_override_value = models.JSONField(default=dict, blank=True)
+    override_reason = models.CharField(max_length=255, blank=True)
+    called_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['tenant', 'feature', '-called_at']),
+            models.Index(fields=['tenant', 'human_override']),
+        ]
+
+    def __str__(self):
+        return f'{self.feature}@{self.model} conf={self.confidence}'

@@ -404,3 +404,103 @@ class DashboardKPISnapshot(NexusBaseModel):
 
     def __str__(self):
         return f'{self.tenant.name} KPI {self.snapshot_date} ({self.snapshot_type})'
+
+
+# ─── Financial Ledger (Double-Entry) ─────────────────────────
+
+class FinancialLedger(NexusBaseModel):
+    """
+    Immutable append-only ledger. One row per side (debit OR credit).
+    Rows with the same transaction_id form a balanced transaction where
+    sum(debit_paise) == sum(credit_paise).
+
+    Balance computation: SUM(debit) - SUM(credit) for a given account.
+    """
+    transaction_id = models.UUIDField(db_index=True, help_text='Groups debit+credit rows of one transaction')
+    account = models.CharField(max_length=40, db_index=True)
+    debit_paise = models.BigIntegerField(default=0)
+    credit_paise = models.BigIntegerField(default=0)
+    entity_type = models.CharField(max_length=30, blank=True, db_index=True)
+    entity_id = models.CharField(max_length=64, blank=True, db_index=True)
+    description = models.TextField(blank=True)
+    occurred_at = models.DateTimeField(db_index=True)
+    idempotency_key = models.CharField(max_length=128, blank=True)
+
+    class Meta:
+        app_label = 'nexus_finance'
+        indexes = [
+            models.Index(fields=['tenant', 'account', '-occurred_at']),
+            models.Index(fields=['transaction_id']),
+            models.Index(fields=['entity_type', 'entity_id']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(debit_paise__gte=0) & models.Q(credit_paise__gte=0),
+                name='ledger_nonnegative_amounts',
+            ),
+            models.CheckConstraint(
+                check=models.Q(debit_paise=0) | models.Q(credit_paise=0),
+                name='ledger_single_sided',
+            ),
+        ]
+
+    def __str__(self):
+        side = f'D{self.debit_paise}' if self.debit_paise else f'C{self.credit_paise}'
+        return f'{self.account} {side}'
+
+
+# ─── GST Rule Registry (Tax Engine v2) ───────────────────────
+
+class GSTRule(NexusBaseModel):
+    """
+    Versioned tax rule with effective dates. Resolved by (transaction_type, hsn,
+    buyer_type) at compute time. Tenant-specific rules override platform defaults.
+    """
+    TRANSACTION_TYPE_CHOICES = [
+        ('INTRA_STATE_B2C', 'Intra-state B2C'),
+        ('INTRA_STATE_B2B_REG', 'Intra-state B2B registered'),
+        ('INTRA_STATE_B2B_UNREG', 'Intra-state B2B unregistered'),
+        ('INTER_STATE_B2C', 'Inter-state B2C'),
+        ('INTER_STATE_B2B_REG', 'Inter-state B2B registered'),
+        ('EXPORT_LUT', 'Export under LUT'),
+        ('EXPORT_WITH_IGST', 'Export with IGST'),
+        ('SEZ_LUT', 'SEZ under LUT'),
+        ('SEZ_WITH_IGST', 'SEZ with IGST'),
+        ('COMPOSITION', 'Composition'),
+        ('REVERSE_CHARGE', 'Reverse charge'),
+        ('EU_DOMESTIC', 'EU Domestic VAT'),
+        ('EU_OSS', 'EU One Stop Shop'),
+        ('UAE_DOMESTIC', 'UAE VAT'),
+    ]
+
+    hsn_range_start = models.CharField(max_length=10, db_index=True)
+    hsn_range_end = models.CharField(max_length=10, blank=True)
+    transaction_type = models.CharField(max_length=30, choices=TRANSACTION_TYPE_CHOICES, db_index=True)
+    cgst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    sgst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    igst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    cess_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    cess_amount_paise = models.BigIntegerField(default=0)
+    vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    composition_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    min_taxable_value_paise = models.BigIntegerField(null=True, blank=True)
+    max_taxable_value_paise = models.BigIntegerField(null=True, blank=True)
+    state_code = models.CharField(max_length=2, blank=True)
+    effective_from = models.DateField(db_index=True)
+    effective_until = models.DateField(null=True, blank=True)
+    confidence = models.DecimalField(max_digits=3, decimal_places=2, default=1.0)
+    source = models.CharField(max_length=200, blank=True, help_text="e.g. 'CBIC Notification 01/2024'")
+    last_verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_finance'
+        indexes = [
+            models.Index(fields=['tenant', 'transaction_type', 'hsn_range_start']),
+            models.Index(fields=['effective_from', 'effective_until']),
+        ]
+
+    def __str__(self):
+        return (
+            f'{self.transaction_type} HSN{self.hsn_range_start}: '
+            f'CGST{self.cgst_rate}/SGST{self.sgst_rate}/IGST{self.igst_rate}'
+        )
