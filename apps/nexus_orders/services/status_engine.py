@@ -81,7 +81,7 @@ class StatusEngine:
             metadata=metadata or {},
         )
 
-        # 7. Fire Django signal for side effects
+        # 7. Fire Django signal for side effects (legacy consumers)
         from apps.nexus_orders.signals import order_status_changed
         order_status_changed.send(
             sender=Order,
@@ -91,6 +91,34 @@ class StatusEngine:
             changed_by=changed_by,
             history=history,
         )
+
+        # 8. Publish to the unified event bus so new subscribers
+        # (inventory, tax, fraud, notifications, workflow, websocket) can
+        # react without going through legacy signals. Best-effort; bus
+        # failures must not block the transition.
+        try:
+            from apps.nexus_core.events import publish
+            publish(
+                event_type='order.status_changed',
+                payload={
+                    'order_id': str(order.pk),
+                    'order_number': order.order_number,
+                    'from_status': str(from_status),
+                    'to_status': str(new_status),
+                    'reason': reason or '',
+                    'automation_trigger': automation_trigger or '',
+                },
+                tenant_id=str(order.tenant_id) if getattr(order, 'tenant_id', None) else None,
+                entity_type='Order',
+                entity_id=str(order.pk),
+                source='nexus_orders.status_engine',
+                actor_id=str(getattr(changed_by, 'pk', None) or ''),
+            )
+        except Exception:  # pragma: no cover — best-effort
+            import logging
+            logging.getLogger(__name__).exception(
+                'Failed to publish order.status_changed to event bus'
+            )
 
         return history
 

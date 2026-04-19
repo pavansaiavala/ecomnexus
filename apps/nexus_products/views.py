@@ -116,11 +116,25 @@ class ProductImageViewSet(viewsets.ModelViewSet):
             permission_classes=[IsOpsManagerOrAbove])
     def upload_image(self, request):
         """
-        Secure image upload endpoint.
-        - Rejects SVG files entirely (can contain embedded JS).
-        - Enforces file type by magic bytes (python-magic), not just extension.
+        Secure image upload — validates, persists to storage, creates ProductImage row.
+
+        Request (multipart):
+          image: file
+          product_id: UUID (required)
+          variant_id: UUID (optional)
+          alt_text: str (optional)
+          is_primary: bool (optional, default False)
+          display_order: int (optional, default 0)
+
+        - Rejects SVG (can contain JS).
+        - Validates file type via magic bytes, not extension.
         - Max size: 10 MB.
         """
+        import uuid as _uuid
+        import os
+        from django.core.files.storage import default_storage
+        from django.core.files.base import ContentFile
+
         uploaded_file = request.FILES.get('image')
         if not uploaded_file:
             return Response(
@@ -132,13 +146,60 @@ class ProductImageViewSet(viewsets.ModelViewSet):
             validate_image_upload(uploaded_file)
         except DjangoValidationError as exc:
             return Response(
-                {'error': {'code': 'INVALID_FILE', 'message': exc.message}},
+                {'error': {'code': 'INVALID_FILE', 'message': getattr(exc, 'message', str(exc))}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Actual storage handled by caller (e.g., upload to S3 and save URL)
-        # Return success acknowledgement for downstream storage
+        product_id = request.data.get('product_id')
+        if not product_id:
+            return Response(
+                {'error': {'code': 'PRODUCT_REQUIRED', 'message': 'product_id is required.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            product = Product.objects.get(id=product_id, tenant=request.nexus_tenant)
+        except Product.DoesNotExist:
+            return Response(
+                {'error': {'code': 'PRODUCT_NOT_FOUND', 'message': 'Product not found on this tenant.'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        variant = None
+        variant_id = request.data.get('variant_id')
+        if variant_id:
+            try:
+                variant = ProductVariant.objects.get(
+                    id=variant_id, product=product, tenant=request.nexus_tenant,
+                )
+            except ProductVariant.DoesNotExist:
+                return Response(
+                    {'error': {'code': 'VARIANT_NOT_FOUND', 'message': 'Variant not found for this product.'}},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        # Persist to storage under tenant namespace, obfuscated name
+        ext = os.path.splitext(uploaded_file.name)[1].lower()[:10] or '.bin'
+        safe_name = f"{_uuid.uuid4().hex}{ext}"
+        key = f"tenants/{request.nexus_tenant.pk}/products/{product.pk}/{safe_name}"
+        try:
+            uploaded_file.seek(0)
+        except Exception:
+            pass
+        saved_path = default_storage.save(key, ContentFile(uploaded_file.read()))
+        file_url = default_storage.url(saved_path)
+
+        image = ProductImage.objects.create(
+            tenant=request.nexus_tenant,
+            created_by=request.user if request.user and request.user.is_authenticated else None,
+            product=product,
+            variant=variant,
+            url=file_url,
+            alt_text=(request.data.get('alt_text') or '')[:500],
+            display_order=int(request.data.get('display_order') or 0),
+            is_primary=str(request.data.get('is_primary') or 'false').lower() == 'true',
+        )
+
         return Response(
-            {'status': 'ok', 'filename': uploaded_file.name, 'size': uploaded_file.size},
-            status=status.HTTP_200_OK,
+            ProductImageSerializer(image).data,
+            status=status.HTTP_201_CREATED,
         )

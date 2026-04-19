@@ -172,22 +172,31 @@ class B2BQuoteViewSet(viewsets.ModelViewSet):
                 )
                 order.refresh_from_db()
 
-                # Check if approval needed via ApprovalService
+                # Check if approval needed via ApprovalService.evaluate() +
+                # create_approval_request(). The older method names
+                # (check_and_create_approval, debit_credit) never existed.
                 from apps.nexus_b2b.services.approval_service import ApprovalService
-                approval_needed = ApprovalService.check_and_create_approval(
-                    tenant=tenant,
-                    order=order,
-                    b2b_account=quote.b2b_account,
+                from apps.nexus_b2b.services.credit_service import (
+                    CreditService, CreditLimitExceeded,
                 )
 
-                # If no approval needed, debit credit immediately
-                if not approval_needed:
-                    CreditService.debit_credit(
-                        tenant=tenant,
-                        b2b_account=quote.b2b_account,
-                        order=order,
-                    )
-                    Order.objects.filter(pk=order.pk).update(b2b_approval_status='AUTO_APPROVED')
+                approval_status = ApprovalService.evaluate(order)
+                approval_record = None
+                if approval_status == 'NEEDS_APPROVAL':
+                    approval_record = ApprovalService.create_approval_request(order)
+
+                # If no approval needed, reserve credit immediately
+                if approval_record is None:
+                    try:
+                        CreditService.reserve_credit(order)
+                        Order.objects.filter(pk=order.pk).update(
+                            b2b_approval_status='AUTO_APPROVED',
+                        )
+                    except CreditLimitExceeded as exc:
+                        Order.objects.filter(pk=order.pk).update(
+                            b2b_approval_status='CREDIT_BLOCKED',
+                            cancellation_reason=str(exc)[:500],
+                        )
 
                 # Mark quote as CONVERTED
                 from django.utils import timezone
