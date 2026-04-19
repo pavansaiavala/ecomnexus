@@ -391,7 +391,7 @@ class GSTR1Service:
     def _get_credit_notes(self):
         """Get credit notes for the month."""
         try:
-            from apps.nexus_payments.models import CreditNote
+            from apps.nexus_finance.models import CreditNote
             import calendar
             _, last_day = calendar.monthrange(self.year, self.month_num)
             start = date(self.year, self.month_num, 1)

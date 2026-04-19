@@ -139,7 +139,9 @@ class IRPService:
         if hasattr(self.tenant, 'annual_turnover_paise') and self.tenant.annual_turnover_paise:
             return int(self.tenant.annual_turnover_paise)
 
-        # Fallback: compute from trailing 12 months of issued/paid invoices
+        # Fallback: compute from trailing 12 months of non-cancelled invoices.
+        # Invoice has no `issue_date` or `status` field — use `created_at` and
+        # `is_cancelled=False` which are actually present on the model.
         try:
             from datetime import timedelta
             from django.db.models import Sum
@@ -148,8 +150,8 @@ class IRPService:
             cutoff = timezone.now() - timedelta(days=365)
             total = Invoice.objects.filter(
                 tenant=self.tenant,
-                issue_date__gte=cutoff,
-                status__in=['ISSUED', 'PAID'],
+                created_at__gte=cutoff,
+                is_cancelled=False,
             ).aggregate(total=Sum('grand_total_paise'))['total'] or 0
             return int(total)
         except Exception:

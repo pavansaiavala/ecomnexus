@@ -351,15 +351,18 @@ class PromotionEngine:
             discount = raw
 
         elif coupon.coupon_type == CouponType.FIXED:
-            discount = min(int(coupon.value * 100), cart.subtotal_paise)
+            # coupon.value is already in paise (per model field docstring:
+            # "value = 50000 means ₹500"). Do NOT multiply by 100.
+            discount = min(int(coupon.value), cart.subtotal_paise)
 
         elif coupon.coupon_type == CouponType.FREE_SHIPPING:
             discount = 0
             shipping_discount = cart.shipping_paise
 
         elif coupon.coupon_type == CouponType.BUY_X_GET_Y:
-            # Simple implementation: discount = value * 100 paise (treat as fixed paise)
-            discount = min(int(coupon.value * 100), cart.subtotal_paise)
+            # Treat value as paise, same as FIXED. Proper cart-item-aware
+            # BOGO is tracked as a follow-up (see PRODUCTION_PLAN.md Phase 6).
+            discount = min(int(coupon.value), cart.subtotal_paise)
 
         else:
             discount = 0

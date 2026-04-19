@@ -18,6 +18,26 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
+def _tenant_setting(tenant, key: str, default=None):
+    """
+    Safe lookup against TenantSettings. Deferred import avoids circular import
+    at task-module load time.
+    """
+    try:
+        from apps.nexus_core.models import TenantSettings
+        return TenantSettings.get(tenant, key, default)
+    except Exception:
+        return default
+
+
+def _settlement_filename(settlement) -> str:
+    """SettlementFile has no `file_name` field; derive from `upload_url`."""
+    url = getattr(settlement, 'upload_url', '') or ''
+    if not url:
+        return f'settlement-{settlement.pk}'
+    return url.rstrip('/').split('/')[-1] or f'settlement-{settlement.pk}'
+
+
 @shared_task(bind=True, max_retries=5)
 def sync_invoice_to_erp(self, tenant_id: str, invoice_id: str):
     """
@@ -63,7 +83,7 @@ def sync_invoice_to_erp(self, tenant_id: str, invoice_id: str):
         si_data = {
             'doctype':        'Sales Invoice',
             'title':          invoice.number,
-            'customer':       TenantSettings.get(tenant, 'erp_default_customer', 'Walk-in Customer'),
+            'customer':       _tenant_setting(tenant, 'erp_default_customer', 'Walk-in Customer'),
             'posting_date':   invoice.created_at.date().isoformat(),
             'due_date':       invoice.created_at.date().isoformat(),
             'currency':       'INR',
@@ -159,7 +179,7 @@ def sync_credit_note_to_erp(self, tenant_id: str, refund_id: str):
             'doctype':        'Sales Invoice',
             'is_return':      True,
             'title':          f'CN-{refund.id}',
-            'customer':       TenantSettings.get(tenant, 'erp_default_customer', 'Walk-in Customer'),
+            'customer':       _tenant_setting(tenant, 'erp_default_customer', 'Walk-in Customer'),
             'posting_date':   timezone.now().date().isoformat(),
             'currency':       'INR',
             'items': [{
@@ -228,7 +248,7 @@ def sync_payment_entry_to_erp(self, tenant_id: str, remittance_id: str):
         log = ERPSyncLog.objects.create(
             tenant=tenant, direction='TO_ERP', entity_type='PAYMENT_ENTRY',
             nexus_id=str(remittance.id), erp_doctype='Payment Entry', status='SYNCING',
-            request_payload={'remittance_id': str(remittance.id), 'amount_paise': remittance.amount_paise},
+            request_payload={'remittance_id': str(remittance.id), 'received_paise': remittance.received_paise},
         )
 
         client = FrappeClient(tenant)
@@ -243,10 +263,10 @@ def sync_payment_entry_to_erp(self, tenant_id: str, remittance_id: str):
             'doctype':          'Payment Entry',
             'payment_type':     'Receive',
             'party_type':       'Customer',
-            'party':            TenantSettings.get(tenant, 'erp_default_customer', 'Walk-in Customer'),
+            'party':            _tenant_setting(tenant, 'erp_default_customer', 'Walk-in Customer'),
             'posting_date':     timezone.now().date().isoformat(),
-            'paid_amount':      remittance.amount_paise / 100,
-            'received_amount':  remittance.amount_paise / 100,
+            'paid_amount':      remittance.received_paise / 100,
+            'received_amount':  remittance.received_paise / 100,
             'reference_no':     str(remittance.id),
             'reference_date':   timezone.now().date().isoformat(),
             'mode_of_payment':  'Cash',
@@ -309,7 +329,7 @@ def sync_settlement_journal_to_erp(self, tenant_id: str, settlement_id: str):
         log = ERPSyncLog.objects.create(
             tenant=tenant, direction='TO_ERP', entity_type='JOURNAL_ENTRY',
             nexus_id=str(settlement.id), erp_doctype='Journal Entry', status='SYNCING',
-            request_payload={'settlement_id': str(settlement.id), 'file_name': settlement.file_name},
+            request_payload={'settlement_id': str(settlement.id), 'file_name': _settlement_filename(settlement)},
         )
 
         client = FrappeClient(tenant)
@@ -334,7 +354,7 @@ def sync_settlement_journal_to_erp(self, tenant_id: str, settlement_id: str):
                 'debit_in_account_currency': 0,
                 'credit_in_account_currency': 0,
             }],
-            'user_remark':   f'Settlement from {settlement.source}: {settlement.file_name}',
+            'user_remark':   f'Settlement from {settlement.source}: {_settlement_filename(settlement)}',
         }
 
         response = client.insert('Journal Entry', jv_data)

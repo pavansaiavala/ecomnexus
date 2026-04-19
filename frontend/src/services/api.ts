@@ -1,4 +1,5 @@
-import axios, { AxiosInstance, AxiosError, AxiosRequestConfig } from 'axios';
+import axios from 'axios';
+import type { AxiosInstance, AxiosError, AxiosRequestConfig } from 'axios';
 
 // ─── Configuration ──────────────────────────────────────────────
 
@@ -557,6 +558,8 @@ export const finance = {
     post(`/finance/invoices/${id}/email/`, { email }),
   cancelInvoice: (id: string, reason: string) =>
     post(`/finance/invoices/${id}/cancel/`, { reason }),
+  markInvoicePaid: (id: string, amount_paise?: number) =>
+    post(`/finance/invoices/${id}/mark-paid/`, amount_paise ? { amount_paise } : {}),
 
   // ✅ Fixed from Sprint 1
   getReconciliations: (params?: any) => get('/finance/carrier-reconciliations/', { params }),

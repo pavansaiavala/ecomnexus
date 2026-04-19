@@ -285,13 +285,19 @@ class CarrierRoutingRuleViewSet(viewsets.ModelViewSet):
 class CarrierWebhookView(APIView):
     """
     Receive webhooks from carriers.
-    No authentication - secured by webhook signature verification.
+    Secured by HMAC-SHA256 signature verification (no auth, public endpoint).
     """
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request, carrier_code):
+        import logging as _log
         from apps.nexus_logistics.tasks import process_carrier_webhook
+        from apps.nexus_logistics.services.webhook_verifier import (
+            verify_carrier_webhook, WebhookVerificationError,
+        )
+
+        webhook_log = _log.getLogger('nexus.webhooks')
 
         # Get tenant from header
         tenant_header = request.headers.get('X-Nexus-Tenant')
@@ -308,6 +314,24 @@ class CarrierWebhookView(APIView):
             return Response(
                 {'error': 'Invalid tenant'},
                 status=status.HTTP_404_NOT_FOUND
+            )
+
+        # HMAC verification — reject unsigned / invalid webhooks
+        try:
+            verify_carrier_webhook(
+                carrier_code=carrier_code,
+                tenant=tenant,
+                headers=dict(request.headers),
+                raw_body=request.body or b'',
+            )
+        except WebhookVerificationError as exc:
+            webhook_log.warning(
+                'Carrier webhook rejected: carrier=%s tenant=%s reason=%s',
+                carrier_code, tenant.pk, exc,
+            )
+            return Response(
+                {'error': {'code': 'SIGNATURE_INVALID', 'message': str(exc)}},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         # Process webhook async

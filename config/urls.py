@@ -11,7 +11,7 @@ urlpatterns = [
     path('api/', include('apps.nexus_core.urls')),
     path('api/', include('apps.nexus_products.urls')),
     path('api/', include('apps.nexus_customers.urls')),
-    path('api/', include('apps.nexus_inventory.urls')),
+    path('api/inventory/', include('apps.nexus_inventory.urls')),
     path('api/', include('apps.nexus_payments.urls')),
     path('api/', include('apps.nexus_notifications.urls')),
     path('api/orders/', include('apps.nexus_orders.urls')),

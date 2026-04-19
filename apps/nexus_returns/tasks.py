@@ -1,6 +1,7 @@
 import logging
 
 from celery import shared_task
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,29 @@ def process_qc_pass(self, return_id: str):
         except Exception as inv_err:
             logger.warning("Could not restock for return %s: %s", return_id, inv_err)
 
-        # 3. Mark as refunded
+        # 3. Increment OrderLineItem.returned_quantity so the Gate-1 return
+        # quantity validator correctly blocks repeat-returns beyond ordered qty.
+        try:
+            from django.db import transaction
+            from django.db.models import F
+            from apps.nexus_orders.models import OrderLineItem
+
+            with transaction.atomic():
+                for rli in ret.line_items.filter(is_deleted=False).select_related('order_line_item'):
+                    if rli.order_line_item_id and rli.quantity > 0:
+                        OrderLineItem.objects.filter(
+                            pk=rli.order_line_item_id,
+                        ).update(
+                            returned_quantity=F('returned_quantity') + rli.quantity,
+                            updated_at=timezone.now(),
+                        )
+        except Exception as inc_err:
+            logger.exception(
+                "Could not increment returned_quantity for return %s: %s",
+                return_id, inc_err,
+            )
+
+        # 4. Mark as refunded
         ret.status = 'REFUNDED'
         ret.save(update_fields=['status', 'updated_at'])
 

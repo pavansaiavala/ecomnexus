@@ -58,6 +58,22 @@ class Invoice(NexusBaseModel):
     is_cancelled = models.BooleanField(default=False)
     reverse_charge = models.BooleanField(default=False)
     tax_exempt = models.BooleanField(default=False)
+
+    # Payment state (minimal — full invoice state machine is Phase 2+ work)
+    amount_paid_paise = models.BigIntegerField(default=0)
+    paid_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    payment_status = models.CharField(
+        max_length=20,
+        choices=[
+            ('UNPAID', 'Unpaid'),
+            ('PARTIALLY_PAID', 'Partially Paid'),
+            ('PAID', 'Paid'),
+            ('OVERDUE', 'Overdue'),
+            ('WRITTEN_OFF', 'Written Off'),
+        ],
+        default='UNPAID',
+        db_index=True,
+    )
     composition_rate = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True
     )

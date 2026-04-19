@@ -43,9 +43,9 @@ class TaxRuleViewSet(viewsets.ModelViewSet):
 
 class InvoiceViewSet(viewsets.ModelViewSet):
     serializer_class = InvoiceSerializer
-    filterset_fields = ['is_cancelled']
+    filterset_fields = ['is_cancelled', 'payment_status']
     search_fields = ['number', 'gstin_buyer']
-    ordering_fields = ['created_at', 'grand_total_paise']
+    ordering_fields = ['created_at', 'grand_total_paise', 'paid_at']
     http_method_names = ['get', 'post', 'patch', 'head', 'options']
 
     def get_permissions(self):
@@ -58,6 +58,50 @@ class InvoiceViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='mark-paid')
+    def mark_paid(self, request, pk=None):
+        """POST /api/finance/invoices/:id/mark-paid/ — record manual payment."""
+        from django.utils import timezone
+        invoice = self.get_object()
+        if invoice.is_cancelled:
+            return Response(
+                {'error': {'code': 'INVOICE_CANCELLED', 'message': 'Cannot mark a cancelled invoice as paid.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        amount = int(request.data.get('amount_paise') or invoice.grand_total_paise)
+        if amount <= 0:
+            return Response(
+                {'error': {'code': 'INVALID_AMOUNT', 'message': 'amount_paise must be positive.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        invoice.amount_paid_paise = min(amount, invoice.grand_total_paise)
+        if invoice.amount_paid_paise >= invoice.grand_total_paise:
+            invoice.payment_status = 'PAID'
+            invoice.paid_at = timezone.now()
+        else:
+            invoice.payment_status = 'PARTIALLY_PAID'
+        invoice.save(update_fields=['amount_paid_paise', 'payment_status', 'paid_at', 'updated_at'])
+        return Response(InvoiceSerializer(invoice).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='cancel')
+    def cancel_invoice(self, request, pk=None):
+        """POST /api/finance/invoices/:id/cancel/ — mark invoice cancelled with reason."""
+        invoice = self.get_object()
+        if invoice.is_cancelled:
+            return Response(
+                {'error': {'code': 'ALREADY_CANCELLED', 'message': 'Invoice already cancelled.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response(
+                {'error': {'code': 'REASON_REQUIRED', 'message': 'Cancellation reason is required.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        invoice.is_cancelled = True
+        invoice.save(update_fields=['is_cancelled', 'updated_at'])
+        return Response(InvoiceSerializer(invoice).data, status=status.HTTP_200_OK)
 
 
 class CarrierReconciliationViewSet(viewsets.ModelViewSet):
