@@ -134,15 +134,32 @@ def generate_invoice(self, order_id: str, tenant_id: str):
         line_items_data = []
 
         for item in order.line_items.filter(is_deleted=False):
-            tax_rate = _get_tax_rate(tenant, item.hsn_code)
+            # Try the new Tax Engine v2 first. If it returns a TaxQuote we use
+            # it; otherwise fall through to the legacy _get_tax_rate path.
+            cgst = sgst = igst = 0
+            tax_rate = 0
+            quote = _compute_tax_via_new_engine(tenant, order, item)
+            if quote is not None:
+                for comp in quote.components:
+                    if comp.name == 'CGST':
+                        cgst = comp.amount_paise
+                    elif comp.name == 'SGST':
+                        sgst = comp.amount_paise
+                    elif comp.name == 'IGST':
+                        igst = comp.amount_paise
+                # Derive effective rate for reporting (cgst+sgst OR igst)
+                tax_rate = sum(int(c.rate_percent) for c in quote.components
+                               if c.name in ('CGST', 'IGST'))
 
-            if order.is_interstate:
-                igst = int(item.line_total_paise * tax_rate / 100)
-                cgst = sgst = 0
-            else:
-                cgst = int(item.line_total_paise * tax_rate / 200)
-                sgst = cgst
-                igst = 0
+            if quote is None:
+                # Legacy fallback — keeps invoicing working for tenants
+                # without seeded GSTRule rows yet
+                tax_rate = _get_tax_rate(tenant, item.hsn_code)
+                if order.is_interstate:
+                    igst = int(item.line_total_paise * tax_rate / 100)
+                else:
+                    cgst = int(item.line_total_paise * tax_rate / 200)
+                    sgst = cgst
 
             total_cgst += cgst
             total_sgst += sgst
@@ -159,6 +176,7 @@ def generate_invoice(self, order_id: str, tenant_id: str):
                 'cgst': cgst,
                 'sgst': sgst,
                 'igst': igst,
+                'tax_source': 'NEW_ENGINE' if quote is not None else 'LEGACY',
             })
 
         buyer_gstin = ''
@@ -241,6 +259,71 @@ def _get_tax_rate(tenant, hsn_code: str) -> int:
     except Exception:
         pass
     return 18
+
+
+def _compute_tax_via_new_engine(tenant, order, line_item):
+    """
+    Use the Tax Engine v2 to compute tax for one OrderLineItem.
+    Returns a TaxQuote on success, None to signal "fall back to legacy".
+
+    Failures (classification error, no GSTRule, missing HSN) return None
+    and a warning is logged — the caller then uses the legacy path.
+    """
+    try:
+        from apps.nexus_finance.tax_engine import (
+            classify_transaction, compute_tax, resolve_gst_rule,
+        )
+    except Exception:
+        return None
+
+    if not getattr(line_item, 'hsn_code', ''):
+        return None
+
+    # Build seller profile from tenant + order (minimal shape — the
+    # classifier uses getattr fallbacks for anything missing)
+    class _Profile:
+        pass
+    seller = _Profile()
+    seller.country = 'IN'
+    seller.state_code = (order.seller_state_code or '').upper() or None
+    seller.is_composition = False
+    seller.export_under_lut = True
+
+    buyer = _Profile()
+    shipping = order.shipping_address if isinstance(order.shipping_address, dict) else {}
+    buyer.country = (shipping.get('country') or 'IN').upper()
+    buyer.state_code = (order.buyer_state_code or shipping.get('state') or '').upper() or None
+    buyer.gstin = shipping.get('gstin') or ''
+    buyer.is_gst_registered = bool(buyer.gstin)
+    buyer.is_sez = False
+    buyer.vat_number = ''
+    buyer.is_vat_registered = False
+
+    try:
+        txn_type = classify_transaction(seller, buyer, line_item)
+    except Exception:
+        return None
+
+    rule = resolve_gst_rule(
+        tenant=tenant,
+        hsn=line_item.hsn_code,
+        transaction_type=txn_type,
+        state_code=seller.state_code,
+    )
+    if rule is None:
+        return None
+
+    try:
+        return compute_tax(
+            taxable_paise=int(line_item.line_total_paise or 0),
+            hsn=line_item.hsn_code,
+            transaction_type=txn_type,
+            rule=rule,
+            confidence=float(getattr(rule, 'confidence', 1.0)),
+        )
+    except Exception:
+        logger.exception('Tax Engine v2 failed for line %s; falling back', line_item.id)
+        return None
 
 
 def _generate_invoice_pdf(invoice, order, line_items_data: list) -> bytes:

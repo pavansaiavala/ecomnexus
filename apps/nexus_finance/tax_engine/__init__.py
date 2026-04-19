@@ -9,9 +9,11 @@ Entry points:
 from .computer import compute_tax, TaxQuote, TaxComponent
 from .transaction_type import classify_transaction, TransactionType
 from .hsn_classifier import HSNClassifier, HSNResult
+from .resolver import resolve_gst_rule
 
 __all__ = [
     'compute_tax', 'TaxQuote', 'TaxComponent',
     'classify_transaction', 'TransactionType',
     'HSNClassifier', 'HSNResult',
+    'resolve_gst_rule',
 ]

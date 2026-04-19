@@ -237,7 +237,8 @@ def run_inference(task_type: str, system_prompt: str, user_input: str,
                   image_urls: list[str] | None = None,
                   provider_override: str | None = None,
                   model_override: str | None = None,
-                  skip_redaction: bool = False) -> InferenceResult:
+                  skip_redaction: bool = False,
+                  tenant=None) -> InferenceResult:
     """
     Main entry point. Routes to the correct provider based on task_type.
     Supports manual override and multimodal image inputs.
@@ -258,6 +259,21 @@ def run_inference(task_type: str, system_prompt: str, user_input: str,
         provider = provider_override
     if model_override:
         model = model_override
+
+    # Per-tenant AI budget check — fail fast if cap hit
+    if tenant is not None:
+        try:
+            from apps.nexus_zeron.services.budget import check_budget, AIBudgetExceeded
+            check_budget(tenant)
+        except AIBudgetExceeded as exc:
+            return InferenceResult(
+                output={}, provider=provider, model=model,
+                tokens_in=0, tokens_out=0, latency_ms=0,
+                success=False, error=f'AI_BUDGET_EXCEEDED: {exc}',
+            )
+        except Exception:
+            # Budget-check failure must not block inference
+            pass
 
     caller = PROVIDER_CALLERS.get(provider)
     if not caller:
