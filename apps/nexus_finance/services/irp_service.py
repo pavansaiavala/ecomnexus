@@ -124,7 +124,10 @@ class IRPService:
     # ------------------------------------------------------------------
 
     def _get_tenant_turnover_paise(self) -> int:
-        """Reads annual_turnover_paise from TenantSettings or Tenant model."""
+        """
+        Returns tenant annual turnover in paise.
+        Priority: TenantSettings key → Tenant.annual_turnover_paise attribute → trailing 12m invoices.
+        """
         try:
             from apps.nexus_core.models import TenantSettings
             turnover = TenantSettings.get(self.tenant, 'annual_turnover_paise', 0)
@@ -133,9 +136,24 @@ class IRPService:
         except Exception:
             pass
 
-        # Fallback: check if tenant has direct attribute
-        if hasattr(self.tenant, 'annual_turnover_paise'):
-            return int(self.tenant.annual_turnover_paise or 0)
+        if hasattr(self.tenant, 'annual_turnover_paise') and self.tenant.annual_turnover_paise:
+            return int(self.tenant.annual_turnover_paise)
+
+        # Fallback: compute from trailing 12 months of issued/paid invoices
+        try:
+            from datetime import timedelta
+            from django.db.models import Sum
+            from django.utils import timezone
+            from apps.nexus_finance.models import Invoice
+            cutoff = timezone.now() - timedelta(days=365)
+            total = Invoice.objects.filter(
+                tenant=self.tenant,
+                issue_date__gte=cutoff,
+                status__in=['ISSUED', 'PAID'],
+            ).aggregate(total=Sum('grand_total_paise'))['total'] or 0
+            return int(total)
+        except Exception:
+            pass
 
         return 0
 

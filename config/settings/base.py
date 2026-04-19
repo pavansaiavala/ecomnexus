@@ -183,6 +183,8 @@ REST_FRAMEWORK = {
         'password_reset': '5/hour',
         'search': '60/min',
         'order_create': '100/min',
+        'product_create': '30/min',
+        'customer_create': '60/min',
         'webhook_inbound': '1000/min',
         'default': '600/min',
     },

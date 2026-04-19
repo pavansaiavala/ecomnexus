@@ -134,6 +134,36 @@ class ReturnCreateSerializer(serializers.Serializer):
 
         max_refundable = order.total_paid_paise - order.total_refunded_paise
 
+        # Validate per-line-item return quantities
+        for item in data.get('line_items', []):
+            line_id = item.get('order_line_item_id')
+            qty_to_return = int(item.get('quantity', 1))
+
+            if qty_to_return < 1:
+                raise serializers.ValidationError({
+                    'line_items': f'Return quantity must be at least 1 (got {qty_to_return}).'
+                })
+
+            if line_id:
+                try:
+                    from apps.nexus_orders.models import OrderLineItem
+                    line = OrderLineItem.objects.get(id=line_id, order=order)
+                except OrderLineItem.DoesNotExist:
+                    raise serializers.ValidationError({
+                        'line_items': f'Order line {line_id} not found on this order.'
+                    })
+
+                already_returned = line.returned_quantity or 0
+                available = line.quantity - line.cancelled_quantity - already_returned
+                if qty_to_return > available:
+                    raise serializers.ValidationError({
+                        'line_items': (
+                            f'Cannot return {qty_to_return} units of {line.sku}. '
+                            f'Ordered {line.quantity}, cancelled {line.cancelled_quantity}, '
+                            f'already returned {already_returned}, available: {available}.'
+                        )
+                    })
+
         refund_amount = data.get('refund_amount_paise')
 
         if refund_amount is None and data.get('line_items'):

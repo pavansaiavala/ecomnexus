@@ -19,9 +19,15 @@ from .serializers import (
 
 class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
+    throttle_scope = 'product_create'
     filterset_fields = ['status', 'category', 'brand', 'is_custom_product']
     search_fields = ['sku', 'name', 'brand']
     ordering_fields = ['name', 'created_at', 'sku']
+
+    def get_throttles(self):
+        if self.action == 'create':
+            return super().get_throttles()
+        return []
 
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):

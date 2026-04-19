@@ -133,6 +133,14 @@ class Warehouse(NexusBaseModel):
     lng = models.FloatField()
     address = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    is_accepting_orders = models.BooleanField(
+        default=True,
+        help_text='If False, new orders are not routed here; existing orders continue.'
+    )
+    priority = models.IntegerField(
+        default=100,
+        help_text='Lower number = higher priority when multiple warehouses can fulfill.'
+    )
 
     class Meta:
         app_label = 'nexus_wms'

@@ -15,9 +15,15 @@ from .serializers import (
 
 class CustomerViewSet(viewsets.ModelViewSet):
     serializer_class = CustomerSerializer
+    throttle_scope = 'customer_create'
     filterset_fields = ['rfm_segment', 'source_channel']
     search_fields = ['phone', 'email', 'name']
     ordering_fields = ['name', 'created_at', 'lifetime_value', 'last_order_at']
+
+    def get_throttles(self):
+        if self.action == 'create':
+            return super().get_throttles()
+        return []
 
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'lookup'):
