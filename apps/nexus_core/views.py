@@ -399,6 +399,17 @@ class UserViewSet(viewsets.ModelViewSet):
         old_role = user.role
         user.role = new_role
         user.save(update_fields=['role', 'updated_at'])
+
+        # Revoke the affected user's sessions so they re-authenticate
+        # with the new role. Without this, their JWT keeps stale
+        # permission claims until the token naturally expires.
+        sessions_revoked = False
+        try:
+            AuthService.revoke_all_sessions(user, reason='ROLE_CHANGE')
+            sessions_revoked = True
+        except Exception:
+            pass
+
         AuditService.log(
             tenant=request.nexus_tenant,
             user=request.user,
@@ -409,10 +420,14 @@ class UserViewSet(viewsets.ModelViewSet):
             resource_type='User',
             resource_label=user.email,
             before_json={'role': old_role},
-            after_json={'role': new_role},
+            after_json={'role': new_role, 'sessions_revoked': sessions_revoked},
             ip_address=AuditService.get_ip(request),
         )
-        return Response({'status': 'role updated', 'role': new_role})
+        return Response({
+            'status': 'role updated',
+            'role': new_role,
+            'sessions_revoked': sessions_revoked,
+        })
 
 
 class TenantSettingsViewSet(viewsets.ModelViewSet):
@@ -990,17 +1005,21 @@ class MFAEnrolView(APIView):
 
         cache.delete(f'mfa_pending:{request.user.id}')
 
+        # Revoke all other sessions — enabling MFA should force a fresh
+        # login on every device so the new factor is actually exercised.
+        AuthService.revoke_all_sessions(request.user, reason='MFA_ENABLED')
+
         AuditLog.objects.create(
             tenant=request.nexus_tenant,
             user=request.user,
             action='UPDATE',
             model_name='User',
             object_id=str(request.user.pk),
-            after_json={'mfa_enabled': True},
+            after_json={'mfa_enabled': True, 'other_sessions_revoked': True},
         )
 
         return Response({
-            'message': 'MFA enabled successfully.',
+            'message': 'MFA enabled successfully. Other active sessions have been revoked.',
             'backup_codes': result,
             'warning': 'Save these backup codes securely. Each can only be used once and they will not be shown again.',
         })
@@ -1023,13 +1042,17 @@ class MFADisableView(APIView):
 
         MFAService.disable_mfa(request.user)
 
+        # Invalidate all other sessions — disabling MFA is a security-sensitive
+        # event; force re-login everywhere else to confirm it was intentional.
+        AuthService.revoke_all_sessions(request.user, reason='MFA_DISABLED')
+
         AuditLog.objects.create(
             tenant=request.nexus_tenant,
             user=request.user,
             action='UPDATE',
             model_name='User',
             object_id=str(request.user.pk),
-            after_json={'mfa_enabled': False},
+            after_json={'mfa_enabled': False, 'other_sessions_revoked': True},
         )
 
         return Response({'message': 'MFA disabled successfully.'})

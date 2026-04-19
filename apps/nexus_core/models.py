@@ -1488,3 +1488,69 @@ class AIDecisionLog(NexusBaseModel):
 
     def __str__(self):
         return f'{self.feature}@{self.model} conf={self.confidence}'
+
+
+# ──────────────────────────────────────────────────────────────────
+# ConsentRecord — immutable consent ledger for DPDPA/GDPR
+# ──────────────────────────────────────────────────────────────────
+
+
+class ConsentRecord(NexusBaseModel):
+    """
+    Append-only ledger of consent grants and revocations.
+
+    Every user interaction that modifies consent state (accept cookies,
+    tick "receive marketing emails", revoke WhatsApp transactional,
+    execute a DSAR erasure) writes a row. The latest row per
+    (tenant, subject_type, subject_id, purpose) is the current state.
+
+    Never update or delete — amending consent means writing a new row.
+    """
+    ACTION_CHOICES = [
+        ('GRANTED', 'Granted'),
+        ('REVOKED', 'Revoked'),
+    ]
+
+    subject_type = models.CharField(
+        max_length=30,
+        help_text="'customer' | 'user' | 'vendor' | 'anonymous'",
+        db_index=True,
+    )
+    subject_id = models.CharField(
+        max_length=128,
+        help_text='UUID or hashed phone/email for the consenting entity',
+        db_index=True,
+    )
+    purpose = models.CharField(
+        max_length=50,
+        help_text="e.g. 'marketing' | 'analytics' | 'whatsapp_transactional' | 'data_erasure'",
+        db_index=True,
+    )
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    ip = models.CharField(max_length=64, blank=True)
+    user_agent = models.CharField(max_length=500, blank=True)
+    version = models.CharField(max_length=40, blank=True, help_text='ToS/privacy-policy version')
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['tenant', 'subject_type', 'subject_id', 'purpose', '-created_at']),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Append-only: disallow updates once the row exists
+        if self.pk and ConsentRecord.objects.filter(pk=self.pk).exists():
+            raise IntegrityError(
+                'ConsentRecord is append-only; write a new row instead of updating.'
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise IntegrityError('ConsentRecord rows cannot be deleted (append-only ledger).')
+
+    def soft_delete(self, user=None):
+        raise IntegrityError('ConsentRecord rows cannot be soft-deleted.')
+
+    def __str__(self):
+        return f'{self.subject_type}:{self.subject_id} {self.purpose} → {self.action}'

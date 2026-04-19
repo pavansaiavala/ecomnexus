@@ -85,43 +85,74 @@ def consume_event_bus(self, tenant_id: str):
 
             matching_rules = [r for r in active_rules if r.trigger_event == event_type]
 
+            # Causation-chain depth — each workflow-emitted event should
+            # carry `causation_depth` in its payload so downstream
+            # executions see a growing value. Root events have depth=0.
+            causation_depth = int(payload.get('causation_depth') or 0)
+
             for rule in matching_rules:
                 start_ms = int(time.time() * 1000)
                 conditions_passed = False
                 skip_reason = ''
                 results = []
                 had_failures = False
+                guard_tripped = False
 
+                # Loop + runaway guard — BEFORE condition eval so we don't
+                # burn cycles on a tripped flow.
                 try:
-                    conditions_passed = ConditionEvaluator.evaluate(
-                        conditions=rule.conditions,
-                        condition_logic=rule.condition_logic,
-                        payload=payload,
+                    from apps.nexus_core.services.workflow_guard import (
+                        check_before_execute, WorkflowGuardTripped,
+                    )
+                    check_before_execute(
+                        tenant_id=str(tenant.pk),
+                        rule_id=str(rule.pk),
+                        entity_type=entity_type,
+                        entity_id=str(entity_id or ''),
+                        causation_depth=causation_depth,
+                    )
+                except Exception as guard_err:
+                    # Treat any guard trip as a skip — both WorkflowGuardTripped
+                    # and unexpected errors: better to skip than loop forever.
+                    reason_str = getattr(guard_err, 'reason', str(guard_err)[:100])
+                    skip_reason = f'GUARD: {reason_str}'
+                    guard_tripped = True
+                    logger.warning(
+                        'Workflow guard tripped: rule=%s entity=%s:%s reason=%s',
+                        rule.pk, entity_type, entity_id, reason_str,
                     )
 
-                    if conditions_passed:
-                        results = ActionDispatcher.dispatch(
-                            entity_type=entity_type,
-                            entity_id=entity_id,
-                            entity=None,  # Would need to fetch entity in real impl
-                            actions=rule.actions,
-                            tenant=tenant,
-                            event_payload=payload,
+                if not guard_tripped:
+                    try:
+                        conditions_passed = ConditionEvaluator.evaluate(
+                            conditions=rule.conditions,
+                            condition_logic=rule.condition_logic,
+                            payload=payload,
                         )
-                        had_failures = any(r['status'] == 'FAILED' for r in results)
 
-                        rule.execution_count += 1
-                        rule.last_triggered_at = timezone.now()
-                        rule.save(update_fields=['execution_count', 'last_triggered_at'])
-                    else:
-                        skip_reason = 'Conditions not met'
+                        if conditions_passed:
+                            results = ActionDispatcher.dispatch(
+                                entity_type=entity_type,
+                                entity_id=entity_id,
+                                entity=None,  # Would need to fetch entity in real impl
+                                actions=rule.actions,
+                                tenant=tenant,
+                                event_payload=payload,
+                            )
+                            had_failures = any(r['status'] == 'FAILED' for r in results)
 
-                except Exception as exc:
-                    logger.exception(
-                        'Error evaluating rule %s for event %s:%s',
-                        rule.id, event_type, entity_id,
-                    )
-                    skip_reason = f'Exception: {str(exc)[:200]}'
+                            rule.execution_count += 1
+                            rule.last_triggered_at = timezone.now()
+                            rule.save(update_fields=['execution_count', 'last_triggered_at'])
+                        else:
+                            skip_reason = 'Conditions not met'
+
+                    except Exception as exc:
+                        logger.exception(
+                            'Error evaluating rule %s for event %s:%s',
+                            rule.id, event_type, entity_id,
+                        )
+                        skip_reason = f'Exception: {str(exc)[:200]}'
 
                 finally:
                     duration_ms = int(time.time() * 1000) - start_ms

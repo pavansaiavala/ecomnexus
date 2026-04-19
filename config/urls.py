@@ -9,6 +9,7 @@ urlpatterns = [
     path('api/health/sentry-test/', SentryTestView.as_view(), name='sentry-test'),
     path('django-admin/', admin.site.urls),
     path('api/auth/', include('apps.nexus_core.auth_urls')),
+    path('api/compliance/', include('apps.nexus_core.compliance.urls')),
     path('api/', include('apps.nexus_core.urls')),
     path('api/', include('apps.nexus_products.urls')),
     path('api/', include('apps.nexus_customers.urls')),
