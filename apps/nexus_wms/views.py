@@ -131,7 +131,93 @@ class CycleCountViewSet(viewsets.ModelViewSet):
         return CycleCount.objects.filter(tenant=self.request.nexus_tenant)
 
     def perform_create(self, serializer):
-        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
+            initiated_by=self.request.user,
+        )
+
+    @action(detail=True, methods=['post'], url_path='submit')
+    def submit(self, request, pk=None):
+        """
+        POST /api/wms/cycle-counts/:id/submit/
+        Body: { counts: [{sku, expected, counted, notes?}] }
+
+        Records counted values against expected, writes discrepancies to
+        discrepancies_json, and flips status to COMPLETED. If any row has
+        counted != expected, a StockAdjustment is posted via StockService
+        for the delta so the inventory ledger stays consistent.
+        """
+        from django.utils import timezone as _tz
+        cc = self.get_object()
+        if cc.status == 'COMPLETED':
+            return Response(
+                {'error': {'code': 'ALREADY_COMPLETED', 'message': 'CycleCount already completed.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        counts = request.data.get('counts') or []
+        if not isinstance(counts, list) or not counts:
+            return Response(
+                {'error': {'code': 'COUNTS_REQUIRED', 'message': 'counts must be a non-empty list.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        discrepancies = []
+        adjustments = []
+        for row in counts:
+            sku = (row.get('sku') or '').strip()
+            try:
+                expected = int(row.get('expected') or 0)
+                counted = int(row.get('counted') or 0)
+            except (TypeError, ValueError):
+                continue
+            delta = counted - expected
+            if delta != 0:
+                discrepancies.append({
+                    'sku': sku,
+                    'expected': expected,
+                    'counted': counted,
+                    'delta': delta,
+                    'notes': (row.get('notes') or '')[:200],
+                })
+
+                # Post a stock ledger adjustment for the delta (best-effort)
+                try:
+                    from apps.nexus_inventory.services.stock_service import StockService
+                    from apps.nexus_products.models import Product
+                    product = Product.objects.filter(
+                        tenant=request.nexus_tenant, sku=sku,
+                    ).first()
+                    if product:
+                        entry = StockService.adjust_stock(
+                            tenant=request.nexus_tenant,
+                            product=product,
+                            variant=None,
+                            warehouse_id=cc.warehouse or 'DEFAULT',
+                            qty_delta=delta,
+                            reason=f'CycleCount {cc.pk}',
+                            performed_by=request.user,
+                        )
+                        adjustments.append({'sku': sku, 'entry_id': str(entry.id)})
+                except Exception as exc:  # pragma: no cover
+                    adjustments.append({'sku': sku, 'error': str(exc)[:200]})
+
+        cc.discrepancies_json = discrepancies
+        cc.status = 'COMPLETED'
+        cc.completed_at = _tz.now()
+        cc.save(update_fields=['discrepancies_json', 'status', 'completed_at', 'updated_at'])
+
+        return Response(
+            {
+                'id': str(cc.id),
+                'status': cc.status,
+                'discrepancy_count': len(discrepancies),
+                'discrepancies': discrepancies,
+                'adjustments': adjustments,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 # ── Phase 6 ViewSets ──────────────────────────────────────────────────────

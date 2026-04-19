@@ -265,3 +265,11 @@
 {"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_orders/tasks.py","timestamp":1776627135430,"sessionId":null}
 {"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_payments/tasks.py","timestamp":1776627555497,"sessionId":null}
 {"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_payments/tasks.py","timestamp":1776627603381,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_inventory/serializers.py","timestamp":1776627887536,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/frontend/src/pages/Inventory.tsx","timestamp":1776627942448,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_inventory/serializers.py","timestamp":1776627958933,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_inventory/serializers.py","timestamp":1776628004113,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_wms/views.py","timestamp":1776628070331,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_core/ai_decisions/redaction.py","timestamp":1776628144241,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_zeron/services/router.py","timestamp":1776628192329,"sessionId":null}
+{"type":"edit","file":"/Users/saketh/Shield/EcomNexus/nexus/apps/nexus_zeron/services/budget.py","timestamp":1776628233192,"sessionId":null}

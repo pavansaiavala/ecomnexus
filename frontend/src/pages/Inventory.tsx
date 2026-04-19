@@ -224,10 +224,10 @@ function ReorderRuleModal({ onClose, onDone }: { onClose: () => void; onDone: ()
     }
     setSaving(true);
     try {
-      await post('/reorder-rules/', { 
+      await api.inventory.createReorderRule({
         sku: form.sku,
         reorder_point: Number(form.reorder_point),
-        reorder_quantity: Number(form.reorder_quantity),
+        reorder_qty: Number(form.reorder_quantity),
         lead_time_days: form.lead_time_days ? Number(form.lead_time_days) : null,
         supplier: form.supplier || null,
         is_active: form.is_active,

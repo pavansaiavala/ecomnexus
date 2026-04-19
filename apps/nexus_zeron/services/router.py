@@ -236,10 +236,21 @@ PROVIDER_CALLERS = {
 def run_inference(task_type: str, system_prompt: str, user_input: str,
                   image_urls: list[str] | None = None,
                   provider_override: str | None = None,
-                  model_override: str | None = None) -> InferenceResult:
+                  model_override: str | None = None,
+                  skip_redaction: bool = False) -> InferenceResult:
     """
     Main entry point. Routes to the correct provider based on task_type.
     Supports manual override and multimodal image inputs.
+
+    PII redaction:
+    By default, user_input is passed through `redact()` from
+    apps.nexus_core.ai_decisions.redaction before it ever reaches the
+    provider. Callers that pre-redact (or need raw input for a specific
+    reason — e.g., a customer-facing transactional draft the user asked
+    the model to write) can pass skip_redaction=True.
+
+    System prompts are NOT redacted (they are tenant-controlled, not user-
+    controlled PII).
     """
     provider, model = get_route(task_type)
 
@@ -256,5 +267,16 @@ def run_inference(task_type: str, system_prompt: str, user_input: str,
             success=False, error=f"Unknown provider: {provider}",
         )
 
+    # Redact PII from user input before sending to any provider (except local Ollama
+    # which is tenant-VPC-resident; even there we redact for consistent logs).
+    safe_input = user_input
+    if not skip_redaction:
+        try:
+            from apps.nexus_core.ai_decisions.redaction import redact
+            safe_input = redact(user_input)
+        except Exception:
+            # Redaction must never block inference; fall through with original
+            safe_input = user_input
+
     # All callers updated to accept image_urls
-    return caller(model, system_prompt, user_input, image_urls=image_urls)
+    return caller(model, system_prompt, safe_input, image_urls=image_urls)
