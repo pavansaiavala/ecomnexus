@@ -45,6 +45,7 @@ SHARED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'corsheaders',
+    'csp',
     'drf_spectacular',
     'django_filters',
     'mptt',
@@ -71,6 +72,7 @@ SHARED_APPS = [
     'apps.nexus_returns',
     'apps.nexus_fast_commerce',
     'apps.nexus_vendors',
+    'apps.nexus_promotions',
     'django_celery_beat',
 ]
 
@@ -99,6 +101,7 @@ TENANT_APPS = [
     'apps.nexus_returns',
     'apps.nexus_fast_commerce',
     'apps.nexus_vendors',
+    'apps.nexus_promotions',
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -108,9 +111,12 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 MIDDLEWARE = [
     'django_tenants.middleware.main.TenantMainMiddleware',
     'apps.nexus_core.middleware.NexusTenantMiddleware',
+    'apps.nexus_core.middleware.XSSQueryStringMiddleware',
+    'apps.nexus_core.middleware.idempotency.IdempotencyMiddleware',
     'apps.nexus_core.middleware.ApiUsageLoggingMiddleware',
     'apps.nexus_core.services.rate_limit_middleware.RateLimitMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'csp.middleware.CSPMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -169,6 +175,18 @@ REST_FRAMEWORK = {
         'rest_framework.filters.OrderingFilter',
     ],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '10/min',
+        'password_reset': '5/hour',
+        'search': '60/min',
+        'order_create': '100/min',
+        'webhook_inbound': '1000/min',
+        'default': '600/min',
+    },
+    'EXCEPTION_HANDLER': 'apps.nexus_core.utils.exception_handler.nexus_exception_handler',
 }
 
 SIMPLE_JWT = {
@@ -289,11 +307,6 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_customers.tasks.recompute_all_segments',
         'schedule': crontab(hour=2, minute=15),
     },
-    # Phase 13: Engagement — expire loyalty points daily at 03:00
-    'expire-loyalty-points': {
-        'task': 'apps.nexus_engagement.tasks.expire_all_tenant_loyalty_points',
-        'schedule': crontab(hour=3, minute=0),
-    },
     # Phase 11: Marketplace — check channel health every 5 minutes
     'check-channel-health': {
         'task': 'apps.nexus_marketplace.tasks.check_channel_health',
@@ -308,6 +321,26 @@ CELERY_BEAT_SCHEDULE = {
     'schedule-reports': {
         'task': 'apps.nexus_finance.tasks.schedule_reports',
         'schedule': crontab(minute='*/15'),
+    },
+    # Promotions — expire coupons past valid_until every hour
+    'expire-coupons': {
+        'task': 'apps.nexus_promotions.tasks.expire_coupons',
+        'schedule': crontab(minute=0),  # every hour at :00
+    },
+    # Engagement — expire loyalty points daily at 02:00
+    'expire-loyalty-points': {
+        'task': 'apps.nexus_engagement.tasks.expire_all_tenant_loyalty_points',
+        'schedule': crontab(hour=2, minute=0),
+    },
+    # Engagement — review loyalty tiers daily at 03:00
+    'review-loyalty-tiers': {
+        'task': 'apps.nexus_engagement.tasks.review_all_tenant_loyalty_tiers',
+        'schedule': crontab(hour=3, minute=0),
+    },
+    # B2B Finance — consolidate B2B invoices on 1st of each month at 04:00
+    'consolidate-b2b-invoices': {
+        'task': 'apps.nexus_b2b.tasks.consolidate_all_tenant_b2b_invoices',
+        'schedule': crontab(day_of_month=1, hour=4, minute=0),
     },
 }
 
@@ -349,11 +382,49 @@ MINIO_SECRET_KEY    = config('MINIO_SECRET_KEY',     default='')
 MINIO_BUCKET_NAME   = config('MINIO_BUCKET_NAME',    default='nexus-files')
 
 # --- CORS ---
+# SEC-043: Never use wildcard — always an explicit list from environment
 CORS_ALLOW_ALL_ORIGINS = False
-CORS_ALLOWED_ORIGINS = config(
-    'CORS_ALLOWED_ORIGINS',
-    default='http://localhost:3000,http://localhost:8000',
-).split(',')
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in config(
+        'CORS_ALLOWED_ORIGINS',
+        default='http://localhost:3000,http://localhost:8000',
+    ).split(',')
+    if o.strip()
+]
+CORS_ALLOW_CREDENTIALS = True
+
+# --- Security headers (SEC-043, SEC-044) ---
+SECURE_BROWSER_XSS_FILTER = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_HSTS_SECONDS = 31536000          # 1 year
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+
+# --- Cookie security (SEC-041) ---
+SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Strict'
+CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = False  # Must be readable by JS for CSRF token submission
+CSRF_COOKIE_SAMESITE = 'Strict'
+
+# --- Content Security Policy (django-csp) ---
+CSP_DEFAULT_SRC = ("'self'",)
+CSP_SCRIPT_SRC = ("'self'",)
+CSP_STYLE_SRC = ("'self'", "'unsafe-inline'")   # for styled-components / inline styles
+CSP_IMG_SRC = ("'self'", 'data:', 'https:')
+CSP_FONT_SRC = ("'self'", 'https:')
+CSP_CONNECT_SRC = ("'self'",)
+CSP_FRAME_ANCESTORS = ("'none'",)
+
+# --- Upload size limits ---
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10 MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10 MB
 
 # --- DRF Spectacular ---
 SPECTACULAR_SETTINGS = {

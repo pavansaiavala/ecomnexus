@@ -1,11 +1,81 @@
 import logging
+import urllib.parse
 
 from django.core.cache import cache
+from django.http import HttpResponse
 from django.utils.deprecation import MiddlewareMixin
 
 from .managers import clear_current_tenant, get_current_tenant, set_current_tenant
 
 logger = logging.getLogger(__name__)
+
+# Patterns that indicate XSS injection attempts in query strings
+XSS_QUERY_PATTERNS = ('<script', 'javascript:', 'onerror=', 'onload=', 'onmouseover=')
+
+
+class XSSQueryStringMiddleware:
+    """
+    Rejects requests whose query strings contain known XSS injection patterns.
+    Logs each rejection as a SecurityAlert (SEC-003).
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        raw_query = request.META.get('QUERY_STRING', '')
+        # Decode percent-encoding for reliable pattern matching
+        decoded_query = urllib.parse.unquote_plus(raw_query).lower()
+
+        for pattern in XSS_QUERY_PATTERNS:
+            if pattern in decoded_query:
+                self._log_security_alert(request, raw_query, pattern)
+                return HttpResponse(
+                    '{"error": {"code": "INVALID_REQUEST", "message": "Suspicious query string rejected."}}',
+                    content_type='application/json',
+                    status=400,
+                )
+
+        return self.get_response(request)
+
+    @staticmethod
+    def _log_security_alert(request, raw_query: str, matched_pattern: str):
+        logger.warning(
+            "XSS query string blocked | pattern=%s | path=%s | ip=%s | query=%s",
+            matched_pattern,
+            request.path,
+            XSSQueryStringMiddleware._get_ip(request),
+            raw_query[:500],
+        )
+        try:
+            from apps.nexus_core.models import SecurityAlert
+            tenant = getattr(request, 'nexus_tenant', None)
+            user = getattr(request, 'user', None)
+            if user and not user.is_authenticated:
+                user = None
+            SecurityAlert.objects.create(
+                tenant=tenant,
+                alert_type='UNKNOWN',
+                severity='HIGH',
+                source_ip=XSSQueryStringMiddleware._get_ip(request),
+                user=user,
+                details={
+                    'path': request.path,
+                    'matched_pattern': matched_pattern,
+                    'raw_query': raw_query[:500],
+                    'description': 'XSS pattern in query string',
+                },
+            )
+        except Exception:
+            # Never let alert logging crash the middleware
+            logger.exception("Failed to create SecurityAlert for XSS query block")
+
+    @staticmethod
+    def _get_ip(request) -> str:
+        x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+        if x_forwarded:
+            return x_forwarded.split(',')[0].strip()
+        return request.META.get('REMOTE_ADDR', '')
 
 TENANT_CACHE_TTL = 300  # 5 minutes
 
@@ -108,4 +178,10 @@ class ApiUsageLoggingMiddleware:
 
 
 # Re-exported from .managers: get_current_tenant, set_current_tenant, clear_current_tenant
-__all__ = ['NexusTenantMiddleware', 'ApiUsageLoggingMiddleware', 'get_current_tenant', 'set_current_tenant']
+__all__ = [
+    'NexusTenantMiddleware',
+    'ApiUsageLoggingMiddleware',
+    'XSSQueryStringMiddleware',
+    'get_current_tenant',
+    'set_current_tenant',
+]

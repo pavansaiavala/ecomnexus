@@ -19,22 +19,29 @@ class AuthService:
     PERMISSION_CACHE_TTL = 300      # 5 minutes
 
     @classmethod
-    def authenticate(cls, email: str, password: str, ip_address: str = '', tenant=None):
+    def authenticate(cls, email: str, password: str, ip_address: str = '',
+                     tenant=None, user_agent: str = ''):
         """
         Authenticate user credentials. Implements:
         - Account lock check (locked_until field on User)
+        - Tenant active check (TENANT_SUSPENDED when tenant.is_active is False)
         - Redis failed-login counter with brute-force detection
-        - Successful login: reset fail counter, update last_login_at
+        - Successful login: reset fail counter, update last_login_at, write LOGIN AuditLog
         - Failed login: increment Redis counter, lock account at threshold,
-          create SecurityAlert on lock
+          write LOGIN_FAILED AuditLog, create SecurityAlert + ACCOUNT_LOCKED AuditLog on lock
 
         Returns: (user, error_message)
           - (user_obj, None) on success
           - (None, 'ACCOUNT_LOCKED') if locked
           - (None, 'INVALID_CREDENTIALS') if wrong password
           - (None, 'ACCOUNT_INACTIVE') if user.is_active = False
+          - (None, 'TENANT_SUSPENDED') if tenant.is_active = False
         """
-        from apps.nexus_core.models import SecurityAlert, User
+        from apps.nexus_core.models import AuditLog, SecurityAlert, User
+
+        # Check tenant active before anything else
+        if tenant is not None and not tenant.is_active:
+            return None, 'TENANT_SUSPENDED'
 
         # Attempt user lookup
         try:
@@ -42,6 +49,10 @@ class AuthService:
         except User.DoesNotExist:
             # Don't reveal whether email exists — uniform error
             cls._increment_fail_counter(email, tenant)
+            cls._write_failed_login_audit(
+                email=email, tenant=tenant,
+                ip_address=ip_address, user_agent=user_agent,
+            )
             return None, 'INVALID_CREDENTIALS'
 
         # Check account lock (DB-level)
@@ -55,8 +66,34 @@ class AuthService:
         # Verify password
         if not user.check_password(password):
             fail_count = cls._increment_fail_counter(email, tenant, user=user)
-            if fail_count >= cls.MAX_FAILED_ATTEMPTS:
+            just_locked = fail_count >= cls.MAX_FAILED_ATTEMPTS
+            if just_locked:
                 cls._lock_account(user, tenant, ip_address)
+                # AuditLog: ACCOUNT_LOCKED
+                if tenant:
+                    try:
+                        AuditLog.objects.create(
+                            tenant=tenant,
+                            user=user,
+                            action='ACCOUNT_LOCKED',
+                            log_type='security',
+                            model_name='User',
+                            object_id=str(user.pk),
+                            actor_name=user.full_name or user.email,
+                            actor_role=user.role,
+                            actor_email=email,
+                            resource_type='User',
+                            resource_label=user.email,
+                            ip_address=ip_address or None,
+                            user_agent=user_agent[:500] if user_agent else '',
+                        )
+                    except Exception:
+                        pass
+            cls._write_failed_login_audit(
+                email=email, tenant=tenant,
+                ip_address=ip_address, user_agent=user_agent,
+                user=user,
+            )
             return None, 'INVALID_CREDENTIALS'
 
         # Success — reset counters
@@ -66,7 +103,55 @@ class AuthService:
         user.last_login_at = timezone.now()
         user.save(update_fields=['failed_login_count', 'last_login_at', 'updated_at'])
 
+        # AuditLog: LOGIN
+        if tenant:
+            try:
+                AuditLog.objects.create(
+                    tenant=tenant,
+                    user=user,
+                    action='LOGIN',
+                    log_type='auth',
+                    model_name='User',
+                    object_id=str(user.pk),
+                    actor_name=user.full_name or user.email,
+                    actor_role=user.role,
+                    actor_email=email,
+                    resource_type='User',
+                    resource_label=user.email,
+                    ip_address=ip_address or None,
+                    user_agent=user_agent[:500] if user_agent else '',
+                )
+            except Exception:
+                pass
+
         return user, None
+
+    @classmethod
+    def _write_failed_login_audit(cls, email: str, tenant, ip_address: str,
+                                  user_agent: str, user=None):
+        """Write a LOGIN_FAILED AuditLog entry. Never raises."""
+        if not tenant:
+            return
+        try:
+            from apps.nexus_core.models import AuditLog
+            AuditLog.objects.create(
+                tenant=tenant,
+                user=user,
+                action='LOGIN_FAILED',
+                log_type='auth',
+                model_name='User',
+                object_id=str(user.pk) if user else '',
+                actor_name=user.full_name if user else '',
+                actor_role=getattr(user, 'role', '') if user else '',
+                actor_email=email,
+                resource_type='User',
+                resource_label=email,
+                ip_address=ip_address or None,
+                user_agent=user_agent[:500] if user_agent else '',
+                error_message='Invalid credentials',
+            )
+        except Exception:
+            pass
 
     @classmethod
     def _increment_fail_counter(cls, email: str, tenant, user=None) -> int:
@@ -93,7 +178,7 @@ class AuthService:
                 tenant=tenant,
                 user=user,
                 alert_type='BRUTE_FORCE',
-                severity='HIGH',
+                severity='MEDIUM',
                 source_ip=ip_address or None,
                 details={
                     'email': user.email,

@@ -14,9 +14,19 @@ class LoyaltyProgram(NexusBaseModel):
     )
     tiers_json = models.JSONField(
         default=list,
-        help_text='List of {name, min_points, benefits} dicts',
+        help_text='List of {name, min_points, min_order_value_12m_paise, benefits} dicts',
     )
     is_active = models.BooleanField(default=True)
+    # ENG-005: point expiry
+    expiry_months = models.IntegerField(
+        default=12,
+        help_text='Months after which earned points expire (0 = never)',
+    )
+    # ENG-025: minimum points for a single redemption
+    min_redemption = models.IntegerField(
+        default=100,
+        help_text='Minimum points required to redeem in one transaction',
+    )
 
     class Meta:
         app_label = 'nexus_engagement'
@@ -66,6 +76,11 @@ class LoyaltyTransaction(NexusBaseModel):
     type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     order_id = models.UUIDField(null=True, blank=True, db_index=True)
     reference = models.CharField(max_length=255, blank=True)
+    # ENG-005: expiry tracking
+    expires_at = models.DateTimeField(
+        null=True, blank=True, db_index=True,
+        help_text='Populated for EARN transactions; null = no expiry',
+    )
 
     class Meta:
         app_label = 'nexus_engagement'
@@ -74,6 +89,32 @@ class LoyaltyTransaction(NexusBaseModel):
     def __str__(self):
         sign = '+' if self.type in ('EARN', 'BONUS') else '-'
         return f"{sign}{self.points} pts ({self.type})"
+
+
+# ─── Loyalty Tier Change Log (ENG-004) ──────────────────────
+
+class LoyaltyTierChange(NexusBaseModel):
+    """Immutable log of every tier upgrade/downgrade per customer."""
+
+    customer = models.ForeignKey(
+        'nexus_customers.Customer', on_delete=models.CASCADE,
+        related_name='tier_changes',
+    )
+    from_tier = models.CharField(max_length=50, blank=True)
+    to_tier = models.CharField(max_length=50, blank=True)
+    reason = models.CharField(
+        max_length=50,
+        choices=[('UPGRADE', 'Upgrade'), ('DOWNGRADE', 'Downgrade'), ('INITIAL', 'Initial')],
+        default='UPGRADE',
+    )
+    trailing_12m_order_value_paise = models.BigIntegerField(default=0)
+
+    class Meta:
+        app_label = 'nexus_engagement'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.customer} {self.from_tier or 'None'} → {self.to_tier or 'None'} ({self.reason})"
 
 
 # ─── Campaigns ──────────────────────────────────────────────

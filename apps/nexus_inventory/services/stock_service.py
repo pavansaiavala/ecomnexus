@@ -339,6 +339,120 @@ class StockService:
             performed_by=performed_by,
         )
 
+    # ── Atomic warehouse-to-warehouse transfer ────────────────────────────────
+
+    @classmethod
+    @transaction.atomic
+    def transfer_between_warehouses(
+        cls,
+        tenant,
+        product,
+        variant,
+        from_warehouse_id: str,
+        to_warehouse_id: str,
+        qty: int,
+        reference_id: str,
+        notes: str = '',
+        performed_by=None,
+    ) -> tuple:
+        """
+        Atomically transfer stock from one warehouse to another.
+
+        Closes: INV-007 (non-atomic transfer legs)
+
+        Both the OUTBOUND_TRANSFER leg and the INBOUND_TRANSFER leg are
+        written inside a single transaction.atomic() block.  SELECT FOR UPDATE
+        is held on both StockBalance rows for the duration of the transaction
+        to prevent concurrent double-transfers.
+
+        If either leg raises (e.g. InsufficientStockError), the ENTIRE
+        transaction rolls back — neither warehouse's balance changes.
+
+        Returns (outbound_ledger_entry, inbound_ledger_entry).
+        """
+        from apps.nexus_inventory.models import StockBalance, StockLedger
+
+        if qty <= 0:
+            raise StockError(f'Transfer qty must be positive, got {qty}')
+
+        if from_warehouse_id == to_warehouse_id:
+            raise StockError('Source and destination warehouse must differ')
+
+        # Lock both balance rows in a deterministic order to avoid deadlocks.
+        # We sort by warehouse_id string so concurrent transfers always lock
+        # in the same order.
+        warehouse_ids_sorted = sorted([from_warehouse_id, to_warehouse_id])
+
+        # Acquire SELECT FOR UPDATE on both rows (or create them).
+        balances = {}
+        for wh_id in warehouse_ids_sorted:
+            balance, _ = StockBalance.objects.select_for_update().get_or_create(
+                tenant=tenant,
+                product=product,
+                variant=variant,
+                warehouse_id=wh_id,
+                defaults={
+                    'qty_on_hand': 0,
+                    'qty_reserved': 0,
+                    'qty_incoming': 0,
+                    'qty_quarantine': 0,
+                },
+            )
+            balances[wh_id] = balance
+
+        from_balance = balances[from_warehouse_id]
+        to_balance = balances[to_warehouse_id]
+
+        # Validate source has enough stock
+        if from_balance.qty_on_hand < qty:
+            raise InsufficientStockError(
+                f'Insufficient stock to transfer: {product.sku} @ {from_warehouse_id}. '
+                f'on_hand={from_balance.qty_on_hand}, requested={qty}'
+            )
+
+        # ── Leg 1: debit source warehouse ────────────────────────────────────
+        from_balance.qty_on_hand -= qty
+        from_balance.save(update_fields=['qty_on_hand', 'updated_at'])
+
+        outbound_entry = StockLedger.objects.create(
+            tenant=tenant,
+            product=product,
+            variant=variant,
+            warehouse_id=from_warehouse_id,
+            movement_type='OUTBOUND_TRANSFER',
+            qty_delta=-qty,
+            balance_after=from_balance.qty_on_hand,
+            reference_type='TRANSFER',
+            reference_id=str(reference_id),
+            notes=notes or f'Transfer to {to_warehouse_id}',
+            created_by=performed_by,
+        )
+
+        # ── Leg 2: credit destination warehouse ──────────────────────────────
+        to_balance.qty_on_hand += qty
+        to_balance.save(update_fields=['qty_on_hand', 'updated_at'])
+
+        inbound_entry = StockLedger.objects.create(
+            tenant=tenant,
+            product=product,
+            variant=variant,
+            warehouse_id=to_warehouse_id,
+            movement_type='INBOUND_TRANSFER',
+            qty_delta=qty,
+            balance_after=to_balance.qty_on_hand,
+            reference_type='TRANSFER',
+            reference_id=str(reference_id),
+            notes=notes or f'Transfer from {from_warehouse_id}',
+            created_by=performed_by,
+        )
+
+        logger.info(
+            'Atomic transfer complete: %s qty=%d %s → %s ref=%s',
+            product.sku, qty, from_warehouse_id, to_warehouse_id, reference_id,
+        )
+
+        return outbound_entry, inbound_entry
+
     @classmethod
     def get_balance(cls, tenant, product, variant, warehouse_id: str) -> dict:
         """Return current balance dict for a SKU+warehouse. O(1) lookup."""

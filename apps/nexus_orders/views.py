@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.nexus_core.models import Tenant
-from apps.nexus_core.permissions import IsNexusAuthenticated
+from apps.nexus_core.permissions import IsNexusAuthenticated, TenantScopedMixin
 from apps.nexus_orders.models import (
     CancellationReason,
     Order,
@@ -37,8 +37,9 @@ from apps.nexus_orders.services.status_engine import InvalidStatusTransition
 logger = logging.getLogger(__name__)
 
 
-class OrderViewSet(viewsets.ModelViewSet):
+class OrderViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     permission_classes = [IsNexusAuthenticated]
+    throttle_scope = 'order_create'
     filterset_fields = ['status', 'channel', 'payment_method',
                         'payment_status', 'is_cod', 'fulfilment_type']
     search_fields = ['order_number', 'customer__phone',
@@ -47,22 +48,24 @@ class OrderViewSet(viewsets.ModelViewSet):
     ordering = ['-created_at']
 
     def get_queryset(self):
-        qs = Order.objects.self_ship()
+        tenant = getattr(self.request, 'nexus_tenant', None)
+        if tenant is None:
+            return Order.objects.none()
         # Filter by view type
         view_param = self.request.query_params.get('view', 'all')
         if view_param == 'ongoing':
-            return Order.objects.ongoing()
+            return Order.objects.ongoing().filter(tenant=tenant)
         elif view_param == 'dispatch':
-            return Order.objects.pending_dispatch()
+            return Order.objects.pending_dispatch().filter(tenant=tenant)
         elif view_param == 'transit':
-            return Order.objects.in_transit()
+            return Order.objects.in_transit().filter(tenant=tenant)
         elif view_param == 'completed':
-            return Order.objects.completed()
+            return Order.objects.completed().filter(tenant=tenant)
         elif view_param == 'high_risk':
-            return Order.objects.high_risk()
+            return Order.objects.high_risk().filter(tenant=tenant)
         elif view_param == 'cod':
-            return Order.objects.cod_orders()
-        return qs
+            return Order.objects.cod_orders().filter(tenant=tenant)
+        return Order.objects.self_ship().filter(tenant=tenant)
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -471,9 +474,9 @@ class CancellationPolicyViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return CancellationPolicy.objects.filter(
-            tenant=self.request.tenant,
+            tenant=self.request.nexus_tenant,
             is_deleted=False
         )
 
     def perform_create(self, serializer):
-        serializer.save(tenant=self.request.tenant, created_by=self.request.user)
+        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)

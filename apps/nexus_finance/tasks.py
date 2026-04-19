@@ -6,6 +6,84 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
+@shared_task(bind=True, max_retries=5)
+def retry_irn_submission(self, tenant_id: str, invoice_id: str):
+    """
+    Celery retry task: re-submit an invoice to GSTN IRP after failure.
+    Triggered by IRPService._queue_retry() when IRP call fails.
+    """
+    try:
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_finance.models import Invoice
+        from apps.nexus_finance.services.irp_service import IRPService
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        invoice = Invoice.objects.get(id=invoice_id, tenant=tenant)
+
+        if invoice.irn:
+            logger.info("IRN already exists for invoice %s — skipping retry", invoice_id)
+            return
+
+        svc = IRPService(tenant=tenant)
+        result = svc.submit_invoice(invoice)
+
+        if result.success:
+            logger.info("IRN retry succeeded for invoice %s: %s", invoice_id, result.irn)
+        else:
+            logger.warning("IRN retry failed for invoice %s: %s", invoice_id, result.error_message)
+            raise ValueError(result.error_message)
+
+    except Exception as exc:
+        logger.exception("retry_irn_submission failed for invoice %s: %s", invoice_id, exc)
+        raise self.retry(exc=exc, countdown=300 * (self.request.retries + 1))
+
+
+@shared_task(bind=True, max_retries=3)
+def generate_ewaybill(self, tenant_id: str, shipment_id: str, invoice_id: str):
+    """
+    Celery task: generate e-waybill for an interstate shipment > ₹50,000.
+    """
+    try:
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_finance.models import Invoice
+        from apps.nexus_logistics.models import Shipment
+        from apps.nexus_finance.services.ewaybill_service import EWaybillService
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        shipment = Shipment.objects.get(id=shipment_id, tenant=tenant)
+        invoice = Invoice.objects.get(id=invoice_id, tenant=tenant)
+
+        if shipment.ewb_number:
+            logger.info("EWB already generated for shipment %s — skipping", shipment_id)
+            return
+
+        svc = EWaybillService(tenant=tenant)
+
+        if not svc.is_required(shipment.order, invoice):
+            shipment.ewb_status = 'NOT_REQUIRED'
+            shipment.save(update_fields=['ewb_status', 'updated_at'])
+            logger.info("EWB not required for shipment %s", shipment_id)
+            return
+
+        result = svc.generate_ewb(shipment, shipment.order, invoice)
+
+        if result.success:
+            logger.info("EWB generated for shipment %s: %s", shipment_id, result.ewb_number)
+        else:
+            logger.warning("EWB generation failed for shipment %s: %s", shipment_id, result.error_message)
+            raise ValueError(result.error_message)
+
+    except Exception as exc:
+        logger.exception("generate_ewaybill failed for shipment %s: %s", shipment_id, exc)
+        raise self.retry(exc=exc, countdown=120)
+
+
 @shared_task(bind=True, max_retries=3)
 def generate_invoice(self, order_id: str, tenant_id: str):
     """
@@ -116,6 +194,22 @@ def generate_invoice(self, order_id: str, tenant_id: str):
             logger.error("Invoice PDF generation failed for %s: %s", invoice_number, pdf_exc)
 
         logger.info("Invoice %s created for order %s", invoice_number, order.order_number)
+
+        # Submit to GSTN IRP for e-invoice (FIN-008)
+        try:
+            from apps.nexus_finance.services.irp_service import IRPService
+            irp_svc = IRPService(tenant=tenant)
+            if irp_svc.is_applicable():
+                irp_result = irp_svc.submit_invoice(invoice)
+                if irp_result.success:
+                    logger.info("IRN generated for invoice %s: %s", invoice_number, irp_result.irn)
+                else:
+                    logger.warning("IRP submission failed for %s: %s", invoice_number, irp_result.error_message)
+            else:
+                # Mark as not applicable
+                Invoice.objects.filter(pk=invoice.pk).update(irn_status='NOT_APPLICABLE')
+        except Exception as irp_exc:
+            logger.error("IRP integration error for invoice %s: %s", invoice_number, irp_exc)
 
         # After: invoice.save()
         # Wire in ERP sync (try-import guarded)

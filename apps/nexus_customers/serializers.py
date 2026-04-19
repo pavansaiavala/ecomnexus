@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.nexus_core.utils.sanitizer import sanitize_plain
+
 from .models import Customer, CustomerAddress, CustomerSegment
 
 
@@ -29,6 +31,9 @@ class CustomerSerializer(serializers.ModelSerializer):
             'id', 'tenant', 'rfm_score', 'rfm_segment', 'lifetime_value',
             'first_order_at', 'last_order_at', 'created_at', 'updated_at',
         ]
+
+    def validate_name(self, value):
+        return sanitize_plain(value)
 
 
 class CustomerListSerializer(serializers.ModelSerializer):

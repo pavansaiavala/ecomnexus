@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.nexus_core.utils.sanitizer import sanitize_plain
+
 from apps.nexus_orders.models import (
     BulkOperation,
     Order,
@@ -71,6 +73,9 @@ class OrderNoteSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderNote
         fields = ['id', 'note', 'is_pinned', 'added_by', 'created_at', 'updated_at']
+
+    def validate_note(self, value):
+        return sanitize_plain(value)
 
     def get_added_by(self, obj):
         if obj.added_by:
@@ -144,6 +149,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             'cancelled_at', 'tags', 'custom_fields', 'source_metadata',
             'line_items', 'status_history', 'notes',
             'available_transitions',
+            'version',
             'created_at', 'updated_at',
         ]
 
@@ -174,12 +180,118 @@ class OrderDetailSerializer(serializers.ModelSerializer):
 
 
 class OrderLineItemInputSerializer(serializers.Serializer):
+    """
+    Input serializer for a single order line.
+
+    Price integrity (ORDER-SEC-006)
+    --------------------------------
+    The client MAY send unit_price_paise.  We always look up the canonical price
+    from the catalog (variant.price or product.selling_price_paise / price) and
+    validate the client value is within ±1 paise.
+
+    Exception: if override_reason is provided AND the request user has role
+    OPS_MANAGER, SUPER_ADMIN, or OWNER, the override is accepted and an
+    AuditLog(action='PRICE_OVERRIDE') entry is written.  CSR / lower roles are
+    rejected with 403.
+    """
     product_id = serializers.UUIDField()
     variant_id = serializers.UUIDField(required=False, allow_null=True)
     quantity = serializers.IntegerField(min_value=1)
-    unit_price_paise = serializers.IntegerField(min_value=0)
+    unit_price_paise = serializers.IntegerField(required=False, min_value=0)
     line_discount_paise = serializers.IntegerField(required=False, default=0)
     custom_spec = serializers.DictField(required=False, default=dict)
+    override_reason = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        default='',
+        help_text='OPS_MANAGER+ may override catalog price by providing a reason.',
+    )
+
+    # Roles that are allowed to override catalog price
+    PRICE_OVERRIDE_ROLES = {'OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'}
+
+    def _get_catalog_price(self, product, variant) -> int:
+        """Return the authoritative catalog price in paise."""
+        if variant is not None:
+            # ProductVariant stores price in paise as `price`
+            return int(variant.price)
+        # Product may have selling_price_paise or price_paise; fall back gracefully
+        for attr in ('selling_price_paise', 'price_paise', 'price'):
+            val = getattr(product, attr, None)
+            if val is not None:
+                return int(val)
+        raise serializers.ValidationError(
+            {'unit_price_paise': 'Cannot determine catalog price for this product.'}
+        )
+
+    def validate(self, data):
+        request = self.context.get('request')
+
+        # Look up product/variant to get catalog price
+        from apps.nexus_products.models import Product, ProductVariant
+        tenant = request.tenant if request else None
+
+        try:
+            product_qs = Product.objects.filter(id=data['product_id'])
+            if tenant:
+                product_qs = product_qs.filter(tenant=tenant)
+            product = product_qs.get()
+        except Product.DoesNotExist:
+            raise serializers.ValidationError(
+                {'product_id': 'Product not found.'}
+            )
+
+        variant = None
+        variant_id = data.get('variant_id')
+        if variant_id:
+            try:
+                variant = ProductVariant.objects.get(id=variant_id, product=product)
+            except ProductVariant.DoesNotExist:
+                raise serializers.ValidationError(
+                    {'variant_id': 'Variant not found for this product.'}
+                )
+
+        catalog_price = self._get_catalog_price(product, variant)
+
+        client_price = data.get('unit_price_paise')
+
+        if client_price is None:
+            # Client didn't send price — use catalog price
+            data['unit_price_paise'] = catalog_price
+        elif abs(client_price - catalog_price) <= 1:
+            # Within tolerance — use catalog price as canonical value
+            data['unit_price_paise'] = catalog_price
+        else:
+            # Price mismatch — check for valid override
+            override_reason = (data.get('override_reason') or '').strip()
+            user = request.user if request else None
+            user_role = getattr(user, 'role', '') if user else ''
+
+            if override_reason and user_role in self.PRICE_OVERRIDE_ROLES:
+                # Authorised override — keep client price, schedule audit log
+                # (written in OrderCreateSerializer.create after order exists)
+                data['_price_override'] = {
+                    'catalog_price': catalog_price,
+                    'override_price': client_price,
+                    'override_reason': override_reason,
+                    'user': user,
+                }
+            elif override_reason and user_role not in self.PRICE_OVERRIDE_ROLES:
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied(
+                    'You do not have permission to override the catalog price. '
+                    'OPS_MANAGER role or above is required.'
+                )
+            else:
+                raise serializers.ValidationError(
+                    {'unit_price_paise': 'Price mismatch with catalog.'}
+                )
+
+        # Store product/variant on data for use by OrderCreateSerializer
+        data['_product'] = product
+        data['_variant'] = variant
+        return data
 
 
 class OrderCreateSerializer(serializers.Serializer):
@@ -205,25 +317,344 @@ class OrderCreateSerializer(serializers.Serializer):
     operator_notes = serializers.CharField(required=False, allow_blank=True)
     tags = serializers.ListField(child=serializers.CharField(), required=False, default=list)
 
+    # ── Coupon/promotion fields (ORDER-009) ──────────────────────────────
+    coupon_code = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        max_length=50,
+        help_text='Single coupon code to apply at checkout.',
+    )
+    applied_coupons = serializers.ListField(
+        child=serializers.CharField(max_length=50),
+        required=False,
+        default=list,
+        help_text='Multiple stackable coupon codes (applied in priority order).',
+    )
+
+    # ── Loyalty redemption (ENG-025) ─────────────────────────────────────
+    redeem_points = serializers.IntegerField(
+        required=False,
+        default=0,
+        min_value=0,
+        help_text=(
+            'Loyalty points to redeem at checkout. '
+            'Must be >= program.min_redemption and <= customer balance. '
+            'Discount = redeem_points * program.redemption_rate_paise_per_point.'
+        ),
+    )
+
+    def validate_operator_notes(self, value):
+        return sanitize_plain(value)
+
     def validate_checkout_token(self, value):
         if not value or len(value) < 10:
             raise serializers.ValidationError("Invalid checkout token format.")
         return value
 
     def validate(self, data):
+        import logging
+        logger = logging.getLogger(__name__)
+
         if not data.get('items'):
             raise serializers.ValidationError({"items": "At least one item is required."})
+
+        # ── Server-side grand_total computation (ORDER-SEC-006) ──────────────
+        # Never trust a client-sent grand_total_paise.
+        items = data.get('items', [])
+        shipping_paise = data.get('shipping_paise', 0) or 0
+        tax_paise = data.get('tax_paise', 0) or 0
+        discount_paise = data.get('discount_paise', 0) or 0
+        coupon_discount_paise = data.get('coupon_discount_paise', 0) or 0
+        cod_charge_paise = data.get('cod_charge_paise', 0) or 0
+        gift_wrap_paise = data.get('gift_wrap_paise', 0) or 0
+
+        server_subtotal = sum(
+            item['unit_price_paise'] * item['quantity'] - item.get('line_discount_paise', 0)
+            for item in items
+        )
+        server_grand_total = (
+            server_subtotal
+            + shipping_paise
+            + tax_paise
+            - discount_paise
+            - coupon_discount_paise
+            + cod_charge_paise
+            + gift_wrap_paise
+        )
+
+        client_grand_total = data.get('grand_total_paise')
+        if client_grand_total is not None and client_grand_total != server_grand_total:
+            logger.warning(
+                'Client sent grand_total_paise=%s but server computed %s — '
+                'using server value.',
+                client_grand_total,
+                server_grand_total,
+            )
+
+        # Always store server-computed totals
+        data['_server_subtotal_paise'] = server_subtotal
+        data['grand_total_paise'] = server_grand_total
         return data
 
+    def _apply_coupons(self, tenant, order, customer, validated_data):
+        """
+        Validate coupons against the placed order and record redemptions.
+        Updates order.coupon_discount_paise and order.shipping_paise atomically.
+        """
+        import logging
+        from apps.nexus_promotions.services.promotion_engine import Cart, CartItem, PromotionEngine
+
+        logger = logging.getLogger(__name__)
+
+        coupon_code = validated_data.get('coupon_code', '').strip()
+        applied_coupons = [c.strip() for c in validated_data.get('applied_coupons', []) if c.strip()]
+
+        # Merge single code + list, deduplicate preserving order
+        codes = []
+        if coupon_code:
+            codes.append(coupon_code)
+        for c in applied_coupons:
+            if c not in codes:
+                codes.append(c)
+
+        if not codes:
+            return
+
+        # Build cart representation from the saved order
+        items = [
+            CartItem(
+                product_id=str(li.product_id),
+                variant_id=str(li.variant_id) if li.variant_id else None,
+                quantity=li.quantity,
+                unit_price_paise=li.unit_price_paise,
+                category_ids=[],
+            )
+            for li in order.line_items.filter(is_deleted=False)
+        ]
+        cart = Cart(
+            items=items,
+            subtotal_paise=order.subtotal_paise,
+            shipping_paise=order.shipping_paise,
+            channel=order.channel,
+        )
+
+        engine = PromotionEngine(tenant)
+        total_discount = 0
+        total_shipping_discount = 0
+
+        if len(codes) == 1:
+            result = engine.validate_and_apply(codes[0], cart, customer)
+            if result.valid:
+                total_discount += result.discount_paise
+                total_shipping_discount += result.shipping_discount_paise
+                engine.record_redemption(
+                    coupon_code=result.coupon_code,
+                    customer=customer,
+                    order=order,
+                    discount_paise=result.discount_paise + result.shipping_discount_paise,
+                )
+            else:
+                logger.warning(
+                    'Coupon %s rejected at order creation: %s', codes[0], result.reason
+                )
+        else:
+            results = engine.apply_stackable(codes, cart, customer)
+            for result in results:
+                if result.valid:
+                    total_discount += result.discount_paise
+                    total_shipping_discount += result.shipping_discount_paise
+                    engine.record_redemption(
+                        coupon_code=result.coupon_code,
+                        customer=customer,
+                        order=order,
+                        discount_paise=result.discount_paise + result.shipping_discount_paise,
+                    )
+                else:
+                    logger.warning(
+                        'Stackable coupon %s rejected: %s', result.coupon_code, result.reason
+                    )
+
+        # Apply accumulated discounts to order
+        if total_discount > 0 or total_shipping_discount > 0:
+            order.coupon_discount_paise = total_discount
+            order.shipping_paise = max(0, order.shipping_paise - total_shipping_discount)
+            order.grand_total_paise = (
+                order.subtotal_paise
+                - order.discount_paise
+                - order.coupon_discount_paise
+                + order.shipping_paise
+                + order.tax_paise
+                + order.cod_charge_paise
+                + order.gift_wrap_paise
+            )
+            order.save(update_fields=[
+                'coupon_discount_paise', 'shipping_paise',
+                'grand_total_paise', 'updated_at',
+            ])
+
     def create(self, validated_data):
-        tenant = self.context['request'].tenant
-        return OrderFactory.create_from_payload(
+        request = self.context['request']
+        tenant = request.tenant
+        user = request.user
+
+        # Extract coupon data before passing to OrderFactory
+        coupon_code = validated_data.pop('coupon_code', None)
+        applied_coupons = validated_data.pop('applied_coupons', [])
+        # ENG-025: extract loyalty redemption
+        redeem_points = validated_data.pop('redeem_points', 0) or 0
+
+        # Extract price-override metadata (per item) before passing to factory
+        price_overrides = []
+        for item in validated_data.get('items', []):
+            override = item.pop('_price_override', None)
+            item.pop('_product', None)
+            item.pop('_variant', None)
+            item.pop('override_reason', None)
+            if override:
+                price_overrides.append(override)
+
+        # Strip server-computed helpers
+        validated_data.pop('_server_subtotal_paise', None)
+
+        order = OrderFactory.create_from_payload(
             tenant=tenant,
             payload=validated_data,
             channel=OrderChannel.MANUAL,
             validate_token=True,
-            created_by=self.context['request'].user,
+            created_by=user,
         )
+
+        # Write AuditLog entries for every price override that was allowed
+        if price_overrides:
+            from apps.nexus_core.models import AuditLog
+            for ov in price_overrides:
+                AuditLog.objects.create(
+                    tenant=tenant,
+                    user=ov['user'],
+                    action='PRICE_OVERRIDE',
+                    model_name='OrderLineItem',
+                    object_id=str(order.id),
+                    log_type='financial',
+                    resource_type='Order',
+                    resource_label=order.order_number,
+                    after_json={
+                        'catalog_price_paise': ov['catalog_price'],
+                        'override_price_paise': ov['override_price'],
+                        'override_reason': ov['override_reason'],
+                    },
+                    actor_name=getattr(ov['user'], 'full_name', '') or '',
+                    actor_role=getattr(ov['user'], 'role', ''),
+                )
+
+        # Apply coupon/promotion discounts after order is created
+        if coupon_code or applied_coupons:
+            try:
+                customer = order.customer
+                self._apply_coupons(
+                    tenant=tenant,
+                    order=order,
+                    customer=customer,
+                    validated_data={
+                        'coupon_code': coupon_code or '',
+                        'applied_coupons': applied_coupons,
+                    },
+                )
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    'Coupon application failed for order %s — order still created.',
+                    order.order_number,
+                )
+
+        # ENG-025: apply loyalty points redemption
+        if redeem_points and redeem_points > 0:
+            try:
+                from apps.nexus_engagement.services.loyalty_service import LoyaltyService
+                customer = order.customer
+                discount_paise = LoyaltyService.redeem_points(
+                    tenant=tenant,
+                    customer=customer,
+                    points_to_redeem=redeem_points,
+                    order=order,
+                )
+                if discount_paise > 0:
+                    order.discount_paise = (order.discount_paise or 0) + discount_paise
+                    order.grand_total_paise = max(
+                        0,
+                        order.grand_total_paise - discount_paise,
+                    )
+                    order.save(update_fields=['discount_paise', 'grand_total_paise', 'updated_at'])
+            except ValueError as exc:
+                import logging
+                logging.getLogger(__name__).warning(
+                    'Loyalty redemption failed for order %s: %s — order still created.',
+                    order.order_number, exc,
+                )
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    'Loyalty redemption unexpected error for order %s — order still created.',
+                    order.order_number,
+                )
+
+        return order
+
+
+class OrderUpdateSerializer(serializers.ModelSerializer):
+    """
+    Serializer for partial updates to an Order.
+
+    Optimistic locking:  the client must send `expected_version` matching the
+    current `order.version` field. If another request has already incremented
+    it, return 409 so the client can re-fetch and retry.
+
+    Closes: CHAOS-042
+    """
+
+    expected_version = serializers.IntegerField(
+        write_only=True,
+        help_text='Must match the current order.version value.',
+    )
+
+    class Meta:
+        model = Order
+        fields = [
+            'expected_version',
+            'operator_notes',
+            'tags',
+            'custom_fields',
+            'priority',
+            'warehouse_id',
+            'comm_channel',
+        ]
+
+    def validate(self, data):
+        expected = data.pop('expected_version')
+        instance = self.instance
+        if instance is not None and instance.version != expected:
+            from rest_framework.exceptions import ValidationError as DRFValidationError
+            raise DRFValidationError(
+                {
+                    'error': {
+                        'code': 'VERSION_CONFLICT',
+                        'message': (
+                            f'Order was modified by another request. '
+                            f'Expected version {expected}, current version is {instance.version}. '
+                            f'Re-fetch the order and retry.'
+                        ),
+                        'current_version': instance.version,
+                        'expected_version': expected,
+                    }
+                }
+            )
+        return data
+
+    def update(self, instance, validated_data):
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        return instance
 
 
 class CheckoutAssessSerializer(serializers.Serializer):

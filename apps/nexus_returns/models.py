@@ -112,6 +112,93 @@ class Return(NexusBaseModel):
     def __str__(self):
         return f"Return #{str(self.pk)[:8]} — {self.status}"
 
+    def issue_refund(self, amount_paise: int = None, notes: dict = None):
+        """
+        Trigger the refund flow for this return:
+          Return.issue_refund() → Payment.refund via Celery →
+          provider.refund() → create CreditNote → notify customer
+
+        Closes RET-030.
+        """
+        import logging
+        _logger = logging.getLogger(__name__)
+
+        if self.status not in ('QC_PASSED', 'QC_PASS', 'QC_COMPLETED', 'RECEIVED'):
+            raise ValueError(
+                f'Return {self.pk} is in state {self.status} — '
+                'must be QC_PASSED or RECEIVED to issue refund'
+            )
+
+        # Determine refund amount
+        refund_amount = amount_paise or self.refund_amount_paise
+        if not refund_amount or refund_amount <= 0:
+            raise ValueError('refund_amount_paise must be positive')
+
+        # Locate the associated Payment
+        from apps.nexus_payments.models import Payment, Refund
+        payment = Payment.objects.all_tenants().filter(
+            tenant=self.tenant,
+            order_id=self.order_id,
+            status__in=('CAPTURED', 'PAID'),
+        ).order_by('-created_at').first()
+
+        if not payment:
+            raise ValueError(
+                f'No captured payment found for order {self.order_id}'
+            )
+
+        # Validate refund doesn't exceed invoice
+        try:
+            from apps.nexus_finance.models import Invoice
+            invoice = Invoice.objects.all_tenants().filter(
+                tenant=self.tenant, order_id=self.order_id,
+            ).first()
+            if invoice and refund_amount > invoice.grand_total_paise:
+                raise ValueError(
+                    f'Refund {refund_amount} paise exceeds invoice '
+                    f'{invoice.grand_total_paise} paise — rejected'
+                )
+        except ImportError:
+            pass
+
+        # Check we're not over-refunding the payment
+        existing_refunded = sum(
+            r.amount_paise for r in payment.refunds.filter(
+                status__in=('INITIATED', 'PROCESSING', 'COMPLETED')
+            )
+        )
+        max_refundable = payment.amount_paise - existing_refunded
+        if refund_amount > max_refundable:
+            raise ValueError(
+                f'Refund {refund_amount} exceeds max refundable {max_refundable} paise'
+            )
+
+        # Create Refund record
+        refund = Refund.objects.create(
+            tenant=self.tenant,
+            payment=payment,
+            amount_paise=refund_amount,
+            reason='RETURN',
+            status='INITIATED',
+        )
+
+        # Update Return status
+        self.status = 'REFUND_INITIATED'
+        self.save(update_fields=['status', 'updated_at'])
+
+        # Dispatch async task
+        from apps.nexus_payments.tasks import process_payment_refund
+        process_payment_refund.delay(
+            refund_id=str(refund.id),
+            notes=notes or {'return_id': str(self.pk)},
+        )
+
+        _logger.info(
+            'Return %s: issue_refund dispatched — Refund %s, amount %s paise',
+            self.pk, refund.id, refund_amount,
+        )
+        return refund
+
 
 class ReturnLineItem(NexusBaseModel):
     """Which items from the order are being returned."""

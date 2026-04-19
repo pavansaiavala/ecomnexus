@@ -397,6 +397,8 @@ class AuditLog(models.Model):
         ('WEBHOOK_DELETED', 'Webhook Endpoint Deleted'),
         ('EXPORT_CREATED', 'Audit Log Export'),
         ('SECURITY_AI_QUERIED', 'Security AI Panel Queried'),
+        # PROMPT-02: price override audit trail
+        ('PRICE_OVERRIDE', 'Price Override on Order Line'),
     ]
 
     LOG_TYPE_CHOICES = [
@@ -454,6 +456,10 @@ class AuditLog(models.Model):
     error_message = models.TextField(
         blank=True,
         help_text='Failure reason for error-type events',
+    )
+    actor_email = models.EmailField(
+        blank=True,
+        help_text='Email submitted during the auth attempt — populated for LOGIN_FAILED even when the email does not match a real user',
     )
 
     created_at = models.DateTimeField(auto_now_add=True)

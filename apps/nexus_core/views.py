@@ -36,6 +36,8 @@ from .permissions import (
     IsOwnerOrSuperAdmin,
     IsSettingsAdmin,
     IsSuperAdmin,
+    ROLE_HIERARCHY,
+    validate_scopes_for_role,
 )
 from .serializers import (
     ApiKeyCreateSerializer,
@@ -132,7 +134,110 @@ class HealthCheckView(APIView):
 
 
 class NexusTokenObtainPairView(TokenObtainPairView):
+    """
+    Override the default JWT login view to route ALL authentication through
+    AuthService.authenticate(), which enforces lockout, tenant suspension,
+    inactive-user checks, and emits AuditLog entries on every attempt.
+
+    Error responses:
+      429  ACCOUNT_LOCKED     — too many failed attempts
+      403  ACCOUNT_INACTIVE   — user.is_active = False
+      403  TENANT_SUSPENDED   — tenant.is_active = False
+      401  INVALID_CREDENTIALS — bad email/password (generic, no email-existence leak)
+    """
+
     serializer_class = NexusTokenObtainPairSerializer
+    # SEC-081: enforce 10/min rate limit via DRF ScopedRateThrottle
+    throttle_scope = 'login'
+
+    def post(self, request, *args, **kwargs):
+        from django.conf import settings as django_settings
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        email = request.data.get('email', '').strip().lower()
+        password = request.data.get('password', '')
+        ip_address = AuthService._get_client_ip(request)
+        user_agent = request.META.get('HTTP_USER_AGENT', '')
+
+        # Resolve tenant from request (set by TenantMainMiddleware or similar)
+        tenant = getattr(request, 'nexus_tenant', None)
+
+        user, error = AuthService.authenticate(
+            email=email,
+            password=password,
+            ip_address=ip_address,
+            tenant=tenant,
+            user_agent=user_agent,
+        )
+
+        if error == 'ACCOUNT_LOCKED':
+            from datetime import timedelta
+            from django.utils import timezone as tz
+            retry_seconds = AuthService.LOCK_DURATION_MINUTES * 60
+            # Try to get precise time from user's locked_until
+            try:
+                from .models import User as UserModel
+                locked_user = UserModel.objects.get(email=email)
+                if locked_user.locked_until:
+                    retry_seconds = max(
+                        0,
+                        int((locked_user.locked_until - tz.now()).total_seconds()),
+                    )
+            except Exception:
+                pass
+            return Response(
+                {
+                    'error': {
+                        'code': 'ACCOUNT_LOCKED',
+                        'message': (
+                            f'Too many failed attempts. '
+                            f'Try again in {AuthService.LOCK_DURATION_MINUTES} minutes.'
+                        ),
+                        'retry_after_seconds': retry_seconds,
+                    }
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        if error == 'ACCOUNT_INACTIVE':
+            return Response(
+                {'error': {'code': 'ACCOUNT_INACTIVE', 'message': 'This account is inactive.'}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if error == 'TENANT_SUSPENDED':
+            return Response(
+                {'error': {'code': 'TENANT_SUSPENDED', 'message': 'This tenant account has been suspended.'}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if error == 'INVALID_CREDENTIALS' or user is None:
+            return Response(
+                {'error': {'code': 'INVALID_CREDENTIALS', 'message': 'Invalid email or password.'}},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        # Authentication succeeded — generate JWT pair
+        refresh = RefreshToken.for_user(user)
+        # Embed custom claims via the serializer's get_token classmethod
+        refresh = NexusTokenObtainPairSerializer.get_token(user)
+        access = refresh.access_token
+
+        # Create session record
+        try:
+            AuthService.create_session(
+                user=user,
+                access_token=str(access),
+                refresh_token=str(refresh),
+                request=request,
+            )
+        except Exception:
+            pass
+
+        return Response(
+            {'access': str(access), 'refresh': str(refresh)},
+            status=status.HTTP_200_OK,
+        )
 
 
 class CurrentUserView(APIView):
@@ -153,6 +258,9 @@ class UserViewSet(viewsets.ModelViewSet):
     serializer_class = UserSerializer
     http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
 
+    # Roles that are permitted to see full user profiles (email, phone, etc.)
+    _FULL_PROFILE_ROLES = {'OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN', 'FINANCE_MANAGER'}
+
     def get_permissions(self):
         if self.action in ('create', 'update', 'partial_update', 'deactivate', 'change_role'):
             return [IsOwnerOrSuperAdmin()]
@@ -162,6 +270,46 @@ class UserViewSet(viewsets.ModelViewSet):
         if getattr(self.request, 'nexus_tenant', None):
             return User.objects.filter(tenant=self.request.nexus_tenant)
         return User.objects.none()
+
+    def _requester_can_see_full_profile(self):
+        """Returns True if the requesting user is OPS_MANAGER or above."""
+        role = getattr(self.request.user, 'role', None)
+        return ROLE_HIERARCHY.get(role, 0) >= 7  # OPS_MANAGER = 7
+
+    def _strip_pii(self, data):
+        """Remove PII fields from serializer data for restricted roles."""
+        if isinstance(data, list):
+            return [self._strip_pii(item) for item in data]
+        restricted = dict(data)
+        for field in ('email', 'phone', 'last_name', 'is_staff', 'is_settings_admin',
+                      'tenant', 'tenant_info', 'created_at', 'updated_at', 'last_login_at'):
+            restricted.pop(field, None)
+        return restricted
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        if not self._requester_can_see_full_profile():
+            # Return only (id, first_name, role) for roles below OPS_MANAGER
+            results = response.data.get('results', response.data)
+            stripped = [
+                {'id': u.get('id'), 'first_name': u.get('first_name'), 'role': u.get('role')}
+                for u in results
+            ]
+            if 'results' in response.data:
+                response.data['results'] = stripped
+            else:
+                response.data = stripped
+        return response
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        if not self._requester_can_see_full_profile():
+            response.data = {
+                'id': response.data.get('id'),
+                'first_name': response.data.get('first_name'),
+                'role': response.data.get('role'),
+            }
+        return response
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant)
@@ -253,10 +401,33 @@ class ApiKeyViewSet(viewsets.ModelViewSet):
         create_serializer = ApiKeyCreateSerializer(data=request.data)
         create_serializer.is_valid(raise_exception=True)
 
+        requested_scopes = create_serializer.validated_data.get('scopes', [])
+        creator_role = request.user.role
+
+        # Validate requested scopes against the creator's role matrix (FINDING-001)
+        disallowed = validate_scopes_for_role(requested_scopes, creator_role)
+        if disallowed:
+            from apps.nexus_core.permissions import SCOPE_ROLE_MATRIX
+            allowed_patterns = SCOPE_ROLE_MATRIX.get(creator_role, [])
+            return Response(
+                {
+                    'error': {
+                        'code': 'SCOPE_NOT_ALLOWED',
+                        'message': (
+                            f'Your role ({creator_role}) is not permitted to create API keys '
+                            f'with these scopes: {disallowed}'
+                        ),
+                        'disallowed_scopes': disallowed,
+                        'allowed_patterns': allowed_patterns,
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         api_key, raw_key = ApiKey.generate(
             tenant=request.nexus_tenant,
             name=create_serializer.validated_data['name'],
-            scopes=create_serializer.validated_data.get('scopes', []),
+            scopes=requested_scopes,
             rate_limit_rpm=create_serializer.validated_data.get('rate_limit_rpm', 100),
             created_by=request.user,
         )
@@ -1177,6 +1348,7 @@ class GlobalSearchView(APIView):
     Full-text search across orders, products, customers, shipments.
     """
     permission_classes = [IsNexusAuthenticated]
+    throttle_scope = 'search'
 
     def get(self, request):
         q     = request.query_params.get('q', '').strip()

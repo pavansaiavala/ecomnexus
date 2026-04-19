@@ -2,7 +2,8 @@
 Celery tasks for engagement automation.
 - Abandoned cart recovery flow
 - Win-back campaigns for inactive customers
-- Loyalty point expiry
+- Loyalty point expiry (ENG-005)
+- Loyalty tier downgrade review (ENG-004)
 - Campaign sending
 """
 
@@ -131,59 +132,266 @@ def _customer_allows_channel(customer, tenant, channel: str, event_type: str) ->
     return pref.is_enabled if pref else True
 
 
+# ── ENG-005: Points Expiration ──────────────────────────────────────────────
+
 @shared_task(bind=True, max_retries=3)
-def expire_loyalty_points(self, tenant_id: str, expiry_days: int = 365):
+def expire_loyalty_points(self, tenant_id: str):
     """
-    Expire loyalty points older than expiry_days.
+    ENG-005: Expire loyalty points whose expires_at <= now.
+    For each unexpired EARN transaction past its expires_at:
+      - Create an EXPIRE transaction to zero it out
+      - Decrement customer.points_balance
+      - Emit loyalty.points.expired workflow event
     Runs via Celery Beat daily.
+    Idempotent: uses reference='expire_txn_{txn.id}' to skip already-expired.
     """
     try:
-        from datetime import timedelta
-
         from apps.nexus_core.models import Tenant
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.services.event_bus import EventBus
         from apps.nexus_engagement.models import CustomerLoyalty, LoyaltyTransaction
 
         tenant = Tenant.objects.get(id=tenant_id)
-        cutoff = timezone.now() - timedelta(days=expiry_days)
+        set_current_tenant(tenant)
+        now = timezone.now()
 
-        # Find EARN transactions older than cutoff that haven't been expired
-        old_earns = LoyaltyTransaction.objects.all_tenants().filter(
-            tenant=tenant, type='EARN', created_at__lt=cutoff,
-        )
+        # Find EARN transactions whose expires_at has passed and have not been expired yet
+        expired_earns = LoyaltyTransaction.objects.filter(
+            tenant=tenant,
+            type='EARN',
+            expires_at__lte=now,
+            expires_at__isnull=False,
+        ).select_related('customer')
 
         expired_count = 0
-        for txn in old_earns:
-            # Check if already expired
-            already_expired = LoyaltyTransaction.objects.all_tenants().filter(
-                tenant=tenant, customer=txn.customer, type='EXPIRE',
-                reference=f'expire_txn_{txn.id}',
+        for txn in expired_earns:
+            ref = f'expire_txn_{txn.id}'
+            already_expired = LoyaltyTransaction.objects.filter(
+                tenant=tenant, customer=txn.customer, type='EXPIRE', reference=ref,
             ).exists()
 
             if already_expired:
                 continue
 
             LoyaltyTransaction.objects.create(
-                tenant=tenant, customer=txn.customer,
-                points=txn.points, type='EXPIRE',
-                reference=f'expire_txn_{txn.id}',
+                tenant=tenant,
+                customer=txn.customer,
+                points=txn.points,
+                type='EXPIRE',
+                reference=ref,
             )
 
             # Update balance
-            loyalty = CustomerLoyalty.objects.all_tenants().filter(
+            loyalty = CustomerLoyalty.objects.filter(
                 tenant=tenant, customer=txn.customer,
             ).first()
             if loyalty:
                 loyalty.points_balance = max(0, loyalty.points_balance - txn.points)
                 loyalty.save(update_fields=['points_balance', 'updated_at'])
 
+            # Emit workflow event
+            EventBus.publish(
+                tenant=tenant,
+                event_type='loyalty.points.expired',
+                entity_type='CustomerLoyalty',
+                entity_id=str(txn.customer_id),
+                payload={
+                    'customer_id': str(txn.customer_id),
+                    'points_expired': txn.points,
+                    'original_earn_txn_id': str(txn.id),
+                    'expired_at': now.isoformat(),
+                },
+            )
             expired_count += 1
 
-        logger.info("Expired %d loyalty transactions for tenant %s", expired_count, tenant.name)
+        logger.info(
+            'expire_loyalty_points: expired %d transactions for tenant %s',
+            expired_count, tenant_id,
+        )
 
     except Exception as exc:
-        logger.exception("Loyalty expiry failed: %s", tenant_id)
+        logger.exception('expire_loyalty_points failed for tenant %s', tenant_id)
         raise self.retry(exc=exc, countdown=300)
 
+
+@shared_task
+def expire_all_tenant_loyalty_points():
+    """Celery Beat wrapper — runs expire_loyalty_points for all active tenants daily."""
+    from apps.nexus_core.models import Tenant
+    for tenant in Tenant.objects.filter(is_active=True):
+        expire_loyalty_points.delay(str(tenant.id))
+
+
+# ── ENG-004: Tier Downgrade Review ─────────────────────────────────────────
+
+@shared_task(bind=True, max_retries=3)
+def review_loyalty_tiers(self, tenant_id: str):
+    """
+    ENG-004: Daily job to review loyalty tiers and downgrade where necessary.
+
+    For each customer with a CustomerLoyalty record:
+      - Sum order grand_total_paise for orders delivered in trailing 12 months
+      - Look up their current tier's min_order_value_12m_paise threshold (from tiers_json)
+      - If trailing spend is below threshold, downgrade to the next appropriate tier
+      - Log LoyaltyTierChange record
+      - Send notification
+      - Emit loyalty.tier.downgraded workflow event
+
+    tiers_json format:
+      [{'name': 'Silver', 'min_points': 100, 'min_order_value_12m_paise': 5000000}, ...]
+    """
+    try:
+        from datetime import timedelta
+        from django.db.models import Sum
+
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_core.managers import set_current_tenant
+        from apps.nexus_core.services.event_bus import EventBus
+        from apps.nexus_engagement.models import (
+            CustomerLoyalty, LoyaltyProgram, LoyaltyTierChange,
+        )
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+
+        program = LoyaltyProgram.objects.filter(tenant=tenant, is_active=True).first()
+        if not program:
+            return
+
+        tiers = sorted(
+            [t for t in (program.tiers_json or []) if t.get('min_points') is not None],
+            key=lambda t: t['min_points'], reverse=True,
+        )
+        if not tiers:
+            return
+
+        trailing_start = timezone.now() - timedelta(days=365)
+
+        loyalties = CustomerLoyalty.objects.filter(
+            tenant=tenant,
+            is_deleted=False,
+        ).select_related('customer')
+
+        downgraded_count = 0
+        for loyalty in loyalties:
+            if not loyalty.tier:
+                continue  # No tier assigned yet — skip
+
+            # Compute trailing 12-month order spend
+            try:
+                from apps.nexus_orders.models import Order, OrderStatus
+                trailing_spend = Order.objects.filter(
+                    tenant=tenant,
+                    customer=loyalty.customer,
+                    status=OrderStatus.DELIVERED,
+                    delivered_at__gte=trailing_start,
+                ).aggregate(total=Sum('grand_total_paise'))['total'] or 0
+            except Exception:
+                trailing_spend = 0
+
+            # Compute correct tier based on trailing spend (use min_order_value_12m_paise)
+            correct_tier = ''
+            for t in tiers:
+                threshold = t.get('min_order_value_12m_paise', 0)
+                if trailing_spend >= threshold:
+                    correct_tier = t.get('name', '')
+                    break
+
+            if correct_tier == loyalty.tier:
+                continue  # No change needed
+
+            # Determine if this is actually a downgrade
+            old_tier_idx = next(
+                (i for i, t in enumerate(tiers) if t.get('name') == loyalty.tier), -1
+            )
+            new_tier_idx = next(
+                (i for i, t in enumerate(tiers) if t.get('name') == correct_tier), len(tiers)
+            )
+            if new_tier_idx <= old_tier_idx:
+                continue  # upgrade — handled by earn_points; skip here
+
+            # Log tier change
+            LoyaltyTierChange.objects.create(
+                tenant=tenant,
+                customer=loyalty.customer,
+                from_tier=loyalty.tier,
+                to_tier=correct_tier,
+                reason='DOWNGRADE',
+                trailing_12m_order_value_paise=trailing_spend,
+            )
+
+            old_tier = loyalty.tier
+            loyalty.tier = correct_tier
+            loyalty.tier_achieved_at = timezone.now()
+            loyalty.save(update_fields=['tier', 'tier_achieved_at', 'updated_at'])
+
+            # Emit workflow event
+            EventBus.publish(
+                tenant=tenant,
+                event_type='loyalty.tier.downgraded',
+                entity_type='CustomerLoyalty',
+                entity_id=str(loyalty.id),
+                payload={
+                    'customer_id': str(loyalty.customer_id),
+                    'from_tier': old_tier,
+                    'to_tier': correct_tier,
+                    'trailing_12m_spend_paise': trailing_spend,
+                },
+            )
+
+            # Send notification (non-blocking)
+            _notify_tier_downgrade(tenant, loyalty.customer, old_tier, correct_tier)
+
+            downgraded_count += 1
+
+        logger.info(
+            'review_loyalty_tiers: %d customers downgraded for tenant %s',
+            downgraded_count, tenant_id,
+        )
+
+    except Exception as exc:
+        logger.exception('review_loyalty_tiers failed for tenant %s', tenant_id)
+        raise self.retry(exc=exc, countdown=300)
+
+
+@shared_task
+def review_all_tenant_loyalty_tiers():
+    """Celery Beat wrapper — runs review_loyalty_tiers for all active tenants daily."""
+    from apps.nexus_core.models import Tenant
+    for tenant in Tenant.objects.filter(is_active=True):
+        review_loyalty_tiers.delay(str(tenant.id))
+
+
+def _notify_tier_downgrade(tenant, customer, from_tier: str, to_tier: str):
+    """Send tier downgrade notification. Non-critical — errors are swallowed."""
+    try:
+        from apps.nexus_notifications.models import NotificationTemplate
+        from apps.nexus_notifications.tasks import send_notification
+
+        template = NotificationTemplate.objects.filter(
+            tenant=tenant,
+            event_type='LOYALTY_TIER_DOWNGRADED',
+            is_active=True,
+        ).first()
+        if not template:
+            return
+
+        send_notification.delay(
+            tenant_id=str(tenant.id),
+            template_id=str(template.id),
+            recipient_email=getattr(customer, 'email', '') or '',
+            recipient_phone=getattr(customer, 'phone', '') or '',
+            context={
+                'customer_name': getattr(customer, 'name', ''),
+                'from_tier': from_tier,
+                'to_tier': to_tier,
+            },
+        )
+    except Exception:
+        logger.exception('_notify_tier_downgrade failed for customer %s', customer.id)
+
+
+# ── Automation Flow Runner ──────────────────────────────────────────────────
 
 @shared_task(bind=True, max_retries=3)
 def run_automation_step(self, tenant_id: str, flow_id: str,
@@ -255,11 +463,3 @@ def run_automation_step(self, tenant_id: str, flow_id: str,
     except Exception as exc:
         logger.exception("Automation step failed: flow=%s step=%d", flow_id, step_index)
         raise self.retry(exc=exc, countdown=60)
-
-
-@shared_task
-def expire_all_tenant_loyalty_points():
-    """Celery Beat wrapper — runs expire_loyalty_points for all tenants."""
-    from apps.nexus_core.models import Tenant
-    for tenant in Tenant.objects.filter(is_active=True):
-        expire_loyalty_points.delay(str(tenant.id))

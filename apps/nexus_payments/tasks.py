@@ -279,6 +279,164 @@ def process_razorpay_webhook(self, tenant_id: str, event_type: str, payload: dic
         raise self.retry(exc=exc, countdown=60)
 
 
+@shared_task(bind=True, max_retries=5, default_retry_delay=120)
+def process_payment_refund(self, refund_id: str, notes: dict = None):
+    """
+    Calls the payment provider to issue a refund, then:
+    1. Updates Refund.status and gateway_ref
+    2. Auto-creates a CreditNote if the order has an Invoice
+    3. Notifies the customer
+
+    On provider failure, marks Refund FAILED and retries.
+    Closes RET-030, FIN-010.
+    """
+    try:
+        from apps.nexus_payments.models import Payment, Refund
+
+        refund = Refund.objects.all_tenants().get(id=refund_id)
+        payment = refund.payment
+        tenant = refund.tenant
+
+        gateway = payment.gateway.upper() if payment.gateway else ''
+
+        try:
+            if gateway == 'RAZORPAY':
+                from apps.nexus_payments.providers.razorpay_provider import RazorpayProvider
+                provider = RazorpayProvider(tenant)
+                result = provider.refund(
+                    payment_id=payment.gateway_ref,
+                    amount_paise=refund.amount_paise,
+                    notes=notes or {'refund_id': str(refund.id)},
+                )
+                if result.success:
+                    refund.gateway_ref = result.refund_id
+                    refund.status = 'PROCESSING'
+                    refund.save(update_fields=['gateway_ref', 'status', 'updated_at'])
+                    logger.info(
+                        'Razorpay refund initiated: %s → gateway_ref=%s',
+                        refund_id, result.refund_id,
+                    )
+                else:
+                    raise RuntimeError(f'Razorpay refund failed: {result.error}')
+            else:
+                # Other gateways: mark PROCESSING — handled by gateway-specific tasks
+                refund.status = 'PROCESSING'
+                refund.save(update_fields=['status', 'updated_at'])
+
+        except Exception as exc:
+            logger.error('Provider refund call failed for %s: %s', refund_id, exc)
+            refund.status = 'FAILED'
+            refund.save(update_fields=['status', 'updated_at'])
+            raise self.retry(exc=exc)
+
+        # ── Auto-create CreditNote if an Invoice exists for this order ──
+        _maybe_create_credit_note(refund, payment, tenant)
+
+        # ── Notify customer ────────────────────────────────────────────
+        _notify_customer_refund(refund, payment, tenant)
+
+    except Refund.DoesNotExist:
+        logger.error('Refund %s not found', refund_id)
+    except Exception as exc:
+        logger.exception('Unexpected error in process_payment_refund %s: %s', refund_id, exc)
+        raise self.retry(exc=exc)
+
+
+def _maybe_create_credit_note(refund, payment, tenant):
+    """Creates a CreditNote against the invoice for this refund, if one exists."""
+    try:
+        from apps.nexus_finance.models import CreditNote, Invoice
+
+        invoice = Invoice.objects.all_tenants().filter(
+            tenant=tenant,
+            order_id=payment.order_id,
+        ).first()
+
+        if not invoice:
+            logger.debug(
+                'No invoice found for order %s — skipping CreditNote',
+                payment.order_id,
+            )
+            return
+
+        # Idempotency: skip if CreditNote already exists for this refund
+        if CreditNote.objects.all_tenants().filter(
+            tenant=tenant, refund_id=refund.id,
+        ).exists():
+            return
+
+        # Proportional GST breakdown (simple ratio of refund/invoice total)
+        total = invoice.grand_total_paise or 1
+        ratio = refund.amount_paise / total
+
+        credit_note = CreditNote.objects.create(
+            tenant=tenant,
+            credit_note_number=CreditNote.next_number(tenant),
+            invoice=invoice,
+            refund_id=refund.id,
+            amount_paise=refund.amount_paise,
+            reason=_map_reason(refund.reason),
+            cgst_paise=int(invoice.cgst_paise * ratio),
+            sgst_paise=int(invoice.sgst_paise * ratio),
+            igst_paise=int(invoice.igst_paise * ratio),
+            cess_paise=int(invoice.cess_paise * ratio),
+        )
+
+        logger.info('CreditNote %s created for refund %s', credit_note.credit_note_number, refund.id)
+
+        # Attempt PDF generation (non-fatal if it fails)
+        try:
+            pdf_path = credit_note.generate_pdf()
+            logger.info('CreditNote PDF generated: %s', pdf_path)
+            # In production, upload to S3/MinIO and set credit_note.pdf_url
+        except Exception as pdf_exc:
+            logger.warning('CreditNote PDF generation failed: %s', pdf_exc)
+
+    except Exception as exc:
+        logger.exception('_maybe_create_credit_note failed: %s', exc)
+
+
+def _map_reason(refund_reason: str) -> str:
+    """Maps Refund.reason to CreditNote.REASON_CHOICES."""
+    mapping = {
+        'ORDER_CANCELLED': 'CANCELLATION',
+        'CUSTOMER_REQUESTED': 'RETURN',
+        'RETURN': 'RETURN',
+        'PRICE_ERROR': 'PRICE_CORRECTION',
+    }
+    return mapping.get(refund_reason.upper() if refund_reason else '', 'OTHER')
+
+
+def _notify_customer_refund(refund, payment, tenant):
+    """Sends a refund notification to the customer (best-effort)."""
+    try:
+        if not payment.order_id:
+            return
+        from apps.nexus_orders.models import Order
+        order = Order.objects.all_tenants().filter(
+            tenant=tenant, id=str(payment.order_id),
+        ).first()
+        if not order:
+            return
+
+        # Try to send notification via the notifications framework
+        try:
+            from apps.nexus_notifications.tasks import send_notification
+            send_notification.delay(
+                tenant_id=str(tenant.id),
+                notification_type='REFUND_INITIATED',
+                object_id=str(refund.id),
+                extra={
+                    'amount_paise': refund.amount_paise,
+                    'order_number': getattr(order, 'order_number', ''),
+                },
+            )
+        except ImportError:
+            logger.debug('nexus_notifications not available — skipping refund notification')
+    except Exception as exc:
+        logger.warning('_notify_customer_refund failed (non-fatal): %s', exc)
+
+
 @shared_task(bind=True, max_retries=3)
 def process_cashfree_webhook(self, tenant_id: str, event_type: str, payload: dict):
     """Processes a verified Cashfree webhook event."""

@@ -4,15 +4,20 @@ LoyaltyService — earn, redeem, and void loyalty points.
 Earn on order DELIVERED:
   points = floor(order.grand_total_paise / (100 * 100) * program.points_per_100_rupees)
   Creates EARN LoyaltyTransaction + updates CustomerLoyalty.points_balance
+  Sets expires_at = now + program.expiry_months (ENG-005)
 
-Redeem on checkout (called from OrderFactory or payment step):
-  Converts redemption_points → discount_paise = redemption_points × program.redemption_rate_paise_per_point
+Redeem on checkout (called from OrderCreateSerializer, ENG-025):
+  Validates redeem_points <= balance AND >= program.min_redemption
+  Computes discount_paise = redeem_points × program.redemption_rate_paise_per_point
+  Creates REDEEM LoyaltyTransaction + decrements balance
 
 Void on order CANCELLED:
   Reverses any EARN transactions from that order_id
 """
 import logging
 from django.db import transaction
+from django.utils import timezone
+
 logger = logging.getLogger(__name__)
 
 
@@ -25,6 +30,7 @@ class LoyaltyService:
         Earn loyalty points for a delivered order.
         Idempotent: skips if EARN transaction already exists for this order_id.
         Returns points earned (0 if already processed).
+        ENG-005: sets expires_at = now + program.expiry_months on EARN transactions.
         """
         from apps.nexus_engagement.models import CustomerLoyalty, LoyaltyProgram, LoyaltyTransaction
         program = LoyaltyProgram.objects.filter(tenant=tenant, is_active=True).first()
@@ -42,10 +48,21 @@ class LoyaltyService:
         if points <= 0:
             return 0
 
+        # ENG-005: compute expiry date
+        expires_at = None
+        if getattr(program, 'expiry_months', 0) and program.expiry_months > 0:
+            try:
+                from dateutil.relativedelta import relativedelta
+                expires_at = timezone.now() + relativedelta(months=program.expiry_months)
+            except ImportError:
+                from datetime import timedelta
+                expires_at = timezone.now() + timedelta(days=program.expiry_months * 30)
+
         LoyaltyTransaction.objects.create(
             tenant=tenant, customer=customer,
             points=points, type='EARN', order_id=order.id,
             reference=f'Order {order.order_number}',
+            expires_at=expires_at,
         )
 
         loyalty, _ = CustomerLoyalty.objects.get_or_create(
@@ -60,7 +77,6 @@ class LoyaltyService:
         tier_changed = new_tier and new_tier != loyalty.tier
         if tier_changed:
             loyalty.tier = new_tier
-            from django.utils import timezone
             loyalty.tier_achieved_at = timezone.now()
 
         loyalty.save(update_fields=['points_balance', 'lifetime_points', 'tier', 'tier_achieved_at', 'updated_at'])
@@ -72,6 +88,61 @@ class LoyaltyService:
         logger.info('Loyalty: %d points earned for customer %s on order %s',
                     points, customer.id, order.order_number)
         return points
+
+    @classmethod
+    @transaction.atomic
+    def redeem_points(cls, tenant, customer, points_to_redeem: int, order) -> int:
+        """
+        ENG-025: Redeem loyalty points at checkout.
+
+        Validates:
+          - points_to_redeem <= customer loyalty balance
+          - points_to_redeem >= program.min_redemption
+
+        Creates REDEEM LoyaltyTransaction, decrements balance.
+        Returns discount_paise applied (0 on failure).
+        Raises ValueError on validation failure (caught by serializer).
+        """
+        from apps.nexus_engagement.models import CustomerLoyalty, LoyaltyProgram, LoyaltyTransaction
+
+        if points_to_redeem <= 0:
+            return 0
+
+        program = LoyaltyProgram.objects.filter(tenant=tenant, is_active=True).first()
+        if not program:
+            raise ValueError('No active loyalty program found for this tenant.')
+
+        min_redemption = getattr(program, 'min_redemption', 100)
+        if points_to_redeem < min_redemption:
+            raise ValueError(
+                f'Minimum redemption is {min_redemption} points; you tried to redeem {points_to_redeem}.'
+            )
+
+        loyalty = CustomerLoyalty.objects.filter(tenant=tenant, customer=customer).first()
+        current_balance = loyalty.points_balance if loyalty else 0
+
+        if points_to_redeem > current_balance:
+            raise ValueError(
+                f'Insufficient points: balance={current_balance}, requested={points_to_redeem}.'
+            )
+
+        discount_paise = points_to_redeem * program.redemption_rate_paise_per_point
+
+        LoyaltyTransaction.objects.create(
+            tenant=tenant, customer=customer,
+            points=points_to_redeem, type='REDEEM',
+            order_id=order.id if order else None,
+            reference=f'Redeem on order {getattr(order, "order_number", "")}',
+        )
+
+        loyalty.points_balance = max(0, loyalty.points_balance - points_to_redeem)
+        loyalty.save(update_fields=['points_balance', 'updated_at'])
+
+        logger.info(
+            'Loyalty: %d points redeemed for customer %s → ₹%.2f discount',
+            points_to_redeem, customer.id, discount_paise / 100,
+        )
+        return discount_paise
 
     @classmethod
     @transaction.atomic

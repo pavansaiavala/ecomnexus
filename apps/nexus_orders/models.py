@@ -472,6 +472,24 @@ class Order(NexusBaseModel):
         help_text='When the current flow_status was entered (for SLA tracking)'
     )
 
+    # Optimistic locking — incremented on every save, checked by serializer.
+    # Closes: CHAOS-042 (concurrent order edits)
+    version = models.IntegerField(default=0)
+
+    # Refund tracking — ORDER-SEC-001 / FIN-082
+    # total_paid_paise: set when payment is captured/confirmed.
+    # total_refunded_paise: accumulated sum of all approved refunds.
+    # Invariant enforced by ReturnCreateSerializer:
+    #   refund_amount_paise <= total_paid_paise - total_refunded_paise
+    total_paid_paise = models.BigIntegerField(
+        default=0,
+        help_text='Total amount actually paid by customer, in paise.',
+    )
+    total_refunded_paise = models.BigIntegerField(
+        default=0,
+        help_text='Cumulative refunds issued against this order, in paise.',
+    )
+
     # Custom manager with order-specific querysets
     objects = OrderManager()
 
@@ -498,6 +516,9 @@ class Order(NexusBaseModel):
         if self.payment_method == PaymentMethod.COD:
             self.is_cod = True
         self._calculate_interstate()
+        # Increment optimistic-lock version on every save
+        if self.pk:
+            self.version = (self.version or 0) + 1
         super().save(*args, **kwargs)
 
     def _generate_order_number(self) -> str:

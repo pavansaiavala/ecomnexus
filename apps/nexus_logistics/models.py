@@ -194,6 +194,27 @@ class Shipment(NexusBaseModel):
     carrier_response_json = models.JSONField(default=dict)  # Raw API response
     tracking_synced_at = models.DateTimeField(null=True, blank=True)
 
+    # E-Waybill fields (COMPLY-008)
+    ewb_number = models.CharField(
+        max_length=30, blank=True, db_index=True,
+        help_text='NIC e-waybill number',
+    )
+    ewb_valid_from = models.DateTimeField(null=True, blank=True, help_text='EWB validity start')
+    ewb_valid_until = models.DateTimeField(null=True, blank=True, help_text='EWB validity end')
+    ewb_generated_at = models.DateTimeField(null=True, blank=True)
+    ewb_status = models.CharField(
+        max_length=20,
+        choices=[
+            ('NOT_REQUIRED', 'Not Required'),
+            ('PENDING', 'Pending Generation'),
+            ('GENERATED', 'Generated'),
+            ('CANCELLED', 'Cancelled'),
+            ('FAILED', 'Failed'),
+        ],
+        default='NOT_REQUIRED',
+        db_index=True,
+    )
+
     class Meta:
         app_label = 'nexus_logistics'
         ordering = ['-created_at']

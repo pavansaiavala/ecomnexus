@@ -1,3 +1,5 @@
+import fnmatch
+
 from rest_framework.permissions import BasePermission
 
 ROLE_HIERARCHY = {
@@ -149,3 +151,70 @@ class IsOpsManagerOrVendor(IsNexusAuthenticated):
             return False
         role = request.user.role
         return ROLE_HIERARCHY.get(role, 0) >= 7 or role == 'VENDOR'
+
+
+# ─────────────────────────────────────────────────────────────────
+# TENANT SCOPED MIXIN (SEC-020 / FINDING-004)
+# ─────────────────────────────────────────────────────────────────
+
+
+class TenantScopedMixin:
+    """
+    Mixin that guarantees every queryset is filtered to request.nexus_tenant.
+
+    Apply to ViewSets that don't already have explicit tenant filtering in
+    get_queryset(). Fails closed: if nexus_tenant is not set, returns .none().
+
+    Usage:
+        class OrderViewSet(TenantScopedMixin, viewsets.ModelViewSet):
+            ...
+    """
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        tenant = getattr(self.request, 'nexus_tenant', None)
+        if tenant is None:
+            return qs.none()  # Fail closed — never expose cross-tenant data
+        return qs.filter(tenant=tenant)
+
+
+# ─────────────────────────────────────────────────────────────────
+# API KEY SCOPE ROLE MATRIX (FINDING-001)
+# ─────────────────────────────────────────────────────────────────
+
+SCOPE_ROLE_MATRIX = {
+    'OWNER':              ['*'],
+    'SUPER_ADMIN':        ['*'],
+    'IT_ADMIN':           ['api_keys.*', 'integrations.*', 'webhooks.*'],
+    'OPS_MANAGER':        ['orders.*', 'products.*', 'inventory.*', 'customers.*', 'shipments.*'],
+    'FINANCE_MANAGER':    ['invoices.*', 'payments.*', 'reports.read', 'reconciliations.*'],
+    'MARKETING':          ['campaigns.*', 'customers.read', 'products.read'],
+    'CSR':                ['orders.read', 'orders.notes.write', 'customers.read', 'tickets.*'],
+    'WAREHOUSE_OPERATOR': ['orders.read', 'shipments.write', 'inventory.adjust'],
+    'READ_ONLY':          ['*.read'],
+    'VENDOR':             ['vendors.self.*'],
+}
+
+
+def scope_is_allowed_for_role(scope: str, role: str) -> bool:
+    """
+    Returns True if the given scope is permitted for the given role.
+
+    Wildcard '*' in the matrix means all scopes are allowed.
+    Patterns use fnmatch-style matching (e.g. 'orders.*' matches 'orders.read').
+    """
+    allowed_patterns = SCOPE_ROLE_MATRIX.get(role, [])
+    for pattern in allowed_patterns:
+        if pattern == '*':
+            return True
+        if fnmatch.fnmatch(scope, pattern):
+            return True
+    return False
+
+
+def validate_scopes_for_role(requested_scopes: list, role: str) -> list:
+    """
+    Returns list of scopes that are NOT allowed for the given role.
+    Empty list means all requested scopes are permitted.
+    """
+    return [s for s in requested_scopes if not scope_is_allowed_for_role(s, role)]

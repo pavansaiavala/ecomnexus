@@ -1,4 +1,7 @@
-from rest_framework import viewsets
+import logging
+
+from django.http import HttpResponse
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,6 +24,8 @@ from .serializers import (
     SettlementFileSerializer,
     TaxRuleSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class TaxRuleViewSet(viewsets.ModelViewSet):
@@ -237,3 +242,232 @@ class DashboardStatsView(APIView):
             'delivered_today': shipment_stats.get('delivered', 0),
             'ndr_open':        shipment_stats.get('ndr', 0),
         })
+
+
+# ─── GST Compliance Views ────────────────────────────────────────────────────
+
+class GSTR1ExportView(APIView):
+    """
+    POST /api/finance/gstr1/export/?month=YYYY-MM
+
+    Generates a ZIP containing:
+    - B2B.json, B2CL.json, B2CS.json, CDNR.json, HSN.json, RECONCILIATION.json
+    per GSTN schema.
+
+    FIN-020.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def post(self, request):
+        month = request.query_params.get('month', '')
+        if not month or len(month) != 7 or month[4] != '-':
+            return Response(
+                {'error': {'code': 'INVALID_MONTH', 'message': 'Provide month as YYYY-MM'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            from apps.nexus_finance.services.gstr_service import GSTR1Service
+            svc = GSTR1Service(tenant=request.nexus_tenant, month=month)
+            zip_bytes = svc.generate_zip()
+
+            response = HttpResponse(
+                zip_bytes,
+                content_type='application/zip',
+            )
+            response['Content-Disposition'] = f'attachment; filename="GSTR1_{month}.zip"'
+            response['X-GSTR1-Month'] = month
+            return response
+
+        except Exception as exc:
+            logger.exception("GSTR1 export failed for month %s: %s", month, exc)
+            return Response(
+                {'error': {'code': 'GSTR1_EXPORT_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class GSTR3BSummaryView(APIView):
+    """
+    GET /api/finance/gstr3b/summary/?month=YYYY-MM   → JSON
+    GET /api/finance/gstr3b/summary/?month=YYYY-MM&format=pdf  → PDF
+
+    FIN-021.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def get(self, request):
+        month = request.query_params.get('month', '')
+        if not month or len(month) != 7:
+            return Response(
+                {'error': {'code': 'INVALID_MONTH', 'message': 'Provide month as YYYY-MM'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        export_format = request.query_params.get('format', 'json').lower()
+
+        try:
+            from apps.nexus_finance.services.gstr_service import GSTR3BService
+            svc = GSTR3BService(tenant=request.nexus_tenant, month=month)
+
+            if export_format == 'pdf':
+                pdf_bytes = svc.generate_pdf_bytes()
+                response = HttpResponse(pdf_bytes, content_type='application/pdf')
+                response['Content-Disposition'] = f'attachment; filename="GSTR3B_{month}.pdf"'
+                return response
+            else:
+                data = svc.generate_json()
+                return Response(data)
+
+        except Exception as exc:
+            logger.exception("GSTR-3B summary failed for month %s: %s", month, exc)
+            return Response(
+                {'error': {'code': 'GSTR3B_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class HSNSummaryView(APIView):
+    """
+    GET /api/finance/hsn-summary/?month=YYYY-MM
+
+    Returns HSN-wise summary: code, qty, taxable value, tax, UQC.
+    FIN-022.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def get(self, request):
+        month = request.query_params.get('month', '')
+        if not month or len(month) != 7:
+            return Response(
+                {'error': {'code': 'INVALID_MONTH', 'message': 'Provide month as YYYY-MM'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            from apps.nexus_finance.services.gstr_service import HSNSummaryService
+            svc = HSNSummaryService(tenant=request.nexus_tenant, month=month)
+            rows = svc.generate()
+            return Response({'month': month, 'count': len(rows), 'data': rows})
+
+        except Exception as exc:
+            logger.exception("HSN summary failed for month %s: %s", month, exc)
+            return Response(
+                {'error': {'code': 'HSN_SUMMARY_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class InvoiceIRNView(APIView):
+    """
+    POST /api/finance/invoices/:invoice_id/submit-irn/
+
+    Submits invoice to GSTN IRP to generate IRN.
+    Only applicable when tenant turnover > ₹5cr.
+    FIN-008.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def post(self, request, invoice_id):
+        try:
+            invoice = Invoice.objects.get(
+                id=invoice_id, tenant=request.nexus_tenant, is_deleted=False
+            )
+        except Invoice.DoesNotExist:
+            return Response(
+                {'error': {'code': 'NOT_FOUND', 'message': 'Invoice not found'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        from apps.nexus_finance.services.irp_service import IRPService
+        svc = IRPService(tenant=request.nexus_tenant)
+
+        if not svc.is_applicable():
+            return Response(
+                {'error': {
+                    'code': 'NOT_APPLICABLE',
+                    'message': 'E-invoicing not applicable: tenant turnover < ₹5cr',
+                }},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if invoice.irn:
+            return Response({
+                'irn': invoice.irn,
+                'ack_no': invoice.ack_no,
+                'ack_date': invoice.ack_date,
+                'message': 'IRN already generated',
+            })
+
+        result = svc.submit_invoice(invoice)
+
+        if result.success:
+            return Response({
+                'success': True,
+                'irn': result.irn,
+                'ack_no': result.ack_no,
+                'ack_date': result.ack_date,
+                'signed_qr_code': result.signed_qr_code,
+            })
+        else:
+            return Response(
+                {
+                    'success': False,
+                    'error': {
+                        'code': result.error_code or 'IRP_FAILED',
+                        'message': result.error_message,
+                    },
+                    'irn_status': invoice.irn_status,
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+
+class TenantGSTNConfigView(APIView):
+    """
+    GET/POST /api/finance/gstn-config/
+
+    Manage GSTN API credentials (stored as encrypted TenantSettings).
+    FIN-008 configuration endpoint.
+    """
+    permission_classes = [IsSettingsAdmin]
+
+    GSTN_KEYS = [
+        'gstn_api_key',
+        'gstn_username',
+        'gstn_password',
+        'seller_gstin',
+        'gstn_client_id',
+        'gstn_client_secret',
+        'annual_turnover_paise',
+    ]
+
+    def get(self, request):
+        from apps.nexus_core.models import TenantSettings
+        config = {}
+        for key in self.GSTN_KEYS:
+            val = TenantSettings.get(request.nexus_tenant, key, None)
+            if key in ('gstn_password', 'gstn_api_key', 'gstn_client_secret') and val:
+                config[key] = '***'  # Mask sensitive values
+            else:
+                config[key] = val
+        return Response(config)
+
+    def post(self, request):
+        from apps.nexus_core.models import TenantSettings
+        data = request.data
+        updated = []
+
+        for key in self.GSTN_KEYS:
+            if key in data:
+                value = data[key]
+                is_sensitive = key in ('gstn_password', 'gstn_api_key', 'gstn_client_secret')
+                TenantSettings.set(
+                    request.nexus_tenant,
+                    key,
+                    value,
+                    data_type='STRING' if not isinstance(value, int) else 'INTEGER',
+                )
+                updated.append(key)
+
+        return Response({'updated': updated, 'message': 'GSTN config saved'})

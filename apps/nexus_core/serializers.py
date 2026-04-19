@@ -153,7 +153,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
             'action', 'log_type',
             'model_name', 'resource_type', 'resource_label',
             'object_id',
-            'actor_name', 'actor_role',
+            'actor_name', 'actor_role', 'actor_email',
             'before_json', 'after_json',
             'ip_address', 'user_agent', 'error_message',
             'created_at',

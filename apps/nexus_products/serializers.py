@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.nexus_core.utils.sanitizer import sanitize_plain, sanitize_rich
+
 from .models import Product, ProductAttribute, ProductCategory, ProductImage, ProductVariant
 
 
@@ -67,6 +69,12 @@ class ProductSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'tenant', 'created_at', 'updated_at']
+
+    def validate_name(self, value):
+        return sanitize_plain(value)
+
+    def validate_description(self, value):
+        return sanitize_rich(value)
 
 
 class ProductListSerializer(serializers.ModelSerializer):

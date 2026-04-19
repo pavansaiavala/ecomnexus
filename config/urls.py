@@ -31,6 +31,7 @@ urlpatterns = [
     path('api/', include('apps.nexus_returns.urls')),
     path('api/fast-commerce/', include('apps.nexus_fast_commerce.urls')),
     path('api/vendors/', include('apps.nexus_vendors.urls')),
+    path('api/promotions/', include('apps.nexus_promotions.urls')),
     path('api/search/', GlobalSearchView.as_view(), name='global-search'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),

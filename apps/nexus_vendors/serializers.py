@@ -1,4 +1,7 @@
 from rest_framework import serializers
+
+from apps.nexus_core.utils.sanitizer import sanitize_plain
+
 from .models import GRN, PurchaseOrder, Vendor, VendorDocument, VendorProduct, VendorInvoice
 
 
@@ -14,6 +17,9 @@ class VendorDetailSerializer(serializers.ModelSerializer):
         model = Vendor
         fields = '__all__'
         read_only_fields = ['id','tenant','performance_rating','performance_rated_at','created_at','updated_at']
+
+    def validate_name(self, value):
+        return sanitize_plain(value)
 
 
 class VendorDocumentSerializer(serializers.ModelSerializer):

@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.nexus_core.utils.sanitizer import sanitize_plain
+
 from .models import AIOverride, Ticket, TicketContext
 
 
@@ -52,10 +54,19 @@ class TicketCreateSerializer(serializers.Serializer):
 class TicketConfirmSerializer(serializers.Serializer):
     operator_action = serializers.CharField()
 
+    def validate_operator_action(self, value):
+        return sanitize_plain(value)
+
 
 class TicketOverrideSerializer(serializers.Serializer):
     operator_action = serializers.CharField()
     override_reason = serializers.CharField()
+
+    def validate_operator_action(self, value):
+        return sanitize_plain(value)
+
+    def validate_override_reason(self, value):
+        return sanitize_plain(value)
 
 
 class AIOverrideSerializer(serializers.ModelSerializer):

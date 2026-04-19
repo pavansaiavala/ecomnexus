@@ -1,6 +1,10 @@
+import logging
+
 from rest_framework import serializers
 
 from .models import Return, ReturnLineItem, ReturnShipment, ReturnPolicy, ReturnExchange
+
+logger = logging.getLogger(__name__)
 
 
 class ReturnLineItemSerializer(serializers.ModelSerializer):
@@ -48,6 +52,35 @@ class ReturnSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at', 'label_generated_at', 'closed_at',
         ]
 
+    def validate_refund_amount_paise(self, value):
+        """
+        Enforce ORDER-SEC-001: refund_amount_paise must not exceed
+        (order.total_paid_paise - order.total_refunded_paise).
+
+        This validator is called when updating a Return's refund_amount_paise.
+        """
+        instance = self.instance
+        if instance is None:
+            return value
+
+        order = instance.order
+        max_refundable = order.total_paid_paise - order.total_refunded_paise
+
+        if value > max_refundable:
+            raise serializers.ValidationError({
+                'error': {
+                    'code': 'REFUND_EXCEEDS_AVAILABLE',
+                    'message': (
+                        f'Requested refund of {value} paise exceeds the maximum '
+                        f'refundable amount of {max_refundable} paise '
+                        f'(paid={order.total_paid_paise}, '
+                        f'already_refunded={order.total_refunded_paise}).'
+                    ),
+                    'max_refundable_paise': max_refundable,
+                }
+            })
+        return value
+
 
 class ReturnListSerializer(serializers.ModelSerializer):
     class Meta:
@@ -59,6 +92,17 @@ class ReturnListSerializer(serializers.ModelSerializer):
 
 
 class ReturnCreateSerializer(serializers.Serializer):
+    """
+    Serializer for creating a new return request.
+
+    Refund validation (ORDER-SEC-001 / FIN-082)
+    --------------------------------------------
+    If refund_amount_paise is supplied, it must not exceed
+    order.total_paid_paise - order.total_refunded_paise.
+
+    If not supplied, the refund amount will be computed server-side via
+    calculate_refund_amount() when line_items are provided.
+    """
     order_id = serializers.UUIDField()
     reason = serializers.ChoiceField(choices=Return.REASON_CHOICES)
     reason_detail = serializers.CharField(required=False, default='')
@@ -66,6 +110,51 @@ class ReturnCreateSerializer(serializers.Serializer):
     line_items = serializers.ListField(
         child=serializers.DictField(), required=False, default=list,
     )
+    refund_amount_paise = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        help_text='Requested refund in paise. Must not exceed max refundable amount.',
+    )
+
+    def validate(self, data):
+        from apps.nexus_orders.models import Order
+        from apps.nexus_returns.utils import calculate_refund_amount
+
+        request = self.context.get('request')
+        tenant = request.tenant if request else None
+
+        # Fetch order
+        try:
+            order_qs = Order.objects.filter(id=data['order_id'])
+            if tenant:
+                order_qs = order_qs.filter(tenant=tenant)
+            order = order_qs.get()
+        except Order.DoesNotExist:
+            raise serializers.ValidationError({'order_id': 'Order not found.'})
+
+        max_refundable = order.total_paid_paise - order.total_refunded_paise
+
+        refund_amount = data.get('refund_amount_paise')
+
+        if refund_amount is None and data.get('line_items'):
+            # Auto-compute refund from line items
+            refund_amount = calculate_refund_amount(order, data['line_items'])
+            data['refund_amount_paise'] = refund_amount
+
+        if refund_amount is not None and refund_amount > max_refundable:
+            raise serializers.ValidationError({
+                'error': {
+                    'code': 'REFUND_EXCEEDS_AVAILABLE',
+                    'message': (
+                        f'Requested refund of {refund_amount} paise exceeds the '
+                        f'maximum refundable amount of {max_refundable} paise.'
+                    ),
+                    'max_refundable_paise': max_refundable,
+                }
+            })
+
+        data['_order'] = order
+        return data
 
 
 class ReturnPolicySerializer(serializers.ModelSerializer):

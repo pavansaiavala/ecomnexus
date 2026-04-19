@@ -23,6 +23,15 @@ class B2BAccount(NexusBaseModel):
         null=True, blank=True, related_name='managed_b2b_accounts',
     )
     outstanding_paise = models.BigIntegerField(default=0)
+    # B2B-060: consolidated invoicing
+    consolidation_enabled = models.BooleanField(
+        default=False,
+        help_text='When True, orders are rolled up into a single monthly invoice',
+    )
+    billing_contact_email = models.EmailField(
+        blank=True,
+        help_text='Email address for consolidated invoice delivery',
+    )
 
     class Meta:
         app_label = 'nexus_b2b'
@@ -279,3 +288,47 @@ class B2BCreditLedger(NexusBaseModel):
     def __str__(self):
         direction = '+' if self.amount_paise >= 0 else ''
         return f'{self.entry_type}: {direction}{self.amount_paise}p → balance={self.balance_after_paise}p'
+
+
+# ── B2B-060: Consolidated Invoice ─────────────────────────────────────────────
+
+
+class ConsolidatedInvoice(NexusBaseModel):
+    """
+    Monthly consolidated invoice for B2B accounts with consolidation_enabled=True.
+    Aggregates all delivered orders for a given month into a single document.
+    Numbering: CONS-{YYYY}-{MM}-{seq:06d}
+    """
+    STATUS_CHOICES = [
+        ('DRAFT',   'Draft'),
+        ('ISSUED',  'Issued'),
+        ('PAID',    'Paid'),
+        ('OVERDUE', 'Overdue'),
+    ]
+
+    b2b_account     = models.ForeignKey(
+        B2BAccount, on_delete=models.PROTECT, related_name='consolidated_invoices',
+    )
+    invoice_number  = models.CharField(max_length=50, db_index=True)
+    period_year     = models.IntegerField(help_text='Year of the billing period (e.g. 2026)')
+    period_month    = models.IntegerField(help_text='Month of the billing period (1-12)')
+    status          = models.CharField(max_length=10, choices=STATUS_CHOICES, default='DRAFT')
+    total_paise     = models.BigIntegerField(default=0)
+    cgst_paise      = models.BigIntegerField(default=0)
+    sgst_paise      = models.BigIntegerField(default=0)
+    igst_paise      = models.BigIntegerField(default=0)
+    # JSON: [{order_id, order_number, delivered_at, subtotal_paise, cgst_paise, sgst_paise, igst_paise, total_paise}]
+    line_items_json = models.JSONField(default=list)
+    pdf_url         = models.URLField(blank=True)
+    emailed_at      = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_b2b'
+        unique_together = ('tenant', 'b2b_account', 'period_year', 'period_month')
+        ordering = ['-period_year', '-period_month']
+        indexes = [
+            models.Index(fields=['tenant', 'b2b_account', 'period_year', 'period_month']),
+        ]
+
+    def __str__(self):
+        return f'CONS {self.invoice_number} — {self.b2b_account.company_name} ({self.period_year}-{self.period_month:02d})'

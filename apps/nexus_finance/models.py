@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models import Max
+from django.utils import timezone
 
 from apps.nexus_core.models import NexusBaseModel
 
@@ -21,6 +23,13 @@ class TaxRule(NexusBaseModel):
 
 
 class Invoice(NexusBaseModel):
+    IRN_STATUS_CHOICES = [
+        ('NOT_APPLICABLE', 'Not Applicable'),
+        ('PENDING_IRN', 'Pending IRN'),
+        ('GENERATED', 'Generated'),
+        ('FAILED', 'Failed'),
+    ]
+
     order_id = models.UUIDField(db_index=True)
     number = models.CharField(max_length=50, db_index=True)
     gstin_seller = models.CharField(max_length=15, blank=True)
@@ -34,7 +43,18 @@ class Invoice(NexusBaseModel):
     vat_paise = models.BigIntegerField(default=0)
     grand_total_paise = models.BigIntegerField(default=0)
     pdf_url = models.URLField(max_length=1000, blank=True)
+
+    # E-invoice fields (FIN-008)
     irn = models.CharField(max_length=100, blank=True, help_text='E-invoice IRN')
+    ack_no = models.CharField(max_length=50, blank=True, help_text='IRP Acknowledgment Number')
+    ack_date = models.CharField(max_length=30, blank=True, help_text='IRP Acknowledgment Date')
+    signed_qr_code = models.TextField(blank=True, help_text='Base64 signed QR code from IRP')
+    signed_invoice = models.TextField(blank=True, help_text='Signed invoice payload from IRP')
+    irn_status = models.CharField(
+        max_length=20, choices=IRN_STATUS_CHOICES, default='NOT_APPLICABLE',
+        db_index=True, help_text='E-invoice IRN generation status',
+    )
+
     is_cancelled = models.BooleanField(default=False)
     reverse_charge = models.BooleanField(default=False)
     tax_exempt = models.BooleanField(default=False)
@@ -56,6 +76,144 @@ class Invoice(NexusBaseModel):
     @property
     def total_tax_paise(self):
         return self.cgst_paise + self.sgst_paise + self.igst_paise + self.cess_paise + self.vat_paise
+
+
+class CreditNote(NexusBaseModel):
+    """
+    Credit Note issued when a refund is processed against an invoiced order.
+    Gapless sequence: CN-{YYYY}-{MM}-{seq:06d}
+    Closes FIN-010.
+    """
+    REASON_CHOICES = [
+        ('RETURN', 'Product Return'),
+        ('PRICE_CORRECTION', 'Price Correction'),
+        ('CANCELLATION', 'Order Cancellation'),
+        ('GOODWILL', 'Goodwill Adjustment'),
+        ('OTHER', 'Other'),
+    ]
+
+    credit_note_number = models.CharField(max_length=50, db_index=True)
+    invoice = models.ForeignKey(
+        Invoice, on_delete=models.PROTECT,
+        related_name='credit_notes',
+        help_text='Original invoice this credit note offsets',
+    )
+    # Link back to refund for traceability
+    refund_id = models.UUIDField(null=True, blank=True, db_index=True)
+
+    amount_paise = models.BigIntegerField(
+        help_text='Total credit note value in paise (excl. GST breakdown)'
+    )
+    reason = models.CharField(max_length=30, choices=REASON_CHOICES, default='RETURN')
+    reason_detail = models.TextField(blank=True)
+    issue_date = models.DateField(default=timezone.now)
+
+    # GST breakdown (mirrors Invoice)
+    cgst_paise = models.BigIntegerField(default=0)
+    sgst_paise = models.BigIntegerField(default=0)
+    igst_paise = models.BigIntegerField(default=0)
+    cess_paise = models.BigIntegerField(default=0)
+
+    pdf_url = models.URLField(max_length=1000, blank=True)
+
+    class Meta:
+        app_label = 'nexus_finance'
+        unique_together = ('tenant', 'credit_note_number')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"CreditNote {self.credit_note_number} — {self.amount_paise} paise"
+
+    @property
+    def total_tax_paise(self):
+        return self.cgst_paise + self.sgst_paise + self.igst_paise + self.cess_paise
+
+    @classmethod
+    def next_number(cls, tenant) -> str:
+        """
+        Returns the next gapless credit note number for the tenant in the
+        current calendar month: CN-{YYYY}-{MM}-{seq:06d}.
+        """
+        now = timezone.now()
+        prefix = f'CN-{now.year}-{now.month:02d}-'
+        agg = cls.objects.filter(
+            tenant=tenant,
+            credit_note_number__startswith=prefix,
+        ).aggregate(max_num=Max('credit_note_number'))
+
+        last_number = agg['max_num']
+        if last_number:
+            try:
+                last_seq = int(last_number.split('-')[-1])
+            except (ValueError, IndexError):
+                last_seq = 0
+        else:
+            last_seq = 0
+
+        return f'{prefix}{(last_seq + 1):06d}'
+
+    def generate_pdf(self) -> str:
+        """
+        Generates a PDF for this credit note using ReportLab.
+        Returns the local file path (caller is responsible for uploading to storage).
+        """
+        import io
+        import os
+        import tempfile
+
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.units import mm
+        from reportlab.platypus import (
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            Table,
+            TableStyle,
+        )
+        from reportlab.lib.styles import getSampleStyleSheet
+
+        styles = getSampleStyleSheet()
+        elements = []
+
+        # Header
+        elements.append(Paragraph(f'CREDIT NOTE: {self.credit_note_number}', styles['Title']))
+        elements.append(Paragraph(f'Issue Date: {self.issue_date}', styles['Normal']))
+        elements.append(Paragraph(f'Against Invoice: {self.invoice.number}', styles['Normal']))
+        elements.append(Spacer(1, 6 * mm))
+
+        # Amount breakdown table
+        data = [
+            ['Description', 'Amount (₹)'],
+            ['Credit Amount (excl. GST)', f'{self.amount_paise / 100:.2f}'],
+            ['CGST', f'{self.cgst_paise / 100:.2f}'],
+            ['SGST', f'{self.sgst_paise / 100:.2f}'],
+            ['IGST', f'{self.igst_paise / 100:.2f}'],
+            ['Cess', f'{self.cess_paise / 100:.2f}'],
+            ['Total Credit', f'{(self.amount_paise + self.total_tax_paise) / 100:.2f}'],
+        ]
+        table = Table(data, colWidths=[120 * mm, 50 * mm])
+        table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+        ]))
+        elements.append(table)
+        elements.append(Spacer(1, 4 * mm))
+        elements.append(Paragraph(f'Reason: {self.get_reason_display()}', styles['Normal']))
+        if self.reason_detail:
+            elements.append(Paragraph(self.reason_detail, styles['Normal']))
+
+        # Write to temp file
+        tmp = tempfile.NamedTemporaryFile(
+            suffix='.pdf', delete=False,
+            prefix=f'cn_{self.credit_note_number}_',
+        )
+        doc = SimpleDocTemplate(tmp.name, pagesize=A4)
+        doc.build(elements)
+        return tmp.name
 
 
 class CarrierReconciliation(NexusBaseModel):

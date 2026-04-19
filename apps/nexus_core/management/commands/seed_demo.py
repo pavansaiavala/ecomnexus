@@ -145,6 +145,7 @@ class Command(BaseCommand):
         self._seed_tax_rules(tenant, users)
         self._seed_notification_templates(tenant, users)
         self._seed_tickets(tenant, users, orders)
+        self._seed_coupons(tenant, users)
 
         self._print_summary()
 
@@ -1662,6 +1663,100 @@ class Command(BaseCommand):
                 count += 1
 
         self.counts["Tickets"] = count
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # COUPONS  (PROMPT-07 / PROMO-001..042)
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def _seed_coupons(self, tenant, users):
+        from apps.nexus_promotions.models import Coupon
+
+        ops = users.get("ops")
+        count = 0
+        now = timezone.now()
+
+        COUPON_DEFS = [
+            {
+                "code": "WELCOME10",
+                "name": "Welcome — 10% off for new customers",
+                "coupon_type": "PERCENTAGE",
+                "value": "10.00",
+                "min_order_value_paise": 0,
+                "max_discount_paise": 50000,   # cap ₹500
+                "valid_from": now - timedelta(days=1),
+                "valid_until": now + timedelta(days=365),
+                "max_uses_total": None,
+                "max_uses_per_customer": 1,
+                "new_customers_only": True,
+                "stackable": False,
+                "priority": 10,
+                "applicable_channels": [],
+                "applicable_customer_tiers": [],
+            },
+            {
+                "code": "FREESHIP",
+                "name": "Free Shipping on orders above ₹999",
+                "coupon_type": "FREE_SHIPPING",
+                "value": "0.00",
+                "min_order_value_paise": 99900,   # ₹999
+                "max_discount_paise": None,
+                "valid_from": now - timedelta(days=1),
+                "valid_until": now + timedelta(days=180),
+                "max_uses_total": None,
+                "max_uses_per_customer": 5,
+                "new_customers_only": False,
+                "stackable": True,
+                "priority": 20,
+                "applicable_channels": [],
+                "applicable_customer_tiers": [],
+            },
+            {
+                "code": "FLAT100",
+                "name": "Flat ₹100 off on orders above ₹500",
+                "coupon_type": "FIXED",
+                "value": "100.00",
+                "min_order_value_paise": 50000,   # ₹500
+                "max_discount_paise": None,
+                "valid_from": now - timedelta(days=1),
+                "valid_until": now + timedelta(days=90),
+                "max_uses_total": 10000,
+                "max_uses_per_customer": 3,
+                "new_customers_only": False,
+                "stackable": True,
+                "priority": 30,
+                "applicable_channels": [],
+                "applicable_customer_tiers": [],
+            },
+        ]
+
+        for cdef in COUPON_DEFS:
+            coupon, created = Coupon.objects.get_or_create(
+                tenant=tenant,
+                code=cdef["code"],
+                defaults={
+                    "name": cdef["name"],
+                    "coupon_type": cdef["coupon_type"],
+                    "value": cdef["value"],
+                    "min_order_value_paise": cdef["min_order_value_paise"],
+                    "max_discount_paise": cdef["max_discount_paise"],
+                    "valid_from": cdef["valid_from"],
+                    "valid_until": cdef["valid_until"],
+                    "max_uses_total": cdef["max_uses_total"],
+                    "max_uses_per_customer": cdef["max_uses_per_customer"],
+                    "new_customers_only": cdef["new_customers_only"],
+                    "stackable": cdef["stackable"],
+                    "priority": cdef["priority"],
+                    "applicable_channels": cdef["applicable_channels"],
+                    "applicable_customer_tiers": cdef["applicable_customer_tiers"],
+                    "is_active": True,
+                    "created_by": ops,
+                },
+            )
+            if created:
+                count += 1
+                self.stdout.write(f"    Created coupon: {coupon.code}")
+
+        self.counts["Coupons"] = count
 
     # ─────────────────────────────────────────────────────────────────────────
     # SUMMARY
