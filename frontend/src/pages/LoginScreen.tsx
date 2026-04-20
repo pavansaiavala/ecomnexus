@@ -48,7 +48,7 @@ export default function LoginScreen() {
   const displayError = localError || authError;
 
   return (
-    <div className="flex" style={{ minHeight: '100vh', background: '#141414' }}>
+    <div className="flex" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       {/* Left Side - Branding */}
       <div 
         className="hidden lg:flex flex-col relative overflow-hidden"
@@ -61,7 +61,7 @@ export default function LoginScreen() {
               style={{ 
                 width: '40px', 
                 height: '40px', 
-                background: 'var(--orange)', 
+                background: 'var(--purple)', 
                 borderRadius: '8px' 
               }}
             >
@@ -76,7 +76,7 @@ export default function LoginScreen() {
           </div>
           <h2 style={{ fontSize: '40px', fontWeight: 700, color: 'white', lineHeight: 1.2, marginBottom: '16px' }}>
             Unified Commerce<br />
-            <span style={{ color: 'var(--orange)' }}>Operations Platform</span>
+            <span style={{ color: 'var(--purple)' }}>Operations Platform</span>
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '18px', maxWidth: '400px' }}>
             Streamline orders, inventory, logistics, and customer engagement from a single dashboard.
@@ -114,7 +114,7 @@ export default function LoginScreen() {
             height: '600px',
             borderRadius: '50%',
             opacity: 0.2,
-            background: 'radial-gradient(circle, rgba(255,107,53,0.4) 0%, transparent 70%)',
+            background: 'radial-gradient(circle, rgba(124,58,237,0.4) 0%, transparent 70%)',
             pointerEvents: 'none'
           }} 
         />
@@ -130,7 +130,7 @@ export default function LoginScreen() {
                 width: '56px', 
                 height: '56px', 
                 borderRadius: '12px', 
-                background: 'var(--orange)', 
+                background: 'var(--purple)', 
                 marginBottom: '16px' 
               }}
             >
@@ -155,9 +155,9 @@ export default function LoginScreen() {
             {displayError && (
               <div 
                 style={{
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  color: '#dc2626',
+                  background: 'var(--red-light)',
+                  border: '1px solid var(--red)',
+                  color: 'var(--red-dark)',
                   fontSize: '14px',
                   borderRadius: '8px',
                   padding: '12px 16px',
@@ -209,19 +209,19 @@ export default function LoginScreen() {
                       width: '100%',
                       padding: '10px 16px 10px 40px',
                       borderRadius: '8px',
-                      border: '1px solid var(--cream3)',
-                      background: 'var(--cream)',
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg-secondary)',
                       fontSize: '14px',
                       color: 'var(--text-primary)',
                       outline: 'none',
                       transition: 'all 0.15s'
                     }}
                     onFocus={(e) => {
-                      e.target.style.borderColor = 'var(--orange)';
-                      e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
+                      e.target.style.borderColor = 'var(--purple)';
+                      e.target.style.boxShadow = '0 0 0 3px var(--purple-light)';
                     }}
                     onBlur={(e) => {
-                      e.target.style.borderColor = 'var(--cream3)';
+                      e.target.style.borderColor = 'var(--border)';
                       e.target.style.boxShadow = 'none';
                     }}
                   />
@@ -268,19 +268,19 @@ export default function LoginScreen() {
                       width: '100%',
                       padding: '10px 16px 10px 40px',
                       borderRadius: '8px',
-                      border: '1px solid var(--cream3)',
-                      background: 'var(--cream)',
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg-secondary)',
                       fontSize: '14px',
                       color: 'var(--text-primary)',
                       outline: 'none',
                       transition: 'all 0.15s'
                     }}
                     onFocus={(e) => {
-                      e.target.style.borderColor = 'var(--orange)';
-                      e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
+                      e.target.style.borderColor = 'var(--purple)';
+                      e.target.style.boxShadow = '0 0 0 3px var(--purple-light)';
                     }}
                     onBlur={(e) => {
-                      e.target.style.borderColor = 'var(--cream3)';
+                      e.target.style.borderColor = 'var(--border)';
                       e.target.style.boxShadow = 'none';
                     }}
                   />
@@ -295,8 +295,8 @@ export default function LoginScreen() {
                       width: '16px', 
                       height: '16px', 
                       borderRadius: '4px',
-                      border: '1px solid var(--cream3)',
-                      accentColor: 'var(--orange)'
+                      border: '1px solid var(--border)',
+                      accentColor: 'var(--purple)'
                     }} 
                   />
                   <span style={{ color: 'var(--text-secondary)' }}>Remember me</span>
@@ -304,7 +304,7 @@ export default function LoginScreen() {
                 <button
                   type="button"
                   onClick={() => setShowForgotPassword(true)}
-                  style={{ background: 'none', border: 'none', color: 'var(--orange)', cursor: 'pointer', fontSize: '13px', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--purple)', cursor: 'pointer', fontSize: '13px', padding: 0 }}
                 >Forgot password?</button>
               </div>
 
@@ -313,7 +313,7 @@ export default function LoginScreen() {
                 disabled={loading}
                 style={{
                   width: '100%',
-                  background: 'var(--orange)',
+                  background: 'var(--purple)',
                   color: 'white',
                   fontWeight: 600,
                   padding: '12px',
@@ -325,10 +325,10 @@ export default function LoginScreen() {
                   transition: 'all 0.15s'
                 }}
                 onMouseEnter={(e) => {
-                  if (!loading) e.currentTarget.style.background = '#ff5a1f';
+                  if (!loading) e.currentTarget.style.background = 'var(--purple-dark)';
                 }}
                 onMouseLeave={(e) => {
-                  if (!loading) e.currentTarget.style.background = 'var(--orange)';
+                  if (!loading) e.currentTarget.style.background = 'var(--purple)';
                 }}
               >
                 {loading ? (
@@ -346,12 +346,12 @@ export default function LoginScreen() {
             </form>
 
             {import.meta.env.DEV && (
-            <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--cream3)' }}>
+            <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
               <p style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '12px' }}>Demo Credentials</p>
               <div className="grid grid-cols-2 gap-3" style={{ fontSize: '12px' }}>
                 <div
                   style={{
-                    background: 'var(--cream)',
+                    background: 'var(--bg-secondary)',
                     borderRadius: '8px',
                     padding: '10px'
                   }}
@@ -361,7 +361,7 @@ export default function LoginScreen() {
                 </div>
                 <div
                   style={{
-                    background: 'var(--cream)',
+                    background: 'var(--bg-secondary)',
                     borderRadius: '8px',
                     padding: '10px'
                   }}
