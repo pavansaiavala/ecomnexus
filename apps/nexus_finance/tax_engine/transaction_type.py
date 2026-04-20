@@ -45,12 +45,39 @@ EU_COUNTRIES = {
 GCC_COUNTRIES = {'AE', 'SA', 'KW', 'QA', 'BH', 'OM'}
 
 
+def _resolve_via_pincode(profile) -> str:
+    """
+    Fall back to the Pincode table when the profile has no explicit
+    state_code but does have a 6-digit pincode. Lazy-imports the resolver
+    to avoid any circular-import pain at module load.
+    """
+    pin = (
+        getattr(profile, 'pincode', None)
+        or getattr(profile, 'postal_code', None)
+        or getattr(profile, 'zip', None)
+        or getattr(profile, 'zipcode', None)
+    )
+    if not pin:
+        return ''
+    try:
+        from apps.nexus_core.services.pincode_resolver import resolve_state
+    except Exception:
+        return ''
+    return (resolve_state(pin) or '').upper()
+
+
 def _seller_state(seller) -> str:
-    return (getattr(seller, 'state_code', '') or getattr(seller, 'state', '') or '').upper()
+    state = (getattr(seller, 'state_code', '') or getattr(seller, 'state', '') or '').upper()
+    if not state:
+        state = _resolve_via_pincode(seller)
+    return state
 
 
 def _buyer_state(buyer) -> str:
-    return (getattr(buyer, 'state_code', '') or getattr(buyer, 'state', '') or '').upper()
+    state = (getattr(buyer, 'state_code', '') or getattr(buyer, 'state', '') or '').upper()
+    if not state:
+        state = _resolve_via_pincode(buyer)
+    return state
 
 
 def classify_transaction(seller, buyer, line=None) -> TransactionType:

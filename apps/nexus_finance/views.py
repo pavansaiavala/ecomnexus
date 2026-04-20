@@ -290,9 +290,35 @@ class DashboardStatsView(APIView):
 
 # ─── GST Compliance Views ────────────────────────────────────────────────────
 
+def _resolve_year_month(request):
+    """
+    Accept either ?month=YYYY-MM or ?year=YYYY&month=MM query params.
+    Returns (month_str, year:int, month_num:int) or raises ValueError.
+    """
+    month_raw = (request.query_params.get('month') or '').strip()
+    year_raw = (request.query_params.get('year') or '').strip()
+
+    if month_raw and '-' in month_raw and not year_raw:
+        if len(month_raw) != 7 or month_raw[4] != '-':
+            raise ValueError('Provide month as YYYY-MM')
+        year = int(month_raw[:4])
+        m = int(month_raw[5:7])
+    elif year_raw and month_raw and '-' not in month_raw:
+        year = int(year_raw)
+        m = int(month_raw)
+    else:
+        raise ValueError(
+            'Provide either month=YYYY-MM or year=YYYY&month=MM')
+    if not 1 <= m <= 12:
+        raise ValueError('month must be 1..12')
+    return f'{year:04d}-{m:02d}', year, m
+
+
 class GSTR1ExportView(APIView):
     """
-    POST /api/finance/gstr1/export/?month=YYYY-MM
+    GET|POST /api/finance/gstr1/export/?year=YYYY&month=MM
+    GET|POST /api/finance/gstr1/export/?month=YYYY-MM
+    GET|POST /api/finance/gstr1/export/?year=YYYY&month=MM&format=json   (preview)
 
     Generates a ZIP containing:
     - B2B.json, B2CL.json, B2CS.json, CDNR.json, HSN.json, RECONCILIATION.json
@@ -302,29 +328,52 @@ class GSTR1ExportView(APIView):
     """
     permission_classes = [IsFinanceOrAbove]
 
+    def get(self, request):
+        return self._export(request)
+
     def post(self, request):
-        month = request.query_params.get('month', '')
-        if not month or len(month) != 7 or month[4] != '-':
+        return self._export(request)
+
+    def _export(self, request):
+        try:
+            month_str, _y, _m = _resolve_year_month(request)
+        except ValueError as exc:
             return Response(
-                {'error': {'code': 'INVALID_MONTH', 'message': 'Provide month as YYYY-MM'}},
+                {'error': {'code': 'INVALID_MONTH', 'message': str(exc)}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        fmt = (request.query_params.get('format') or '').lower()
         try:
             from apps.nexus_finance.services.gstr_service import GSTR1Service
-            svc = GSTR1Service(tenant=request.nexus_tenant, month=month)
-            zip_bytes = svc.generate_zip()
+            svc = GSTR1Service(tenant=request.nexus_tenant, month=month_str)
 
-            response = HttpResponse(
-                zip_bytes,
-                content_type='application/zip',
-            )
-            response['Content-Disposition'] = f'attachment; filename="GSTR1_{month}.zip"'
-            response['X-GSTR1-Month'] = month
+            if fmt == 'json':
+                # Dry-run preview: return the raw B2B/B2CL/B2CS/... sections
+                invoices = svc._get_invoices()           # noqa: SLF001
+                credit_notes = svc._get_credit_notes()   # noqa: SLF001
+                b2b = svc._build_b2b(invoices)           # noqa: SLF001
+                b2cl = svc._build_b2cl(invoices)         # noqa: SLF001
+                b2cs = svc._build_b2cs(invoices)         # noqa: SLF001
+                cdnr = svc._build_cdnr(credit_notes)     # noqa: SLF001
+                hsn = svc._build_hsn(invoices)           # noqa: SLF001
+                recon = svc._build_reconciliation(       # noqa: SLF001
+                    invoices, b2b, b2cl, b2cs, cdnr, hsn,
+                )
+                return Response({
+                    'month': month_str,
+                    **b2b, **b2cl, **b2cs, **cdnr, **hsn,
+                    'reconciliation': recon,
+                })
+
+            zip_bytes = svc.generate_zip()
+            response = HttpResponse(zip_bytes, content_type='application/zip')
+            response['Content-Disposition'] = f'attachment; filename="GSTR1_{month_str}.zip"'
+            response['X-GSTR1-Month'] = month_str
             return response
 
         except Exception as exc:
-            logger.exception("GSTR1 export failed for month %s: %s", month, exc)
+            logger.exception("GSTR1 export failed for month %s: %s", month_str, exc)
             return Response(
                 {'error': {'code': 'GSTR1_EXPORT_FAILED', 'message': str(exc)}},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -333,40 +382,213 @@ class GSTR1ExportView(APIView):
 
 class GSTR3BSummaryView(APIView):
     """
-    GET /api/finance/gstr3b/summary/?month=YYYY-MM   → JSON
-    GET /api/finance/gstr3b/summary/?month=YYYY-MM&format=pdf  → PDF
+    GET /api/finance/gstr3b/summary/?year=YYYY&month=MM   → JSON (GSTN schema)
+    GET /api/finance/gstr3b/summary/?month=YYYY-MM        → JSON (legacy shape)
+    GET /api/finance/gstr3b/summary/?year=YYYY&month=MM&format=pdf  → PDF
 
-    FIN-021.
+    FIN-021 / Phase 2.5.
     """
     permission_classes = [IsFinanceOrAbove]
 
     def get(self, request):
-        month = request.query_params.get('month', '')
-        if not month or len(month) != 7:
+        try:
+            month_str, year, month_num = _resolve_year_month(request)
+        except ValueError as exc:
             return Response(
-                {'error': {'code': 'INVALID_MONTH', 'message': 'Provide month as YYYY-MM'}},
+                {'error': {'code': 'INVALID_MONTH', 'message': str(exc)}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        export_format = request.query_params.get('format', 'json').lower()
+        export_format = (request.query_params.get('format') or 'json').lower()
 
         try:
-            from apps.nexus_finance.services.gstr_service import GSTR3BService
-            svc = GSTR3BService(tenant=request.nexus_tenant, month=month)
-
             if export_format == 'pdf':
+                # Legacy PDF route still uses the simpler summary generator
+                from apps.nexus_finance.services.gstr_service import GSTR3BService as LegacyGSTR3B
+                svc = LegacyGSTR3B(tenant=request.nexus_tenant, month=month_str)
                 pdf_bytes = svc.generate_pdf_bytes()
                 response = HttpResponse(pdf_bytes, content_type='application/pdf')
-                response['Content-Disposition'] = f'attachment; filename="GSTR3B_{month}.pdf"'
+                response['Content-Disposition'] = f'attachment; filename="GSTR3B_{month_str}.pdf"'
                 return response
-            else:
-                data = svc.generate_json()
-                return Response(data)
+
+            # New: full GSTN-schema JSON via gstr3b_service.py
+            from apps.nexus_finance.services.gstr3b_service import GSTR3BService
+            svc = GSTR3BService(
+                tenant=request.nexus_tenant, year=year, month=month_num,
+            )
+            return Response(svc.generate())
 
         except Exception as exc:
-            logger.exception("GSTR-3B summary failed for month %s: %s", month, exc)
+            logger.exception("GSTR-3B summary failed for %s: %s", month_str, exc)
             return Response(
                 {'error': {'code': 'GSTR3B_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class GSTR9AnnualView(APIView):
+    """
+    GET /api/finance/gstr9/annual/?year=2025-26
+    GET /api/finance/gstr9/annual/?fy=2025-26
+
+    Returns the annual GSTR-9 payload built by aggregating 12 monthly
+    GSTR-3Bs and reconciling against GSTR-1.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def get(self, request):
+        fy = (request.query_params.get('fy')
+              or request.query_params.get('year') or '').strip()
+        if not fy:
+            return Response(
+                {'error': {'code': 'INVALID_FY',
+                           'message': 'Provide fy=2025-26 (Indian financial year).'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            from apps.nexus_finance.services.gstr9_service import GSTR9Service
+            svc = GSTR9Service(tenant=request.nexus_tenant, financial_year=fy)
+            return Response(svc.generate())
+        except ValueError as exc:
+            return Response(
+                {'error': {'code': 'INVALID_FY', 'message': str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception as exc:
+            logger.exception("GSTR-9 failed for fy %s: %s", fy, exc)
+            return Response(
+                {'error': {'code': 'GSTR9_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ITCIngest2AView(APIView):
+    """
+    POST /api/finance/itc/ingest-2a/      multipart/form-data file=<csv>
+
+    Parses an uploaded GSTR-2A CSV export and stores one ITCRecord row
+    per line.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def post(self, request):
+        upload = request.FILES.get('file')
+        if not upload:
+            return Response(
+                {'error': {'code': 'NO_FILE',
+                           'message': "Attach the GSTR-2A CSV as multipart field 'file'."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            from apps.nexus_finance.services.itc_recon_service import ingest_gstr2a
+            summary = ingest_gstr2a(
+                request.nexus_tenant,
+                upload,
+                source_file=upload.name[:255],
+            )
+            return Response(summary, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.exception("ITC 2A ingest failed: %s", exc)
+            return Response(
+                {'error': {'code': 'ITC_INGEST_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ITCMatchView(APIView):
+    """
+    POST /api/finance/itc/match/    {year: 2026, month: 4}
+
+    Reconciles the ingested 2A rows for a period against tenant purchase
+    invoices; updates ITCRecord statuses.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def post(self, request):
+        try:
+            year = int(request.data.get('year') or request.query_params.get('year'))
+            month = int(request.data.get('month') or request.query_params.get('month'))
+        except (TypeError, ValueError):
+            return Response(
+                {'error': {'code': 'INVALID_PERIOD',
+                           'message': 'year and month are required integers.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            from apps.nexus_finance.services.itc_recon_service import run_match
+            summary = run_match(request.nexus_tenant, year=year, month=month)
+            return Response(summary)
+        except ValueError as exc:
+            return Response(
+                {'error': {'code': 'INVALID_PERIOD', 'message': str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception as exc:
+            logger.exception("ITC match failed for %s-%s: %s", year, month, exc)
+            return Response(
+                {'error': {'code': 'ITC_MATCH_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class InvoiceRetryIRNView(APIView):
+    """
+    POST /api/finance/invoices/<uuid:invoice_id>/retry-irn/
+
+    Manual ops retrigger for an invoice's IRN submission. Enqueues the
+    Celery retry task with the first-step backoff (60s).
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def post(self, request, invoice_id):
+        try:
+            invoice = Invoice.objects.get(
+                id=invoice_id, tenant=request.nexus_tenant, is_deleted=False,
+            )
+        except Invoice.DoesNotExist:
+            return Response(
+                {'error': {'code': 'NOT_FOUND', 'message': 'Invoice not found'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if invoice.irn:
+            return Response(
+                {'error': {'code': 'ALREADY_GENERATED',
+                           'message': 'IRN already exists for this invoice.',
+                           'irn': invoice.irn}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if invoice.irn_status == 'NOT_APPLICABLE':
+            return Response(
+                {'error': {'code': 'NOT_APPLICABLE',
+                           'message': 'E-invoicing not applicable for this tenant.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            from apps.nexus_finance.tasks import (
+                IRN_RETRY_BACKOFF_SCHEDULE,
+                retry_irn_submission,
+            )
+            retry_irn_submission.apply_async(
+                args=[str(request.nexus_tenant.id), str(invoice.id)],
+                countdown=IRN_RETRY_BACKOFF_SCHEDULE[0],
+            )
+            # Flip back to PENDING_IRN if it was FAILED, so a manual
+            # retry can make progress again.
+            if invoice.irn_status == 'FAILED':
+                Invoice.objects.filter(pk=invoice.pk).update(
+                    irn_status='PENDING_IRN',
+                )
+            return Response(
+                {'enqueued': True, 'countdown_seconds': IRN_RETRY_BACKOFF_SCHEDULE[0]},
+                status=status.HTTP_202_ACCEPTED,
+            )
+        except Exception as exc:
+            logger.exception("Manual IRN retry failed for %s: %s", invoice.id, exc)
+            return Response(
+                {'error': {'code': 'RETRY_ENQUEUE_FAILED', 'message': str(exc)}},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 

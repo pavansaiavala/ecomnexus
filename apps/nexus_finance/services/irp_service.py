@@ -437,12 +437,17 @@ class IRPService:
             logger.error("Failed to mark invoice %s as PENDING_IRN: %s", invoice.id, exc)
 
     def _queue_retry(self, invoice):
-        """Queue Celery retry task for IRP submission."""
+        """Queue Celery retry task for IRP submission using the
+        exponential backoff schedule (60s → 120 → 240 → 480 → 960 → 1800s).
+        """
         try:
-            from apps.nexus_finance.tasks import retry_irn_submission
+            from apps.nexus_finance.tasks import (
+                IRN_RETRY_BACKOFF_SCHEDULE,
+                retry_irn_submission,
+            )
             retry_irn_submission.apply_async(
                 args=[str(invoice.tenant_id), str(invoice.id)],
-                countdown=300,  # Retry after 5 minutes
+                countdown=IRN_RETRY_BACKOFF_SCHEDULE[0],  # 60s first retry
             )
         except Exception as exc:
             logger.error("Failed to queue IRN retry for invoice %s: %s", invoice.id, exc)

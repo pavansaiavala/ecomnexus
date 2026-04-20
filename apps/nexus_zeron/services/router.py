@@ -40,6 +40,7 @@ TASK_ROUTING = {
     'seo_meta': ('GEMINI', 'gemini-2.0-flash'),
     'whatsapp_draft': ('GEMINI', 'gemini-2.0-flash'),
     'image_qc': ('GEMINI', 'gemini-2.0-flash'),
+    'hsn_classify': ('GEMINI', 'gemini-2.0-flash'),
 }
 
 

@@ -1,0 +1,86 @@
+name: DAST (Staging)
+
+# Runs an OWASP ZAP baseline scan against the staging URL once a staging
+# deploy completes. Also runnable manually via workflow_dispatch.
+# Fails the workflow when HIGH risk findings are reported.
+
+on:
+  workflow_run:
+    # Trigger after the staging deploy workflow completes.
+    # Replace the name below with the actual staging-deploy workflow name
+    # once it exists; for now workflow_dispatch is the primary trigger.
+    workflows: ['Deploy Staging']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Staging URL to scan (overrides secret STAGING_URL)'
+        required: false
+        default: ''
+
+concurrency:
+  group: dast-staging-${{ github.ref }}
+  cancel-in-progress: false  # Let in-flight scans finish; they're long.
+
+permissions:
+  contents: read
+  issues: write        # ZAP action can open an issue with findings
+  pull-requests: write
+
+jobs:
+  owasp-zap:
+    name: OWASP ZAP Baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only run on success of the upstream deploy, or on manual dispatch.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    steps:
+      # actions/checkout@v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Resolve target URL
+        id: target
+        run: |
+          if [ -n "${{ github.event.inputs.target_url }}" ]; then
+            URL="${{ github.event.inputs.target_url }}"
+          else
+            URL="${{ secrets.STAGING_URL }}"  # e.g. https://staging.ecomnexus.com
+          fi
+          if [ -z "$URL" ]; then
+            echo "::error::No staging URL configured. Set the STAGING_URL secret or pass target_url."
+            exit 1
+          fi
+          echo "url=$URL" >> $GITHUB_OUTPUT
+          echo "Scanning: $URL"
+
+      # zaproxy/action-baseline@v0.14.0
+      # Uses the ghcr.io/zaproxy/zaproxy image under the hood (successor
+      # to the deprecated owasp/zap2docker-stable image). The action
+      # wraps `zap-baseline.py` with report collection.
+      - name: Run OWASP ZAP Baseline
+        uses: zaproxy/action-baseline@5e4c24c46d1a0de9c23f7b39de0a7e08e3a1a75a
+        with:
+          target: ${{ steps.target.outputs.url }}
+          # Fail on HIGH findings only; warnings are reported but non-fatal
+          # (set to 'true' during initial rollout to triage findings).
+          fail_action: true
+          cmd_options: '-a -j -m 10 -T 20'
+          # Optional: tune rules via .zap/rules.tsv committed to the repo.
+          rules_file_name: '.zap/rules.tsv'
+          allow_issue_writing: false
+          artifact_name: zap-baseline-report
+
+      # actions/upload-artifact@v4.4.3
+      - name: Upload ZAP reports
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882
+        with:
+          name: zap-baseline-report-${{ github.run_id }}
+          path: |
+            report_html.html
+            report_md.md
+            report_json.json
+          retention-days: 30
+          if-no-files-found: warn

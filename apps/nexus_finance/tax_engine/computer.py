@@ -84,6 +84,19 @@ def compute_tax(
         components.append(TaxComponent('VAT', vat_rate, _paise_of(taxable_paise, vat_rate)))
     elif transaction_type == TransactionType.EU_REVERSE_CHARGE:
         components.append(TaxComponent('REVERSE_CHARGE', Decimal('0'), 0))
+    elif transaction_type == TransactionType.US_SALES_TAX:
+        # Seller has nexus — rate comes off the rule (state/local combined).
+        sales_tax_rate = Decimal(
+            getattr(rule, 'vat_rate', 0) or getattr(rule, 'igst_rate', 0) or 0
+        )
+        components.append(TaxComponent(
+            'SALES_TAX', sales_tax_rate, _paise_of(taxable_paise, sales_tax_rate)
+        ))
+    elif transaction_type == TransactionType.US_EXEMPT:
+        # No nexus in the buyer's state — emit a zero-rate SALES_TAX
+        # component so downstream invoicing can still render the line
+        # without falling into the generic EXEMPT bucket.
+        components.append(TaxComponent('SALES_TAX', Decimal('0'), 0))
     else:
         components.append(TaxComponent('EXEMPT', Decimal('0'), 0))
 

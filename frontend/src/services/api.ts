@@ -602,11 +602,87 @@ export const finance = {
     get('/finance/report-runs/', { params: templateId ? { template: templateId } : undefined }),
   getReportRun: (id: string) => get(`/finance/report-runs/${id}/`),
 
-  // GSTR exports
-  exportGSTR1: (month: string, year: number) =>
-    post('/finance/gstr1-export/', { month, year }),
-  exportGSTR3B: (month: string, year: number) =>
-    post('/finance/gstr3b-export/', { month, year }),
+  // ─── Compatibility aliases used by the current Finance.tsx UI ───
+  getInvoices: (params?: any) => get('/finance/invoices/', { params }),
+  getInvoice: (id: string) => get(`/finance/invoices/${id}/`),
+  getCarrierReconciliations: (params?: any) =>
+    get('/finance/carrier-reconciliations/', { params }),
+  getDashboardStats: () => get('/finance/dashboard-stats/'),
+  getPlatformSettlements: (params?: any) =>
+    get('/finance/platform-settlements/', { params }),
+  getTaxRules: () => get('/finance/tax-rules/'),
+  getSettlementFiles: () => get('/finance/settlement-files/'),
+  getCodReconciliation: () => get('/finance/cod-reconciliation/'),
+  downloadInvoicePdf: (id: string) => `/api/finance/invoices/${id}/pdf/`,
+
+  // ─── GSTR preview + export (Phase 2.5) ──────────────────────────
+  previewGSTR1: (year: number, month: number) =>
+    get('/finance/gstr1/export/', { params: { year, month, format: 'json' } }),
+  previewGSTR3B: (year: number, month: number) =>
+    get('/finance/gstr3b/summary/', { params: { year, month } }),
+  previewGSTR9: (fy: string) =>
+    get('/finance/gstr9/annual/', { params: { fy } }),
+
+  exportGSTR1: (year: number, month: number) => {
+    // Returns a ZIP — use the raw client so the browser can download it
+    const url = `${API_BASE_URL}/finance/gstr1/export/?year=${year}&month=${month}`;
+    const token = localStorage.getItem(TOKEN_KEY);
+    return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`GSTR-1 export failed: ${r.status}`);
+        const blob = await r.blob();
+        const dlurl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlurl;
+        a.download = `GSTR1_${year}-${String(month).padStart(2, '0')}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(dlurl);
+      });
+  },
+
+  exportGSTR3B: (year: number, month: number) => {
+    const url = `${API_BASE_URL}/finance/gstr3b/summary/?year=${year}&month=${month}&format=pdf`;
+    const token = localStorage.getItem(TOKEN_KEY);
+    return fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`GSTR-3B export failed: ${r.status}`);
+        const blob = await r.blob();
+        const dlurl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlurl;
+        a.download = `GSTR3B_${year}-${String(month).padStart(2, '0')}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(dlurl);
+      });
+  },
+
+  validateGSTR1: (year: number, month: number) =>
+    get('/finance/gstr1/export/', { params: { year, month, format: 'json' } }),
+
+  // ─── ITC reconciliation (Phase 2.5) ─────────────────────────────
+  ingestGSTR2A: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return post('/finance/itc/ingest-2a/', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  matchITC: (year: number, month: number) =>
+    post('/finance/itc/match/', { year, month }),
+
+  // ─── E-Invoice Queue (Phase 2.7) ────────────────────────────────
+  listEInvoiceQueue: (params?: any) =>
+    get('/finance/invoices/', {
+      params: { ...(params || {}), irn_status__in: 'PENDING_IRN,FAILED' },
+    }),
+  retryIRN: (invoiceId: string) =>
+    post(`/finance/invoices/${invoiceId}/retry-irn/`),
+  cancelIRN: (invoiceId: string, reason: string = '1') =>
+    post(`/finance/invoices/${invoiceId}/cancel-irn/`, { reason }),
 };
 
 // ─── Marketplace ────────────────────────────────────────────────
@@ -937,6 +1013,41 @@ export const developers = {
   regenerateWebhookSecret: (id: string) => post(`/webhook-endpoints/${id}/regenerate-secret/`),
 };
 
+// ─── Compliance (DSAR / Consent / ToS) ──────────────────────────
+
+export const compliance = {
+  // Data Subject Access Requests
+  exportCustomer: (customer_id: string) =>
+    post('/compliance/dsar/export/', { customer_id }),
+  eraseCustomer: (customer_id: string, reason: string) =>
+    post('/compliance/dsar/erase/', { customer_id, reason }),
+
+  // Consent tracking
+  recordConsent: (data: {
+    subject_type: string;
+    subject_id: string;
+    purpose: string;
+    action: 'GRANTED' | 'REVOKED';
+    version?: string;
+    metadata?: Record<string, unknown>;
+  }) => post('/compliance/consent/', data),
+
+  getConsent: (params: {
+    subject_type: string;
+    subject_id: string;
+    purpose: string;
+  }) => get('/compliance/consent/', { params }),
+
+  listConsentRecords: (params?: { subject_id?: string; purpose?: string; page_size?: number }) =>
+    get('/compliance/consent/', { params }),
+
+  // Terms of Service / Privacy Policy
+  acceptTos: (document_type: string, version: string) =>
+    post('/compliance/tos/accept/', { document_type, version }),
+  getTosStatus: (document_type: string) =>
+    get('/compliance/tos/status/', { params: { document_type } }),
+};
+
 // ─── Default Export ─────────────────────────────────────────────
 
 const api = {
@@ -969,6 +1080,7 @@ const api = {
   permissions,
   reports,
   developers,
+  compliance,
 };
 
 export default api;

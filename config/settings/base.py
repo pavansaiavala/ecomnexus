@@ -349,6 +349,11 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_b2b.tasks.consolidate_all_tenant_b2b_invoices',
         'schedule': crontab(day_of_month=1, hour=4, minute=0),
     },
+    # Phase 2.4: Finance — nightly HSN AI classifier sweep at 03:15 IST
+    'classify-products-nightly': {
+        'task': 'apps.nexus_finance.tasks.classify_products_nightly',
+        'schedule': crontab(hour=3, minute=15),
+    },
 }
 
 # --- Channels ---

@@ -7,7 +7,7 @@ import {
   Store, Tag, Truck, RotateCcw, Users, BarChart3,
   Link as LinkIcon, UserCheck, ShoppingBag, FileText, RefreshCw,
   Bell, Shield, ToggleLeft, Eye, EyeOff, Webhook,
-  Terminal, ChevronDown, ChevronRight, Zap, X, Brain, Edit2
+  Terminal, ChevronDown, ChevronRight, Zap, X, Brain, Edit2, ShieldCheck
 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -17,8 +17,9 @@ import AIDecisionsTab from './AIDecisionsTab';
 import IntegrationsTab from './IntegrationsTab';
 import NotificationsTab from './NotificationsTab';
 import FeatureFlagsTab from './FeatureFlagsTab';
+import PrivacyCenter from './PrivacyCenter';
 
-type SettingsTab = 'finance' | 'workflows' | 'developers' | 'audit' | 'modules' | 'notifications' | 'security' | 'feature_flags' | 'ai_decisions' | 'integrations';
+type SettingsTab = 'finance' | 'workflows' | 'developers' | 'audit' | 'modules' | 'notifications' | 'security' | 'feature_flags' | 'ai_decisions' | 'integrations' | 'privacy';
 
 const inp = {
   width: '100%', padding: '10px 12px', borderRadius: '8px',
@@ -750,6 +751,7 @@ export default function Settings() {
     { id: 'security', label: 'Security', icon: <Shield size={16} /> },
     { id: 'feature_flags', label: 'Feature Flags', icon: <ToggleLeft size={16} /> },
     { id: 'ai_decisions', label: 'AI Decisions', icon: <Brain size={16} /> },
+    { id: 'privacy', label: 'Privacy Center', icon: <ShieldCheck size={16} /> },
   ];
 
   return (
@@ -786,6 +788,7 @@ export default function Settings() {
       {activeTab === 'feature_flags' && <FeatureFlagsTab />}
       {activeTab === 'ai_decisions' && <AIDecisionsTab />}
       {activeTab === 'integrations' && <IntegrationsTab />}
+      {activeTab === 'privacy' && <PrivacyCenter />}
     </div>
   );
 }

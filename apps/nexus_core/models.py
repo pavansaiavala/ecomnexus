@@ -1601,3 +1601,41 @@ class ToSAcceptance(NexusBaseModel):
 
     def __str__(self):
         return f'{self.user} accepted {self.document_type} v{self.version}'
+
+
+# ──────────────────────────────────────────────────────────────────
+# Pincode — platform-wide reference data for Indian pincodes.
+# Shared across tenants, so it is a plain Model (NOT NexusBaseModel).
+# Used by the Tax Engine v2 to resolve seller/buyer state when only
+# the pincode is available on an address.
+# ──────────────────────────────────────────────────────────────────
+
+
+class Pincode(models.Model):
+    """
+    Indian pincode → state mapping. Platform-global reference data
+    (no tenant scoping). Populated via `manage.py seed_pincodes` and
+    consumed by `nexus_core.services.pincode_resolver`.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    pincode = models.CharField(max_length=6, unique=True, db_index=True)
+    state_code = models.CharField(
+        max_length=2,
+        db_index=True,
+        help_text="ISO 3166-2:IN subdivision code without the 'IN-' prefix (e.g. 'KA', 'MH', 'DL')",
+    )
+    district = models.CharField(max_length=80, blank=True)
+    region = models.CharField(max_length=80, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'nexus_core'
+        indexes = [
+            models.Index(fields=['state_code', 'is_active']),
+        ]
+
+    def __str__(self):
+        return f'{self.pincode} → {self.state_code}'

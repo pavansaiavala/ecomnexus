@@ -489,6 +489,16 @@ class GSTRule(NexusBaseModel):
         ('UAE_DOMESTIC', 'UAE VAT'),
     ]
 
+    # Override the NexusBaseModel.tenant FK so platform-default rules
+    # (applicable to every tenant) can be represented as tenant=None.
+    tenant = models.ForeignKey(
+        'nexus_core.Tenant',
+        on_delete=models.CASCADE,
+        db_index=True,
+        null=True,
+        blank=True,
+        help_text='Leave blank for platform-default rules that apply to every tenant.',
+    )
     hsn_range_start = models.CharField(max_length=10, db_index=True)
     hsn_range_end = models.CharField(max_length=10, blank=True)
     transaction_type = models.CharField(max_length=30, choices=TRANSACTION_TYPE_CHOICES, db_index=True)
@@ -520,3 +530,68 @@ class GSTRule(NexusBaseModel):
             f'{self.transaction_type} HSN{self.hsn_range_start}: '
             f'CGST{self.cgst_rate}/SGST{self.sgst_rate}/IGST{self.igst_rate}'
         )
+
+
+# ─── ITC Reconciliation (GSTR-2A/2B Match) ─────────────────────
+
+class ITCRecord(NexusBaseModel):
+    """
+    One reconciled row from an uploaded GSTR-2A/2B CSV, or the local
+    counterpart of a purchase invoice that has no match in 2A.
+
+    Populated by ``ingest_gstr2a()`` (source='2A') and by ``run_match()``
+    (source='LOCAL' for MISSING_IN_2A rows).
+    """
+
+    STATUS_CHOICES = [
+        ('MATCHED', 'Matched'),
+        ('MISMATCH', 'Amount Mismatch'),
+        ('UNCLAIMED', 'In 2A, not claimed'),
+        ('MISSING_IN_2A', 'In our books, missing from 2A'),
+    ]
+    SOURCE_CHOICES = [
+        ('2A', 'GSTR-2A upload'),
+        ('2B', 'GSTR-2B upload'),
+        ('LOCAL', 'Local purchase ledger'),
+    ]
+
+    invoice_number = models.CharField(max_length=64, db_index=True)
+    vendor_gstin = models.CharField(max_length=15, db_index=True)
+
+    taxable_paise = models.BigIntegerField(default=0)
+    igst_paise = models.BigIntegerField(default=0)
+    cgst_paise = models.BigIntegerField(default=0)
+    sgst_paise = models.BigIntegerField(default=0)
+    cess_paise = models.BigIntegerField(default=0)
+
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default='UNCLAIMED', db_index=True,
+    )
+    source = models.CharField(
+        max_length=10, choices=SOURCE_CHOICES, default='2A', db_index=True,
+    )
+    source_file = models.CharField(max_length=255, blank=True)
+
+    # Which of our purchase Invoices this row matched (if any).
+    matched_invoice_id = models.UUIDField(null=True, blank=True, db_index=True)
+
+    # Period this row belongs to (year + month). Populated from the
+    # CSV row's invoice date when present.
+    period_year = models.IntegerField(null=True, blank=True, db_index=True)
+    period_month = models.IntegerField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        app_label = 'nexus_finance'
+        unique_together = ('tenant', 'vendor_gstin', 'invoice_number', 'source')
+        indexes = [
+            models.Index(fields=['tenant', 'status', 'period_year', 'period_month']),
+            models.Index(fields=['tenant', 'vendor_gstin']),
+        ]
+
+    @property
+    def total_tax_paise(self) -> int:
+        return int(self.igst_paise or 0) + int(self.cgst_paise or 0) \
+            + int(self.sgst_paise or 0) + int(self.cess_paise or 0)
+
+    def __str__(self):
+        return f'ITC {self.invoice_number} ({self.vendor_gstin}) [{self.status}]'

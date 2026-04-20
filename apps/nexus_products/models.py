@@ -54,6 +54,11 @@ class Product(NexusBaseModel):
         ProductCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name='products'
     )
     hsn_code = models.CharField(max_length=20, blank=True)
+    # AI-classified HSN awaiting human review (populated by the nightly
+    # `classify_products_nightly` task; written to `hsn_code` automatically
+    # when confidence >= AI_CONFIDENCE_THRESHOLD).
+    suggested_hsn_code = models.CharField(max_length=20, blank=True, db_index=True)
+    hsn_classified_at = models.DateTimeField(null=True, blank=True)
     tax_class = models.CharField(max_length=50, blank=True)
     brand = models.CharField(max_length=255, blank=True)
     weight = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)

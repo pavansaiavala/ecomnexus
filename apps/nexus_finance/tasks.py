@@ -1,4 +1,6 @@
 import logging
+from datetime import timedelta
+from typing import Any, Dict, Optional
 
 from celery import shared_task
 from django.utils import timezone
@@ -6,14 +8,44 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=5)
+# Per-tenant cap for the nightly AI classifier. 500 SKUs * ~400 output tokens
+# per call is a comfortable upper bound for the GROWTH plan's monthly budget
+# (see apps.nexus_zeron.services.budget). Adjust via settings if ever needed.
+HSN_NIGHTLY_MAX_PRODUCTS_PER_TENANT = 500
+
+
+# ─── IRN retry policy (Phase 2.7 hardening) ─────────────────────────
+# Exponential backoff schedule (in seconds), capped at 30 min.
+#   attempt 0 → 60s, 1 → 120, 2 → 240, 3 → 480, 4 → 960, 5+ → 1800 (cap)
+IRN_RETRY_BACKOFF_SCHEDULE = [60, 120, 240, 480, 960, 1800]
+IRN_RETRY_CAP_SECONDS = 1800
+# After this many hours in PENDING_IRN, give up and mark FAILED.
+IRN_FAIL_AFTER_HOURS = 48
+
+
+def _irn_countdown_for_attempt(attempt: int) -> int:
+    """Return the countdown (seconds) for this retry attempt."""
+    if attempt < 0:
+        attempt = 0
+    if attempt < len(IRN_RETRY_BACKOFF_SCHEDULE):
+        return IRN_RETRY_BACKOFF_SCHEDULE[attempt]
+    return IRN_RETRY_CAP_SECONDS
+
+
+@shared_task(bind=True, max_retries=20)
 def retry_irn_submission(self, tenant_id: str, invoice_id: str):
     """
     Celery retry task: re-submit an invoice to GSTN IRP after failure.
     Triggered by IRPService._queue_retry() when IRP call fails.
+
+    Retry policy:
+      * exponential backoff 60s → 120 → 240 → 480 → 960 → 1800s (cap)
+      * if the invoice has been stuck in PENDING_IRN for
+        ``IRN_FAIL_AFTER_HOURS`` hours, mark it FAILED and raise a
+        SecurityAlert for ops.
     """
     try:
-        from apps.nexus_core.models import Tenant
+        from apps.nexus_core.models import SecurityAlert, Tenant
         from apps.nexus_core.managers import set_current_tenant
         from apps.nexus_finance.models import Invoice
         from apps.nexus_finance.services.irp_service import IRPService
@@ -27,6 +59,42 @@ def retry_irn_submission(self, tenant_id: str, invoice_id: str):
             logger.info("IRN already exists for invoice %s — skipping retry", invoice_id)
             return
 
+        # Give-up window: once the invoice has been pending > 48h, stop
+        # retrying and alert ops so the exception doesn't keep queueing.
+        if invoice.irn_status == 'PENDING_IRN':
+            age = timezone.now() - invoice.updated_at
+            if age.total_seconds() >= IRN_FAIL_AFTER_HOURS * 3600:
+                Invoice.objects.filter(pk=invoice.pk).update(
+                    irn_status='FAILED',
+                    updated_at=timezone.now(),
+                )
+                try:
+                    SecurityAlert.objects.create(
+                        tenant=tenant,
+                        alert_type='UNKNOWN',
+                        severity='HIGH',
+                        details={
+                            'kind': 'IRN_SUBMISSION_FAILED_TERMINAL',
+                            'invoice_id': str(invoice.id),
+                            'invoice_number': invoice.number,
+                            'hours_pending': int(age.total_seconds() / 3600),
+                            'message': (
+                                f'Invoice {invoice.number} remained PENDING_IRN '
+                                f'for {IRN_FAIL_AFTER_HOURS}h; marked FAILED.'
+                            ),
+                        },
+                    )
+                except Exception:
+                    logger.exception(
+                        'Failed to raise SecurityAlert for IRN failure on %s',
+                        invoice_id,
+                    )
+                logger.error(
+                    'IRN submission gave up for invoice %s after %dh',
+                    invoice_id, IRN_FAIL_AFTER_HOURS,
+                )
+                return
+
         svc = IRPService(tenant=tenant)
         result = svc.submit_invoice(invoice)
 
@@ -38,7 +106,157 @@ def retry_irn_submission(self, tenant_id: str, invoice_id: str):
 
     except Exception as exc:
         logger.exception("retry_irn_submission failed for invoice %s: %s", invoice_id, exc)
-        raise self.retry(exc=exc, countdown=300 * (self.request.retries + 1))
+        countdown = _irn_countdown_for_attempt(self.request.retries)
+        raise self.retry(exc=exc, countdown=countdown)
+
+
+@shared_task
+def reconcile_irn_status():
+    """
+    Celery Beat — nightly. For every invoice stuck in PENDING_IRN for
+    more than 1 hour, call the IRP ``/get-invoice/{irn}`` endpoint to
+    pick up any submissions the GSTN side accepted but whose response
+    we missed due to an our-side outage.
+
+    Also re-queues a retry for any invoice still without an IRN that's
+    younger than the 48h give-up window.
+    """
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_core.managers import set_current_tenant
+    from apps.nexus_finance.models import Invoice
+    from apps.nexus_finance.services.irp_service import IRPService
+
+    cutoff = timezone.now() - timedelta(hours=1)
+    give_up = timezone.now() - timedelta(hours=IRN_FAIL_AFTER_HOURS)
+
+    reconciled = 0
+    requeued = 0
+    failed_out = 0
+
+    for tenant in Tenant.objects.filter(is_active=True):
+        set_current_tenant(tenant)
+        pending = Invoice.objects.filter(
+            tenant=tenant,
+            irn_status='PENDING_IRN',
+            is_deleted=False,
+            updated_at__lte=cutoff,
+        )
+        svc = IRPService(tenant=tenant)
+
+        for invoice in pending.iterator():
+            # (a) Give-up window — mark FAILED.
+            if invoice.updated_at <= give_up:
+                Invoice.objects.filter(pk=invoice.pk).update(
+                    irn_status='FAILED',
+                    updated_at=timezone.now(),
+                )
+                failed_out += 1
+                continue
+
+            # (b) Ask GSTN whether it already has the IRN on its side.
+            try:
+                fetched = _try_fetch_irn_from_gstn(svc, invoice)
+            except Exception:
+                logger.exception(
+                    'reconcile_irn_status: fetch failed for invoice %s',
+                    invoice.id,
+                )
+                fetched = None
+
+            if fetched and fetched.get('irn'):
+                Invoice.objects.filter(pk=invoice.pk).update(
+                    irn=fetched['irn'],
+                    ack_no=fetched.get('ack_no', ''),
+                    ack_date=fetched.get('ack_date', ''),
+                    signed_qr_code=fetched.get('signed_qr_code', ''),
+                    signed_invoice=fetched.get('signed_invoice', ''),
+                    irn_status='GENERATED',
+                    updated_at=timezone.now(),
+                )
+                reconciled += 1
+                continue
+
+            # (c) Still pending → re-queue a retry with fresh backoff.
+            try:
+                retry_irn_submission.apply_async(
+                    args=[str(tenant.id), str(invoice.id)],
+                    countdown=IRN_RETRY_BACKOFF_SCHEDULE[0],
+                )
+                requeued += 1
+            except Exception:
+                logger.exception(
+                    'reconcile_irn_status: failed to requeue retry for %s',
+                    invoice.id,
+                )
+
+    logger.info(
+        'reconcile_irn_status: reconciled=%d requeued=%d failed=%d',
+        reconciled, requeued, failed_out,
+    )
+    return {'reconciled': reconciled, 'requeued': requeued, 'failed': failed_out}
+
+
+def _try_fetch_irn_from_gstn(svc, invoice) -> Optional[Dict[str, Any]]:
+    """
+    Query the IRP ``/get-invoice/{irn}`` endpoint to discover a
+    previously-submitted IRN. GSTN's IRN is SHA256(seller_gstin || doc_no
+    || doc_date); in sandbox the simulator returns that same value.
+
+    Returns a dict compatible with Invoice fields, or None if nothing found.
+    """
+    import hashlib
+
+    seller_gstin = invoice.gstin_seller or ''
+    doc_no = invoice.number
+    doc_dt = invoice.created_at.strftime('%d/%m/%Y') if invoice.created_at else ''
+    if not seller_gstin or not doc_no:
+        return None
+
+    irn_hash = hashlib.sha256(f"{seller_gstin}{doc_no}{doc_dt}".encode()).hexdigest()
+
+    # Sandbox: the deterministic hash is also what _sandbox_response would
+    # have produced, so just confirm that and short-circuit.
+    if not svc.is_production:
+        return {
+            'irn': irn_hash,
+            'ack_no': '',
+            'ack_date': '',
+            'signed_qr_code': '',
+            'signed_invoice': '',
+        }
+
+    # Production: call the real get-invoice endpoint. We intentionally
+    # swallow transport errors here — the retry task will pick up again.
+    try:
+        import requests
+        token = svc._get_auth_token()  # noqa: SLF001
+        url = f"{svc.base_url}/eicore/v1.03/Invoice/irn/{irn_hash}"
+        creds = svc._get_gstn_credentials()  # noqa: SLF001
+        headers = {
+            'client_id': creds.get('client_id', ''),
+            'client_secret': creds.get('client_secret', ''),
+            'gstin': creds.get('gstin', ''),
+            'user_name': creds.get('username', ''),
+            'AuthToken': token,
+        }
+        resp = requests.get(url, headers=headers, timeout=20)
+        if resp.status_code != 200:
+            return None
+        data = resp.json() or {}
+        info = data.get('InfoDtls') or data
+        if isinstance(info, list) and info:
+            info = info[0]
+        if not info.get('Irn'):
+            return None
+        return {
+            'irn': info.get('Irn', ''),
+            'ack_no': str(info.get('AckNo', '')),
+            'ack_date': str(info.get('AckDt', '')),
+            'signed_qr_code': info.get('SignedQRCode', ''),
+            'signed_invoice': info.get('SignedInvoice', ''),
+        }
+    except Exception:
+        return None
 
 
 @shared_task(bind=True, max_retries=3)
@@ -755,3 +973,97 @@ def _push_kpis_to_ws(tenant_id: str, kpis: dict):
         )
     except Exception:
         pass  # WebSocket push is best-effort
+
+
+@shared_task
+def classify_products_nightly():
+    """
+    Nightly HSN classifier sweep — 03:15 IST.
+
+    For each active tenant, fetches up to HSN_NIGHTLY_MAX_PRODUCTS_PER_TENANT
+    products that (a) have no manual `hsn_code`, and (b) have been touched
+    in the last 24h. Runs each through `classify_sku`; on success writes
+    `suggested_hsn_code` + `hsn_classified_at`, and on high confidence
+    (>= HSNClassifier.AI_CONFIDENCE_THRESHOLD) also promotes the value
+    straight into `hsn_code`.
+
+    All errors are per-product-swallowed so a single bad SKU never breaks
+    the sweep for the rest of the tenant.
+    """
+    from apps.nexus_core.managers import set_current_tenant
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_finance.services.hsn_service import classify_sku
+    from apps.nexus_finance.tax_engine.hsn_classifier import HSNClassifier
+    from apps.nexus_products.models import Product
+
+    now = timezone.now()
+    window_start = now - timedelta(hours=24)
+
+    stats = {'tenants': 0, 'classified': 0, 'promoted': 0, 'errors': 0}
+
+    for tenant in Tenant.objects.filter(is_active=True):
+        set_current_tenant(tenant)
+        try:
+            qs = Product.objects.filter(
+                tenant=tenant,
+                is_deleted=False,
+                hsn_code='',
+                updated_at__gte=window_start,
+            ).order_by('updated_at')[:HSN_NIGHTLY_MAX_PRODUCTS_PER_TENANT]
+            products = list(qs)
+        except Exception:
+            logger.exception('classify_products_nightly: queryset build failed for %s', tenant.id)
+            stats['errors'] += 1
+            continue
+
+        if not products:
+            continue
+
+        stats['tenants'] += 1
+
+        for product in products:
+            try:
+                result = classify_sku(product, tenant=tenant)
+            except Exception:
+                logger.exception(
+                    'classify_products_nightly: classify_sku failed for sku=%s tenant=%s',
+                    product.sku, tenant.id,
+                )
+                stats['errors'] += 1
+                continue
+
+            if result is None:
+                continue
+
+            # FALLBACK result means we don't actually have an AI suggestion
+            # to persist — skip rather than polluting `suggested_hsn_code`
+            # with the sentinel "9999".
+            if result.source == 'FALLBACK':
+                continue
+
+            update_fields = []
+            if result.hsn and result.hsn != product.suggested_hsn_code:
+                product.suggested_hsn_code = result.hsn
+                update_fields.append('suggested_hsn_code')
+
+            if result.confidence is not None and result.confidence >= HSNClassifier.AI_CONFIDENCE_THRESHOLD:
+                if not product.hsn_code:
+                    product.hsn_code = result.hsn
+                    update_fields.append('hsn_code')
+                    stats['promoted'] += 1
+
+            product.hsn_classified_at = now
+            update_fields.append('hsn_classified_at')
+            update_fields.append('updated_at')
+
+            try:
+                product.save(update_fields=list(set(update_fields)))
+                stats['classified'] += 1
+            except Exception:
+                logger.exception(
+                    'classify_products_nightly: save failed for sku=%s', product.sku,
+                )
+                stats['errors'] += 1
+
+    logger.info('classify_products_nightly complete: %s', stats)
+    return stats

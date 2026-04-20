@@ -4,7 +4,16 @@ import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { formatCurrency } from '../../utils/formatters';
 
-type FinanceTab = 'invoices' | 'payments' | 'reconciliation' | 'tax' | 'settlements' | 'cod' | 'settlement_files';
+type FinanceTab =
+  | 'invoices'
+  | 'payments'
+  | 'reconciliation'
+  | 'tax'
+  | 'settlements'
+  | 'cod'
+  | 'settlement_files'
+  | 'gst_returns'
+  | 'einvoice_queue';
 
 const fmt = (n: any) => formatCurrency(Number(n || 0) * 100);
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';

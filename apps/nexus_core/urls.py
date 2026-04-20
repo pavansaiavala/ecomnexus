@@ -1,3 +1,4 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
@@ -18,6 +19,8 @@ from .views import (
     UserViewSet,
     WebhookEndpointViewSet,
     WorkflowExecutionViewSet,
+    WorkflowRuleLintView,
+    WorkflowRuleStatsView,
     WorkflowRuleVersionViewSet,
     WorkflowRuleViewSet,
 )
@@ -48,4 +51,18 @@ router.register('custom-triggers', CustomTriggerDefinitionViewSet, basename='cus
 # Dashboard Layouts
 router.register('dashboard-layouts', DashboardLayoutViewSet, basename='dashboard-layout')
 
-urlpatterns = router.urls
+urlpatterns = router.urls + [
+    # Phase 1.3 — Workflow hardening endpoints.
+    # Registered at /api/workflow/rules/<id>/{lint,stats}/ to keep them
+    # namespaced separately from the main /api/workflow-rules/ viewset.
+    path(
+        'workflow/rules/<uuid:rule_id>/lint/',
+        WorkflowRuleLintView.as_view(),
+        name='workflow-rule-lint',
+    ),
+    path(
+        'workflow/rules/<uuid:rule_id>/stats/',
+        WorkflowRuleStatsView.as_view(),
+        name='workflow-rule-stats',
+    ),
+]

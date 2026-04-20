@@ -1706,3 +1706,70 @@ class DashboardLayoutViewSet(viewsets.ModelViewSet):
             serializer.save()
             return Response(serializer.data)
         return Response(DashboardLayoutSerializer(layout).data)
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Phase 1.3 Workflow hardening — lint + stats endpoints
+# ──────────────────────────────────────────────────────────────────────
+
+
+class WorkflowRuleLintView(APIView):
+    """
+    GET /api/workflow/rules/<uuid:rule_id>/lint/
+    Run all lint checks for a single rule + peer-aware cross-rule checks.
+    """
+    permission_classes = [IsSettingsAdmin]
+
+    def get(self, request, rule_id, *args, **kwargs):
+        try:
+            rule = WorkflowRule.objects.get(
+                id=rule_id,
+                tenant=request.nexus_tenant,
+            )
+        except WorkflowRule.DoesNotExist:
+            return Response(
+                {'detail': 'Workflow rule not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        from .services.workflow_lint import lint_rule
+
+        peers = list(
+            WorkflowRule.objects.filter(
+                tenant=request.nexus_tenant,
+                is_active=True,
+            ).exclude(pk=rule.pk)
+        )
+        issues = lint_rule(rule, peer_rules=peers)
+        return Response({
+            'rule_id': str(rule.pk),
+            'rule_name': rule.name,
+            'issue_count': len(issues),
+            'error_count': sum(1 for i in issues if i.severity == 'error'),
+            'warning_count': sum(1 for i in issues if i.severity == 'warning'),
+            'issues': [i.to_dict() for i in issues],
+        })
+
+
+class WorkflowRuleStatsView(APIView):
+    """
+    GET /api/workflow/rules/<uuid:rule_id>/stats/
+    UI-friendly aggregate stats for a single WorkflowRule.
+    """
+    permission_classes = [IsSettingsAdmin]
+
+    def get(self, request, rule_id, *args, **kwargs):
+        try:
+            rule = WorkflowRule.objects.get(
+                id=rule_id,
+                tenant=request.nexus_tenant,
+            )
+        except WorkflowRule.DoesNotExist:
+            return Response(
+                {'detail': 'Workflow rule not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        from .services.workflow_stats import compute_rule_stats
+
+        return Response(compute_rule_stats(rule))

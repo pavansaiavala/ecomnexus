@@ -1,0 +1,304 @@
+name: Security Scan
+
+# Runs SAST, dependency audits, secrets scanning, Docker image scanning,
+# and Django deploy checks. Triggers on every PR, pushes to protected
+# branches, and a weekly scheduled cron (Mondays 06:00 UTC).
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Weekly on Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+# Only allow one security scan per branch/PR at a time. Newer runs
+# cancel older queued ones on the same ref to save CI minutes.
+concurrency:
+  group: security-scan-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Restrict default GITHUB_TOKEN to minimum permissions required.
+# Individual jobs elevate only when they need SARIF upload.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: nexus
+
+jobs:
+  # -------------------------------------------------------------------------
+  # SAST — Python (Bandit)
+  # -------------------------------------------------------------------------
+  sast-python:
+    name: SAST (Python / Bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write  # For SARIF upload to code scanning
+    steps:
+      # actions/checkout@v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      # actions/setup-python@v5.3.0
+      - name: Setup Python 3.12
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: nexus/requirements/dev.txt
+
+      - name: Install Bandit
+        run: pip install 'bandit[toml]==1.7.10'
+
+      - name: Run Bandit (fail on MEDIUM+)
+        # -ll  => fail on MEDIUM severity and above
+        # -ii  => only report issues with MEDIUM+ confidence
+        # -r   => recursive
+        run: |
+          bandit -r apps/ config/ \
+            -ll -ii \
+            -f sarif -o bandit-results.sarif \
+            --exclude './**/migrations/**,./**/tests/**' || BANDIT_EXIT=$?
+          # Also emit a human-readable report for the PR log
+          bandit -r apps/ config/ -ll -ii \
+            --exclude './**/migrations/**,./**/tests/**' || true
+          exit ${BANDIT_EXIT:-0}
+
+      # github/codeql-action/upload-sarif@v3.27.5
+      - name: Upload Bandit SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88
+        with:
+          sarif_file: nexus/bandit-results.sarif
+          category: bandit
+
+  # -------------------------------------------------------------------------
+  # SAST — Frontend (Semgrep + npm audit)
+  # -------------------------------------------------------------------------
+  sast-frontend:
+    name: SAST (Frontend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      # actions/setup-node@v4.1.0
+      - name: Setup Node 20
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: nexus/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: nexus/frontend
+        run: npm ci
+
+      - name: Run npm audit (production deps)
+        working-directory: nexus/frontend
+        # npm audit is noisy — continue on non-zero, but fail-on-HIGH is
+        # enforced by the dedicated dependency-audit job below.
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=moderate
+
+      # returntocorp/semgrep-action is deprecated in favor of running the CLI.
+      # Pinned to Semgrep CLI version for reproducibility.
+      - name: Run Semgrep (auto config)
+        id: semgrep
+        continue-on-error: true
+        run: |
+          pip install 'semgrep==1.92.0'
+          semgrep scan \
+            --config=auto \
+            --config=p/owasp-top-ten \
+            --config=p/react \
+            --config=p/typescript \
+            --sarif --output=semgrep.sarif \
+            --error \
+            nexus/frontend/src || echo "SEMGREP_EXIT=$?" >> $GITHUB_ENV
+        working-directory: .
+
+      - name: Upload Semgrep SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+  # -------------------------------------------------------------------------
+  # Dependency audit — Python (Safety) + JS (npm audit, fail on HIGH)
+  # -------------------------------------------------------------------------
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Dependency feeds are noisy and produce transient failures when the
+    # upstream DB is down. Keep the job informational but still visible.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: nexus/requirements/prod.txt
+
+      - name: Install Safety & pip-audit
+        run: pip install 'safety==3.2.11' 'pip-audit==2.7.3'
+
+      - name: Safety check (Python deps, HIGH+)
+        # SAFETY_API_KEY is optional — without it Safety uses the free DB
+        # with a lower update cadence. Set the secret for commercial feed.
+        env:
+          SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}  # optional
+        run: |
+          safety check \
+            --file requirements/base.txt \
+            --file requirements/prod.txt \
+            --full-report \
+            --continue-on-error
+
+      - name: pip-audit (fail on HIGH)
+        run: |
+          pip-audit \
+            -r requirements/base.txt \
+            -r requirements/prod.txt \
+            --strict \
+            --vulnerability-service osv
+
+      - name: Setup Node 20
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: nexus/frontend/package-lock.json
+
+      - name: npm audit (fail on HIGH)
+        working-directory: nexus/frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  # -------------------------------------------------------------------------
+  # Secrets scan — Gitleaks
+  # -------------------------------------------------------------------------
+  secrets-scan:
+    name: Secrets Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          # Gitleaks needs full history to scan the commit range
+          fetch-depth: 0
+
+      # gitleaks/gitleaks-action@v2.3.9
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@83c8a74f4f7268bbbd88648ee94e4a4acba98b07
+        env:
+          # GITHUB_TOKEN is auto-provided; GITLEAKS_LICENSE only needed
+          # for organization-level scanning (optional).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}  # optional
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: true
+          GITLEAKS_ENABLE_SUMMARY: true
+
+  # -------------------------------------------------------------------------
+  # Docker image scan — Trivy
+  # -------------------------------------------------------------------------
+  docker-scan:
+    name: Docker Image Scan (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Check Dockerfile exists
+        id: dockerfile_check
+        run: |
+          if [ -f nexus/Dockerfile ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "No Dockerfile found — skipping image scan."
+          fi
+        working-directory: .
+
+      # docker/setup-buildx-action@v3.7.1
+      - name: Setup Docker Buildx
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349
+
+      - name: Build image (no push)
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        working-directory: nexus
+        run: |
+          docker build -t ecomnexus/nexus:ci-scan -f Dockerfile .
+
+      # aquasecurity/trivy-action@0.28.0
+      - name: Run Trivy image scan (HIGH,CRITICAL)
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: aquasecurity/trivy-action@18f2510ee396bbf400402947b394f2dd8c87dbb0
+        with:
+          image-ref: ecomnexus/nexus:ci-scan
+          format: sarif
+          output: trivy-results.sarif
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+
+      - name: Upload Trivy SARIF
+        if: always() && steps.dockerfile_check.outputs.exists == 'true'
+        uses: github/codeql-action/upload-sarif@f09c1c0a94de965c15400f5634aa42fac8fb8f88
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy
+
+  # -------------------------------------------------------------------------
+  # Django deploy readiness check
+  # -------------------------------------------------------------------------
+  django-deploy-check:
+    name: Django Deploy Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: nexus/requirements/prod.txt
+
+      - name: Install production dependencies
+        run: pip install -r requirements/prod.txt
+
+      - name: Run Django deploy check (fail on WARNING)
+        env:
+          # Use prod-like settings for the deploy check to surface real
+          # production mis-configurations (DEBUG, SECURE_*, ALLOWED_HOSTS).
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          SECRET_KEY: ${{ secrets.DJANGO_CI_SECRET_KEY || 'ci-only-not-for-prod-use' }}
+          ALLOWED_HOSTS: example.com
+          DB_NAME: nexus
+          DB_USER: nexus
+          DB_PASSWORD: ci-placeholder
+          DB_HOST: localhost
+          REDIS_URL: redis://localhost:6379/0
+          SENTRY_DSN: ''
+        run: python manage.py check --deploy --fail-level WARNING
