@@ -342,7 +342,7 @@ const PaymentsTab = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api.payments.getPayments().catch(() => ({ results: [] }));
+      const data = await api.payments.list().catch(() => ({ results: [] }));
       setPayments(Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : []);
     } finally {
       setLoading(false);

@@ -174,10 +174,20 @@ export const SIDEBAR_MODULES: Record<string, UserRole[]> = {
   b2b: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR', 'FINANCE_MANAGER', 'READ_ONLY'],
   engagement: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR', 'MARKETING', 'READ_ONLY'],
   tickets: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR', 'READ_ONLY'],
+  users: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+  flows: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN'],
+  workflows: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN'],
+  promotions: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'MARKETING'],
+  pos: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+  warranty: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR'],
+  erp: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+  fastCommerce: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
 };
 
 export const canViewSidebarItem = (role: UserRole | undefined, module: string): boolean => {
   if (!role) return false;
+  // OWNER sees every sidebar entry, even modules not explicitly listed
+  if (role === 'OWNER') return true;
   const allowed = SIDEBAR_MODULES[module] || [];
   return allowed.includes(role);
 };

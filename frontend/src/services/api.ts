@@ -148,6 +148,16 @@ export const users = {
   listSessions: () => get('/users/me/sessions/'),
   revokeSession: (id: string) => del(`/users/me/sessions/${id}/`),
   revokeAllOtherSessions: () => del('/users/me/sessions/revoke-all/'),
+
+  // Legacy aliases used by Users.tsx
+  getUsers: (params?: any) => get('/users/', { params }),
+  createUser: (data: any) => post('/users/', data),
+  updateUser: (id: string, data: any) => patch(`/users/${id}/`, data),
+  deleteUser: (id: string) => del(`/users/${id}/`),
+  activateUser: (id: string) => patch(`/users/${id}/`, { is_active: true }),
+  deactivateUser: (id: string) => patch(`/users/${id}/`, { is_active: false }),
+  resetPassword: (id: string, newPassword: string) =>
+    post(`/users/${id}/reset-password/`, { new_password: newPassword }),
 };
 
 // ─── Orders ─────────────────────────────────────────────────────
@@ -206,6 +216,8 @@ export const orders = {
 
 export const products = {
   list: (params?: any) => get('/products/', { params }),
+  // Alias for legacy call sites
+  getProducts: (params?: any) => get('/products/', { params }),
   get: (id: string) => get(`/products/${id}/`),
   create: (data: any) => post('/products/', data),
   update: (id: string, data: any) => patch(`/products/${id}/`, data),
@@ -321,6 +333,9 @@ export const payments = {
   capture: (data: any) => post('/payments/capture/', data),
   refund: (id: string, amount_paise?: number, reason?: string) =>
     post(`/payments/${id}/refund/`, { amount_paise, reason }),
+  // Alias + COD remittances
+  getPayments: (params?: any) => get('/payments/', { params }),
+  getCODRemittances: (params?: any) => get('/payments/cod-remittances/', { params }),
 };
 
 // ─── Logistics ──────────────────────────────────────────────────
@@ -719,6 +734,8 @@ export const marketplace = {
   bulkMap: (data: any) => post('/marketplace/sku-mappings/bulk-map/', data),
 
   getChannelPnL: (params?: any) => get('/marketplace/channel-pnl/', { params }),
+  // Alias
+  getPnl: (params?: any) => get('/marketplace/channel-pnl/', { params }),
 };
 
 // ─── Engagement ─────────────────────────────────────────────────

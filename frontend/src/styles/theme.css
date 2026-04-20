@@ -1325,6 +1325,18 @@ body {
   color: var(--text-muted);
   font-size: 13px;
 }
+td.nx-table-state {
+  vertical-align: middle;
+}
+td.nx-table-state > svg,
+.nx-table-state > svg {
+  display: block;
+  margin: 0 auto 10px;
+}
+td.nx-table-state > div,
+.nx-table-state > div {
+  text-align: center;
+}
 .nx-error-banner {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 14px;

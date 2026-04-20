@@ -149,11 +149,9 @@ export default function ProductFormModal({
   const { success, error: toastError } = useToast();
 
   useEffect(() => {
-    api.products.getCategoryTree()
-      .then(d => setCategories(flattenCategories(Array.isArray(d) ? d : [])))
-      .catch(() =>
-        api.products.getCategories().then(d => setCategories(((d as any).results || []).map((c: any) => ({ id: c.id, name: c.name })))).catch(() => {})
-      );
+    api.products.listCategories()
+      .then((d: any) => setCategories(((d as any).results || d || []).map((c: any) => ({ id: c.id, name: c.name }))))
+      .catch(() => {});
   }, []);
 
   // Load product images if editing
