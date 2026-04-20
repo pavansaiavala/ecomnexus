@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { formatDateTime } from '../../lib/utils';
@@ -44,6 +44,9 @@ function RequireAccess({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+type ScheduleFilter = 'all' | 'scheduled' | 'unscheduled';
+type SharedFilter = 'all' | 'shared' | 'mine';
+
 export default function Reports() {
   const { success, error: showError } = useToast();
   const [reports, setReports] = useState<ReportDefinition[]>([]);
@@ -53,12 +56,24 @@ export default function Reports() {
   const [scheduling, setScheduling] = useState<ReportDefinition | null>(null);
   const [runningReport, setRunningReport] = useState<ReportDefinition | null>(null);
 
+  // Filters
+  const [search, setSearch] = useState('');
+  const [scheduleFilter, setScheduleFilter] = useState<ScheduleFilter>('all');
+  const [sharedFilter, setSharedFilter] = useState<SharedFilter>('all');
+  const [sinceDays, setSinceDays] = useState<number | null>(null); // last-run filter
+
+  // Selection for bulk export
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  const [bulkExporting, setBulkExporting] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.reports.listTemplates();
       setReports((res as any).results ?? []);
-    } catch {
+    } catch (e) {
+      console.warn('reports list failed', e);
       showError('Failed to load reports');
     } finally {
       setLoading(false);
@@ -92,32 +107,185 @@ export default function Reports() {
     }
   };
 
-  const filtered = domainTab === 'all'
-    ? reports
-    : reports.filter(r => r.domain === domainTab);
+  const exportOne = async (r: ReportDefinition) => {
+    setExportingId(r.id);
+    try {
+      const fname = await api.reports.exportExcel(r.id, {}, `${r.name.replace(/[^a-z0-9]+/gi, '_')}.xlsx`);
+      success(`Exported ${fname}`);
+    } catch (e) {
+      console.warn('excel export failed', e);
+      showError('Excel export failed');
+    } finally {
+      setExportingId(null);
+    }
+  };
+
+  const exportSelection = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkExporting(true);
+    try {
+      const fname = await api.reports.exportBulkExcel(ids);
+      success(`Exported ${ids.length} reports to ${fname}`);
+      setSelectedIds(new Set());
+    } catch (e) {
+      console.warn('bulk excel export failed', e);
+      // Fallback: loop per-template
+      try {
+        for (const id of ids) {
+          const r = reports.find(x => x.id === id);
+          if (r) await api.reports.exportExcel(r.id, {}, `${r.name.replace(/[^a-z0-9]+/gi, '_')}.xlsx`);
+        }
+        success(`Exported ${ids.length} reports (sequential)`);
+        setSelectedIds(new Set());
+      } catch {
+        showError('Bulk export failed');
+      }
+    } finally {
+      setBulkExporting(false);
+    }
+  };
+
+  const toggleSel = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return reports.filter((r) => {
+      if (domainTab !== 'all' && r.domain !== domainTab) return false;
+      if (q && !(r.name.toLowerCase().includes(q) || (r.description || '').toLowerCase().includes(q))) return false;
+      if (scheduleFilter === 'scheduled' && !r.schedule) return false;
+      if (scheduleFilter === 'unscheduled' && r.schedule) return false;
+      if (sharedFilter === 'shared' && !r.is_shared) return false;
+      if (sharedFilter === 'mine' && r.is_shared) return false;
+      if (sinceDays !== null) {
+        if (!r.last_run_at) return false;
+        const ageMs = Date.now() - new Date(r.last_run_at).getTime();
+        if (ageMs > sinceDays * 86400000) return false;
+      }
+      return true;
+    });
+  }, [reports, domainTab, search, scheduleFilter, sharedFilter, sinceDays]);
+
+  const allSelected = filtered.length > 0 && filtered.every(r => selectedIds.has(r.id));
+  const toggleAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtered.map(r => r.id)));
+    }
+  };
 
   return (
     <RequireAccess>
       <div className="animate-fade-in" style={{ padding: '24px 28px 40px' }}>
 
         {/* Page header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+        <div className="nx-page-head">
           <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 700 }}>Reports</h1>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-              Build custom reports with filters, scheduling, and CSV/Excel export
-            </p>
+            <div className="nx-page-title">Reports</div>
+            <div className="nx-page-sub">
+              Manage saved reports with filters and one-click Excel export · {reports.length} total
+            </div>
           </div>
-          <button
-            onClick={() => setEditing('new')}
-            className="nx-btn nx-btn-primary"
-            style={{ padding: '10px 18px' }}
-          >+ New Report</button>
+          <div className="nx-page-actions">
+            {selectedIds.size > 0 && (
+              <button
+                onClick={exportSelection}
+                className="nx-btn"
+                disabled={bulkExporting}
+                style={{ background: 'var(--green-soft)', borderColor: 'var(--green-light)', color: 'var(--green-dark)' }}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                {bulkExporting ? 'Exporting…' : `Export ${selectedIds.size} as Excel`}
+              </button>
+            )}
+            <button onClick={load} className="nx-btn" title="Refresh">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M23 4v6h-6M1 20v-6h6"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              Refresh
+            </button>
+            <button
+              onClick={() => setEditing('new')}
+              className="nx-btn nx-btn-primary"
+            >+ New Report</button>
+          </div>
         </div>
 
-        {/* ─── Dashboards overview ─────────────────────────────────── */}
-        <ReportsDashboards />
-
+        {/* Filter toolbar */}
+        <div className="nx-card" style={{ padding: '12px 14px', marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            {/* Search */}
+            <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 200 }}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"
+                   style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search reports by name or description…"
+                style={{
+                  width: '100%', padding: '9px 12px 9px 34px', borderRadius: 20,
+                  border: '1px solid var(--border)', background: 'var(--bg-secondary)',
+                  fontSize: 13, fontFamily: 'var(--font)', outline: 'none',
+                }}
+              />
+            </div>
+            {/* Schedule filter */}
+            <select
+              value={scheduleFilter}
+              onChange={e => setScheduleFilter(e.target.value as ScheduleFilter)}
+              style={filterSelect}
+            >
+              <option value="all">All schedules</option>
+              <option value="scheduled">Scheduled only</option>
+              <option value="unscheduled">One-time only</option>
+            </select>
+            {/* Shared filter */}
+            <select
+              value={sharedFilter}
+              onChange={e => setSharedFilter(e.target.value as SharedFilter)}
+              style={filterSelect}
+            >
+              <option value="all">All visibility</option>
+              <option value="shared">Shared with team</option>
+              <option value="mine">My reports</option>
+            </select>
+            {/* Last-run filter */}
+            <select
+              value={sinceDays === null ? 'any' : String(sinceDays)}
+              onChange={e => setSinceDays(e.target.value === 'any' ? null : Number(e.target.value))}
+              style={filterSelect}
+            >
+              <option value="any">Any last-run</option>
+              <option value="1">Run in last 24h</option>
+              <option value="7">Run in last 7 days</option>
+              <option value="30">Run in last 30 days</option>
+            </select>
+            {/* Clear filters */}
+            {(search || scheduleFilter !== 'all' || sharedFilter !== 'all' || sinceDays !== null || domainTab !== 'all') && (
+              <button
+                onClick={() => { setSearch(''); setScheduleFilter('all'); setSharedFilter('all'); setSinceDays(null); setDomainTab('all'); }}
+                className="nx-btn"
+                style={{ padding: '8px 14px', fontSize: 12 }}
+              >Clear</button>
+            )}
+            <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
+              Showing <strong>{filtered.length}</strong> of {reports.length}
+            </div>
+          </div>
+        </div>
 
         {/* Domain filter tabs */}
         <div style={{
@@ -172,6 +340,10 @@ export default function Reports() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: 'rgba(0,0,0,0.02)', borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+                  <th style={{ padding: '10px 14px', width: 36 }}>
+                    <input type="checkbox" checked={allSelected} onChange={toggleAll}
+                      style={{ cursor: 'pointer', accentColor: 'var(--purple)' }} />
+                  </th>
                   {['Name', 'Domain', 'Created By', 'Schedule', 'Last Run', 'Actions'].map(h => (
                     <th key={h} style={{
                       padding: '10px 16px', textAlign: 'left',
@@ -183,7 +355,14 @@ export default function Reports() {
               </thead>
               <tbody>
                 {filtered.map(r => (
-                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
+                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)', background: selectedIds.has(r.id) ? 'var(--purple-soft)' : undefined }}>
+                    {/* Checkbox */}
+                    <td style={{ padding: '14px 14px', textAlign: 'center' }}>
+                      <input type="checkbox"
+                        checked={selectedIds.has(r.id)}
+                        onChange={() => toggleSel(r.id)}
+                        style={{ cursor: 'pointer', accentColor: 'var(--purple)' }} />
+                    </td>
                     {/* Name */}
                     <td style={{ padding: '14px 16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -246,7 +425,15 @@ export default function Reports() {
                     {/* Actions */}
                     <td style={{ padding: '14px 16px' }}>
                       <div style={{ display: 'flex', gap: '4px', flexWrap: 'nowrap' }}>
-                        <button onClick={() => setRunningReport(r)} style={actionBtn('var(--orange)', true)}>▶ Run</button>
+                        <button onClick={() => setRunningReport(r)} style={actionBtn('var(--purple)', true)}>▶ Run</button>
+                        <button
+                          onClick={() => exportOne(r)}
+                          disabled={exportingId === r.id}
+                          style={actionBtn('var(--green-dark)')}
+                          title="Export as Excel (.xlsx)"
+                        >
+                          {exportingId === r.id ? '…' : '⇩ Excel'}
+                        </button>
                         <button onClick={() => setEditing(r)} style={actionBtn()}>Edit</button>
                         <button onClick={() => setScheduling(r)} style={actionBtn()}>Schedule</button>
                         <button onClick={() => duplicate(r)} style={actionBtn()}>Duplicate</button>
@@ -294,158 +481,16 @@ const actionBtn = (color?: string, primary?: boolean): React.CSSProperties => ({
   whiteSpace: 'nowrap',
 });
 
-// ─── Dashboards Overview (cross-domain KPIs on the Reports page) ─────────────
+const filterSelect: React.CSSProperties = {
+  padding: '8px 12px',
+  borderRadius: 8,
+  border: '1px solid var(--border)',
+  background: 'var(--bg)',
+  fontSize: 12,
+  fontFamily: 'var(--font)',
+  fontWeight: 500,
+  color: 'var(--text-primary)',
+  cursor: 'pointer',
+  outline: 'none',
+};
 
-interface DashCard {
-  label: string;
-  value: string;
-  sub: string;
-  tint: 'purple' | 'blue' | 'green' | 'lemon' | 'teal' | 'pink';
-}
-
-function ReportsDashboards() {
-  const [cards, setCards] = useState<DashCard[]>([]);
-  const [trend, setTrend] = useState<{ day: string; orders: number; revenue: number }[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [range, setRange] = useState<'7d' | '30d' | '90d'>('30d');
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-
-    const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
-    const dateFrom = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
-    const params = { date_from: dateFrom, page_size: 1000, ordering: '-created_at' };
-
-    const safe = <T,>(p: Promise<T>) => p.then((v) => v).catch(() => null as any);
-
-    Promise.all([
-      safe(api.orders.list(params as any)),
-      safe(api.returns.list(params as any)),
-      safe((api as any).customers?.list ? (api as any).customers.list({ page_size: 1 }) : Promise.resolve(null)),
-      safe(api.inventory.list({ page_size: 1, low_stock: 1 } as any)),
-    ]).then(([ordRes, retRes, custRes, invRes]: any[]) => {
-      if (cancelled) return;
-      const orders: any[] = ordRes?.results || ordRes || [];
-      const returns: any[] = retRes?.results || retRes || [];
-      const totalOrders = typeof ordRes?.count === 'number' ? ordRes.count : orders.length;
-      const totalRevenue = orders.reduce((s: number, o: any) => s + (o.total_paise || o.total_amount || 0), 0);
-      const totalReturns = typeof retRes?.count === 'number' ? retRes.count : returns.length;
-      const totalCustomers = typeof custRes?.count === 'number' ? custRes.count : 0;
-      const lowStock = typeof invRes?.count === 'number' ? invRes.count : 0;
-      const avgOrder = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-      const returnRate = totalOrders > 0 ? (totalReturns / totalOrders) * 100 : 0;
-
-      // Trend: group orders by day
-      const byDay = new Map<string, { orders: number; revenue: number }>();
-      for (let i = days - 1; i >= 0; i--) {
-        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-        byDay.set(d, { orders: 0, revenue: 0 });
-      }
-      orders.forEach((o: any) => {
-        const day = String(o.placed_at || o.created_at || '').slice(0, 10);
-        if (!day) return;
-        const row = byDay.get(day);
-        if (row) {
-          row.orders += 1;
-          row.revenue += (o.total_paise || o.total_amount || 0);
-        }
-      });
-      setTrend(Array.from(byDay.entries()).map(([day, v]) => ({ day, ...v })));
-
-      setCards([
-        { label: 'Orders', value: totalOrders.toLocaleString(), sub: `last ${days} days`, tint: 'purple' },
-        { label: 'Revenue', value: '₹' + (totalRevenue / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 }), sub: `last ${days} days`, tint: 'green' },
-        { label: 'Avg order value', value: '₹' + (avgOrder / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 }), sub: 'per order', tint: 'blue' },
-        { label: 'Return rate', value: returnRate.toFixed(1) + '%', sub: `${totalReturns} returns`, tint: 'pink' },
-        { label: 'Low stock SKUs', value: lowStock.toLocaleString(), sub: 'need reorder', tint: 'lemon' },
-        { label: 'Customers', value: totalCustomers.toLocaleString(), sub: 'total in directory', tint: 'teal' },
-      ]);
-      setLoading(false);
-    });
-
-    return () => { cancelled = true; };
-  }, [range]);
-
-  const maxOrders = Math.max(1, ...trend.map((t) => t.orders));
-
-  return (
-    <div className="nx-card" style={{ marginBottom: 20 }}>
-      <div className="nx-card-head">
-        <div>
-          <div className="nx-card-title">Dashboards</div>
-          <div className="nx-card-sub">Real-time KPIs across orders, revenue, returns and inventory</div>
-        </div>
-        <div style={{ display: 'inline-flex', gap: 4, padding: 3, background: 'var(--bg-secondary)', borderRadius: 24 }}>
-          {(['7d', '30d', '90d'] as const).map((r) => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className="nx-btn"
-              style={{
-                padding: '6px 12px', borderRadius: 20, border: 'none',
-                background: r === range ? 'var(--bg)' : 'transparent',
-                boxShadow: r === range ? 'var(--shadow-sm)' : 'none',
-                color: r === range ? 'var(--text-primary)' : 'var(--text-muted)',
-                fontWeight: r === range ? 600 : 500, fontSize: 12,
-              }}
-            >
-              {r === '7d' ? '7d' : r === '30d' ? '30d' : '90d'}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="nx-card-body">
-        {/* KPI grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 18 }}>
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="nx-skeleton" style={{ height: 84, borderRadius: 14 }} />
-              ))
-            : cards.map((c) => (
-                <div key={c.label} className="nx-kpi-card" style={{ padding: '14px 16px' }}>
-                  <div className="nx-kpi-head">
-                    <span className="nx-kpi-label">{c.label}</span>
-                    <span className={`nx-kpi-icon ${c.tint}`} style={{ width: 22, height: 22 }} />
-                  </div>
-                  <div className="nx-kpi-value" style={{ fontSize: 22, fontFamily: 'var(--mono)' }}>{c.value}</div>
-                  <div className="nx-kpi-foot"><span style={{ color: 'var(--text-muted)' }}>{c.sub}</span></div>
-                </div>
-              ))
-          }
-        </div>
-        {/* Simple bar trend for orders per day */}
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-            Orders per day
-          </div>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120, padding: '6px 2px' }}>
-            {loading
-              ? <div className="nx-skeleton" style={{ flex: 1, height: '100%' }} />
-              : trend.length === 0
-                ? <div style={{ color: 'var(--text-muted)', fontSize: 12, padding: 20 }}>No data in this range.</div>
-                : trend.map((t) => {
-                    const h = (t.orders / maxOrders) * 100;
-                    return (
-                      <div
-                        key={t.day}
-                        title={`${t.day}: ${t.orders} orders, ₹${(t.revenue / 100).toLocaleString('en-IN')}`}
-                        style={{
-                          flex: 1,
-                          height: `${Math.max(2, h)}%`,
-                          background: t.orders > 0
-                            ? 'linear-gradient(180deg, var(--purple) 0%, var(--blue) 100%)'
-                            : 'var(--bg-tertiary)',
-                          borderRadius: 3,
-                          transition: 'height 0.3s ease',
-                        }}
-                      />
-                    );
-                  })
-            }
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}

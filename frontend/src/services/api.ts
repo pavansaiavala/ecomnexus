@@ -1024,7 +1024,7 @@ export const metrics = {
 // ─── Reports (preserved from prior phase) ───────────────────────
 
 export const reports = {
-  listTemplates: () => get('/finance/report-templates/'),
+  listTemplates: (params?: any) => get('/finance/report-templates/', { params }),
   getTemplate: (id: string) => get(`/finance/report-templates/${id}/`),
   createTemplate: (data: any) => post('/finance/report-templates/', data),
   updateTemplate: (id: string, data: any) => patch(`/finance/report-templates/${id}/`, data),
@@ -1036,6 +1036,42 @@ export const reports = {
   getRun: (id: string) => get(`/finance/report-runs/${id}/`),
   createRun: (templateId: string) => post('/finance/report-runs/', { template_id: templateId }),
   downloadRun: (id: string) => get(`/finance/report-runs/${id}/download/`, { responseType: 'blob' }),
+
+  // Export a template as Excel — posts filters, receives xlsx blob,
+  // triggers a browser download and returns the filename used.
+  exportExcel: async (id: string, params: Record<string, any> = {}, filename?: string) => {
+    const res: Blob = await post(
+      `/finance/report-templates/${id}/export/`,
+      { format: 'xlsx', ...params },
+      { responseType: 'blob' }
+    );
+    const name = filename || `report-${id}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const url = URL.createObjectURL(res);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return name;
+  },
+
+  // Bulk: export a selection of templates as a single multi-sheet xlsx.
+  exportBulkExcel: async (templateIds: string[], params: Record<string, any> = {}) => {
+    const res: Blob = await post(
+      '/finance/report-templates/bulk-export/',
+      { template_ids: templateIds, format: 'xlsx', ...params },
+      { responseType: 'blob' }
+    );
+    const name = `reports-bundle-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const url = URL.createObjectURL(res);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return name;
+  },
 
   // Custom reports
   listCustomReports: () => get('/custom-reports/'),
