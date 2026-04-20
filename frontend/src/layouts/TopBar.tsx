@@ -14,11 +14,11 @@ const TYPE_VIEW: Record<string, string> = {
   product: 'products', products: 'products',
 };
 
-// Colours per result type group
+// Colors per result type group
 const TYPE_COLOR: Record<string, { bg: string; color: string }> = {
-  orders:    { bg: 'rgba(255,107,53,0.1)',  color: 'var(--orange)' },
-  customers: { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
-  products:  { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+  orders: { bg: 'var(--purple-light)', color: 'var(--purple)' },
+  customers: { bg: 'var(--blue-light)', color: 'var(--blue)' },
+  products: { bg: 'var(--green-light)', color: 'var(--green)' },
 };
 
 function normaliseType(raw: string): string {
@@ -36,7 +36,6 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const fullName = user ? `${user.first_name} ${user.last_name}`.trim() : 'User';
-  const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
   // Close on outside click
   useEffect(() => {
@@ -124,86 +123,130 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
     <header
       className="flex items-center flex-shrink-0 sticky top-0 z-10"
       style={{
-        height: '60px',
-        background: 'var(--cream)',
+        height: 'var(--topbar-height)',
+        background: 'var(--bg)',
         gap: '16px',
         padding: '0 28px',
-        borderBottom: '1px solid var(--cream3)'
+        borderBottom: '1px solid var(--border-light)',
       }}
     >
-      {/* Title */}
-      <div className="flex-shrink-0">
-        <h1 style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.4px', color: 'var(--text-primary)' }}>
-          {title}
-        </h1>
-        {subtitle && (
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{subtitle}</p>
-        )}
+      {/* Breadcrumb */}
+      <div className="breadcrumb flex-shrink-0">
+        Nexus <span style={{ color: 'var(--text-muted)' }}>/</span>{' '}
+        <span className="breadcrumb-current">{title}</span>
       </div>
 
       {/* Search */}
       <div
         ref={searchRef}
         className="relative"
-        style={{ flex: 1, maxWidth: '420px', marginLeft: 'auto', position: 'relative' }}
+        style={{ flex: 1, maxWidth: '400px', marginLeft: 'auto', position: 'relative' }}
       >
         {/* Search/loading icon */}
         {searchLoading ? (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-            style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', width: '14px', height: '14px', color: 'var(--orange)', zIndex: 1, animation: 'spin 0.8s linear infinite' }}>
-            <circle cx="12" cy="12" r="10" strokeOpacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="var(--orange)"/>
+          <svg 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth="2"
+            style={{ 
+              position: 'absolute', 
+              left: '14px', 
+              top: '50%', 
+              transform: 'translateY(-50%)', 
+              width: '15px', 
+              height: '15px', 
+              color: 'var(--purple)', 
+              zIndex: 1, 
+              animation: 'spin 0.8s linear infinite' 
+            }}
+          >
+            <circle cx="12" cy="12" r="10" strokeOpacity="0.25"/>
+            <path d="M12 2a10 10 0 0 1 10 10" stroke="var(--purple)"/>
           </svg>
         ) : (
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"
-            style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', width: '14px', height: '14px', color: 'var(--text-muted)', zIndex: 1 }}>
-            <circle cx="9" cy="9" r="5"/><path d="m15 15-3-3"/>
+          <svg 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth="2"
+            style={{ 
+              position: 'absolute', 
+              left: '14px', 
+              top: '50%', 
+              transform: 'translateY(-50%)', 
+              width: '15px', 
+              height: '15px', 
+              color: 'var(--text-muted)', 
+              zIndex: 1 
+            }}
+          >
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
         )}
         <input
           ref={inputRef}
           type="text"
-          placeholder="Search orders, SKUs, customers..."
+          placeholder="Search"
           value={searchValue}
           onChange={(e) => {
             setSearchValue(e.target.value);
             debouncedSearch(e.target.value);
           }}
           onKeyDown={handleKeyDown}
+          className="input"
           style={{
             width: '100%',
-            background: 'var(--cream2)',
-            border: '1px solid var(--cream3)',
-            borderRadius: '22px',
-            padding: '8px 16px 8px 38px',
-            fontSize: '13px',
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border)',
+            borderRadius: '24px',
+            padding: '9px 16px 9px 40px',
+            fontSize: '13.5px',
             fontFamily: 'var(--font)',
             color: 'var(--text-primary)',
             outline: 'none',
-            transition: 'all 0.15s'
+            transition: 'all 0.2s',
           }}
           onFocus={(e) => {
-            e.target.style.background = '#fff';
-            e.target.style.borderColor = 'rgba(0,0,0,0.15)';
-            e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.08)';
+            e.target.style.background = 'var(--bg)';
+            e.target.style.borderColor = 'rgba(124,58,237,0.25)';
+            e.target.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.08)';
             if (searchResults.length > 0) setSearchOpen(true);
           }}
           onBlur={(e) => {
-            e.target.style.background = 'var(--cream2)';
-            e.target.style.borderColor = 'var(--cream3)';
+            e.target.style.background = 'var(--bg-secondary)';
+            e.target.style.borderColor = 'var(--border)';
             e.target.style.boxShadow = 'none';
           }}
         />
+        <span className="search-shortcut" style={{
+          position: 'absolute',
+          right: '10px',
+          top: '50%',
+          transform: 'translateY(-50%)',
+          fontSize: '11px',
+          color: 'var(--text-muted)',
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          borderRadius: '5px',
+          padding: '2px 7px',
+          fontFamily: 'var(--mono)',
+          pointerEvents: 'none',
+        }}>
+          ⌘K
+        </span>
 
         {/* Results dropdown — grouped by type */}
         {searchOpen && searchResults.length > 0 && (
           <div style={{
             position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0,
-            background: '#fff', border: '1px solid var(--card-border)',
-            borderRadius: '12px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+            background: '#fff', border: '1px solid var(--border)',
+            borderRadius: '12px', boxShadow: 'var(--shadow-lg)',
             zIndex: 100, maxHeight: '380px', overflowY: 'auto',
           }}>
             {Object.entries(grouped).map(([groupType, items], gi) => {
-              const tc = TYPE_COLOR[groupType] || { bg: 'var(--cream2)', color: 'var(--text-muted)' };
+              const tc = TYPE_COLOR[groupType] || { bg: 'var(--bg-secondary)', color: 'var(--text-muted)' };
               return (
                 <div key={groupType}>
                   {/* Group header */}
@@ -227,7 +270,7 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
                         style={{
                           display: 'flex', alignItems: 'center', gap: '10px',
                           padding: '9px 14px', cursor: 'pointer',
-                          background: isHighlighted ? 'var(--cream)' : 'transparent',
+                          background: isHighlighted ? 'var(--bg-secondary)' : 'transparent',
                           borderBottom: '1px solid rgba(0,0,0,0.03)',
                         }}
                       >
@@ -261,10 +304,10 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
         {searchOpen && searchResults.length === 0 && !searchLoading && searchValue.length >= 2 && (
           <div style={{
             position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0,
-            background: '#fff', border: '1px solid var(--card-border)',
+            background: '#fff', border: '1px solid var(--border)',
             borderRadius: '12px', padding: '20px', textAlign: 'center',
             fontSize: '13px', color: 'var(--text-muted)', zIndex: 100,
-            boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+            boxShadow: 'var(--shadow-lg)',
           }}>
             No results for "{searchValue}"
           </div>
@@ -275,60 +318,38 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
       <div className="flex items-center" style={{ gap: '8px' }}>
         {/* Notifications */}
         <button
-          className="flex items-center justify-center cursor-pointer transition-all"
+          className="icon-btn"
           style={{
-            width: '36px', height: '36px', borderRadius: '10px',
-            color: 'var(--text-secondary)', background: 'var(--cream2)',
-            border: '1px solid var(--cream3)', position: 'relative'
+            position: 'relative',
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = 'rgba(0,0,0,0.12)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--cream2)'; e.currentTarget.style.borderColor = 'var(--cream3)'; }}
         >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '16px', height: '16px' }}>
-            <path d="M10 2a6 6 0 016 6c0 3.5 1.5 5 2 6H2c.5-1 2-2.5 2-6a6 6 0 016-6z"/>
-            <path d="M8 16a2 2 0 004 0"/>
-          </svg>
-          <span style={{ position: 'absolute', top: '7px', right: '7px', width: '7px', height: '7px', background: 'var(--red)', borderRadius: '50%', border: '1.5px solid var(--cream)' }} />
-        </button>
-
-        {/* Settings */}
-        <button
-          className="flex items-center justify-center cursor-pointer transition-all"
-          style={{
-            width: '36px', height: '36px', borderRadius: '10px',
-            color: 'var(--text-secondary)', background: 'var(--cream2)',
-            border: '1px solid var(--cream3)'
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = 'rgba(0,0,0,0.12)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--cream2)'; e.currentTarget.style.borderColor = 'var(--cream3)'; }}
-        >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '16px', height: '16px' }}>
-            <circle cx="10" cy="10" r="3"/>
-            <path d="M10 3v2M10 15v2M3 10h2M15 10h2M4.93 4.93l1.41 1.41M13.66 13.66l1.41 1.41"/>
-          </svg>
-        </button>
-
-        {/* User Chip */}
-        <div
-          className="flex items-center gap-2 cursor-pointer transition-all"
-          style={{ background: '#fff', border: '1px solid var(--cream3)', borderRadius: '22px', padding: '5px 12px 5px 6px' }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(0,0,0,0.15)'; e.currentTarget.style.boxShadow = 'var(--shadow)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--cream3)'; e.currentTarget.style.boxShadow = 'none'; }}
-        >
-          <div
-            className="flex items-center justify-center"
-            style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'linear-gradient(135deg, #ff6b35 0%, #f59e0b 100%)', fontSize: '10px', fontWeight: 700, color: 'white' }}
+          <svg 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth="2" 
+            style={{ width: '17px', height: '17px' }}
           >
-            {initials}
-          </div>
-          <div className="hidden md:block">
-            <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>{fullName}</div>
-            <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{user?.role?.replace(/_/g, ' ') || 'Owner'}</div>
-          </div>
-          <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ marginLeft: '2px', color: 'var(--text-muted)' }}>
-            <path d="M4 8l6 6 6-6"/>
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
           </svg>
-        </div>
+          <span className="notif-dot" />
+        </button>
+
+        {/* More Options */}
+        <button className="icon-btn">
+          <svg 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth="2" 
+            style={{ width: '17px', height: '17px' }}
+          >
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="19" cy="12" r="1"/>
+            <circle cx="5" cy="12" r="1"/>
+          </svg>
+        </button>
       </div>
     </header>
   );

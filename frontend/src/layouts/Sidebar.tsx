@@ -21,126 +21,323 @@ interface SidebarProps {
   onNavigate: (view: string) => void;
 }
 
+// Icon Components using the new design style
 const DashboardIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/>
-    <rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <rect x="3" y="3" width="7" height="7" rx="1"/>
+    <rect x="14" y="3" width="7" height="7" rx="1"/>
+    <rect x="14" y="14" width="7" height="7" rx="1"/>
+    <rect x="3" y="14" width="7" height="7" rx="1"/>
   </svg>
 );
 
 const OrdersIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M3 5h14M6 10h8M9 15h2"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+    <line x1="3" y1="6" x2="21" y2="6"/>
+    <path d="M16 10a4 4 0 0 1-8 0"/>
   </svg>
 );
 
 const ProductsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 7h6M7 11h4"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+    <line x1="12" y1="22.08" x2="12" y2="12"/>
   </svg>
 );
 
 const InventoryIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M2 7l8-4 8 4v8l-8 4-8-4V7z"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+    <path d="M2 17l10 5 10-5"/>
+    <path d="M2 12l10 5 10-5"/>
   </svg>
 );
 
 const CustomersIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <rect x="3" y="5" width="14" height="12" rx="2"/><path d="M7 5V4a3 3 0 016 0v1"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+    <circle cx="9" cy="7" r="4"/>
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
   </svg>
 );
 
 const WarehouseIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M16 8l-1.5-4H5.5L4 8"/><rect x="2" y="8" width="16" height="9" rx="2"/><path d="M8 17v-3h4v3"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    <polyline points="9 22 9 12 15 12 15 22"/>
   </svg>
 );
 
 const LogisticsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M3 10h14M13 6l4 4-4 4"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <rect x="1" y="3" width="15" height="13"/>
+    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+    <circle cx="5.5" cy="18.5" r="2.5"/>
+    <circle cx="18.5" cy="18.5" r="2.5"/>
   </svg>
 );
 
 const ReturnsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M10 3v14M3 10l7 7 7-7"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/>
+    <polyline points="9 22 9 12 15 12 15 22"/>
+    <path d="M16 4l-4 4-4-4"/>
   </svg>
 );
 
 const FinanceIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M10 2v2M10 16v2M4.22 4.22l1.42 1.42M14.36 14.36l1.42 1.42M2 10h2M16 10h2"/><circle cx="10" cy="10" r="4"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <line x1="12" y1="1" x2="12" y2="23"/>
+    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
   </svg>
 );
 
 const ZeronIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M10 3c-3.866 0-7 3.134-7 7a7 7 0 0012 4.899M16.5 10.5a6.5 6.5 0 01-.5 2.5"/><circle cx="10" cy="10" r="2"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <circle cx="12" cy="12" r="10"/>
+    <path d="M12 16v-4"/>
+    <path d="M12 8h.01"/>
   </svg>
 );
 
 const ReportsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M4 4h12v8H4zM8 16h4M10 12v4"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <polyline points="14 2 14 8 20 8"/>
+    <line x1="16" y1="13" x2="8" y2="13"/>
+    <line x1="16" y1="17" x2="8" y2="17"/>
+    <polyline points="10 9 9 9 8 9"/>
   </svg>
 );
 
 const UsersIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <circle cx="10" cy="7" r="3"/><path d="M4 18c0-3.314 2.686-6 6-6s6 2.686 6 6"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+    <circle cx="9" cy="7" r="4"/>
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
   </svg>
 );
 
 const SettingsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <circle cx="10" cy="10" r="3"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M4.93 4.93l1.41 1.41M13.66 13.66l1.41 1.41"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
   </svg>
 );
 
 const VendorsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M3 7h14M5 7V5a2 2 0 012-2h6a2 2 0 012 2v2M8 17v-4h4v4"/><rect x="2" y="7" width="16" height="10" rx="2"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9z"/>
+    <polyline points="9 22 9 12 15 12 15 22"/>
   </svg>
 );
 
 const MarketplaceIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M2 4h16l-1.5 6H3.5L2 4zM3.5 10v6h13v-6"/><path d="M8 10v6M12 10v6"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M3 3h18v18H3z"/>
+    <path d="M3 9h18"/>
+    <path d="M9 21V9"/>
   </svg>
 );
 
 const B2BIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <rect x="2" y="6" width="6" height="8" rx="1.5"/><rect x="12" y="6" width="6" height="8" rx="1.5"/>
-    <path d="M8 10h4"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
+    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
   </svg>
 );
 
 const EngagementIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M10 3l2 4 4.5.5-3.25 3.2.8 4.5L10 13l-4.05 2.2.8-4.5L3.5 7.5 8 7z"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
   </svg>
 );
 
 const TicketsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M2 6a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H4a2 2 0 01-2-2v-2a2 2 0 000-4V6z"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
   </svg>
 );
 
 const FlowsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <path d="M4 4h3v6H4zM9 4h3v4H9zM14 4h3v8h-3zM4 12h3v4H4zM9 10h3v6H9z"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <circle cx="18" cy="5" r="3"/>
+    <circle cx="6" cy="12" r="3"/>
+    <circle cx="18" cy="19" r="3"/>
+    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
   </svg>
 );
 
 const WorkflowsIcon = ({ active }: { active?: boolean }) => (
-  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4" style={{ opacity: active ? 1 : 0.7 }}>
-    <circle cx="4" cy="4" r="2"/><circle cx="16" cy="4" r="2"/><circle cx="10" cy="16" r="2"/>
-    <path d="M4 6v3a2 2 0 002 2h2M16 6v3a2 2 0 01-2 2h-2M10 11v3"/>
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+    style={{ width: '18px', height: '18px', opacity: active ? 1 : 0.6 }}
+  >
+    <path d="M4 4h16v16H4z"/>
+    <path d="M4 9h16"/>
+    <path d="M9 21V9"/>
   </svg>
 );
 
@@ -170,18 +367,18 @@ const iconMap: Record<string, React.FC<{ active?: boolean }>> = {
 // All possible navigation sections with their items
 const allSections: { title: string; items: { id: string; label: string }[] }[] = [
   {
-    title: 'General',
+    title: 'Favorites',
     items: [
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'orders', label: 'Orders' },
-      { id: 'products', label: 'Products' },
-      { id: 'inventory', label: 'Inventory' },
-      { id: 'customers', label: 'Customers' },
     ],
   },
   {
-    title: 'Fulfilment',
+    title: 'Main Menu',
     items: [
+      { id: 'products', label: 'Products' },
+      { id: 'inventory', label: 'Inventory' },
+      { id: 'customers', label: 'Customers' },
       { id: 'warehouse', label: 'Warehouse' },
       { id: 'logistics', label: 'Logistics' },
       { id: 'returns', label: 'Returns' },
@@ -267,59 +464,66 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
     <aside
       className="flex flex-col h-screen sticky top-0 overflow-hidden flex-shrink-0"
       style={{
-        width: '230px',
-        minWidth: '230px',
-        background: 'var(--sidebar-bg)'
+        width: 'var(--sidebar-width)',
+        minWidth: 'var(--sidebar-width)',
+        background: 'var(--sidebar-bg)',
+        borderRight: '1px solid var(--border)',
       }}
     >
       {/* Brand */}
       <div
-        className="flex items-center gap-2.5 flex-shrink-0"
+        className="flex items-center gap-3 flex-shrink-0"
         style={{
-          padding: '22px 20px 18px',
-          borderBottom: '1px solid rgba(255,255,255,0.06)'
+          padding: '24px 20px 20px',
         }}
       >
         <div
           className="flex items-center justify-center flex-shrink-0"
           style={{
-            width: '32px',
-            height: '32px',
-            background: 'var(--orange)',
-            borderRadius: '8px'
+            width: '34px',
+            height: '34px',
+            background: 'linear-gradient(135deg, #1a1a1a 0%, #333 100%)',
+            borderRadius: '10px',
           }}
         >
-          <svg viewBox="0 0 20 20" style={{ width: '18px', height: '18px', fill: 'white' }}>
-            <path d="M10 2L3 7v11h14V7L10 2zm0 2.5l5 3.5v8H5V8l5-3.5z"/>
+          <svg 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="white" 
+            strokeWidth="2" 
+            strokeLinecap="round" 
+            strokeLinejoin="round"
+            style={{ width: '18px', height: '18px' }}
+          >
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
           </svg>
         </div>
-        <div>
-          <div style={{ fontSize: '15px', fontWeight: 700, color: '#fff', letterSpacing: '-0.3px' }}>Nexus OMS</div>
-          <div style={{ fontSize: '10px', color: 'var(--sidebar-text)', letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: '1px' }}>Platform v2.0</div>
+        <div className="brand-name" style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>
+          Nexus OMS
         </div>
       </div>
 
       {/* Navigation */}
       <nav
         className="flex-1 overflow-y-auto scrollbar-hide flex flex-col"
-        style={{ padding: '16px 12px', gap: '4px' }}
+        style={{ padding: '8px 12px', gap: '2px' }}
       >
         {filteredSections.map((section) => (
           <div key={section.title}>
             <div
+              className="nav-section-label"
               style={{
-                fontSize: '9.5px',
+                fontSize: '11px',
                 fontWeight: 600,
-                letterSpacing: '0.1em',
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                color: 'rgba(255,255,255,0.22)',
-                padding: '10px 10px 6px',
-                marginTop: '4px'
+                color: 'var(--text-muted)',
+                padding: '16px 10px 8px',
               }}
             >
               {section.title}
             </div>
-            <div className="flex flex-col" style={{ gap: '0.5px' }}>
+            <div className="flex flex-col" style={{ gap: '2px' }}>
               {section.items.map((item) => {
                 const isActive = currentView === item.id;
                 const IconComponent = iconMap[item.id];
@@ -327,34 +531,47 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
                   <button
                     key={item.id}
                     onClick={() => onNavigate(item.id)}
-                    className="flex items-center gap-2.5 cursor-pointer transition-all"
+                    className="flex items-center gap-3 cursor-pointer transition-all"
                     style={{
-                      padding: '9px 10px',
-                      borderRadius: '8px',
-                      color: isActive ? '#fff' : 'var(--sidebar-text)',
-                      fontSize: '13px',
-                      fontWeight: 500,
-                      background: isActive ? 'rgba(255,107,53,0.12)' : 'transparent',
+                      padding: '9px 12px',
+                      borderRadius: 'var(--radius-xs)',
+                      color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      fontSize: '14px',
+                      fontWeight: isActive ? 600 : 500,
+                      background: isActive ? 'var(--bg-secondary)' : 'transparent',
                       position: 'relative',
                       border: 'none',
                       width: '100%',
                       textAlign: 'left',
-                      cursor: 'pointer'
                     }}
                     onMouseEnter={(e) => {
                       if (!isActive) {
-                        e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                        e.currentTarget.style.color = '#d4d4d4';
+                        e.currentTarget.style.background = 'var(--bg-secondary)';
+                        e.currentTarget.style.color = 'var(--text-primary)';
                       }
                     }}
                     onMouseLeave={(e) => {
                       if (!isActive) {
                         e.currentTarget.style.background = 'transparent';
-                        e.currentTarget.style.color = 'var(--sidebar-text)';
+                        e.currentTarget.style.color = 'var(--text-secondary)';
                       }
                     }}
                   >
-                    <span style={{ color: isActive ? 'var(--orange)' : undefined }}>
+                    {isActive && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          width: '3px',
+                          height: '20px',
+                          background: 'var(--purple)',
+                          borderRadius: '0 4px 4px 0',
+                        }}
+                      />
+                    )}
+                    <span className="nav-icon">
                       {IconComponent && <IconComponent active={isActive} />}
                     </span>
                     <span className="flex-1 text-left">{item.label}</span>
@@ -362,12 +579,12 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
                       <span
                         className="ml-auto text-white font-bold"
                         style={{
-                          fontSize: '9px',
-                          padding: '2px 6px',
+                          fontSize: '11px',
+                          padding: '2px 7px',
                           borderRadius: '10px',
                           fontFamily: 'var(--mono)',
                           lineHeight: 1.4,
-                          background: 'var(--red)'
+                          background: 'var(--red)',
                         }}
                       >
                         {badgeCounts.orders > 99 ? '99+' : badgeCounts.orders}
@@ -377,12 +594,12 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
                       <span
                         className="ml-auto text-white font-bold"
                         style={{
-                          fontSize: '9px',
-                          padding: '2px 6px',
+                          fontSize: '11px',
+                          padding: '2px 7px',
                           borderRadius: '10px',
                           fontFamily: 'var(--mono)',
                           lineHeight: 1.4,
-                          background: 'var(--amber)'
+                          background: 'var(--amber)',
                         }}
                       >
                         {badgeCounts.inventory > 99 ? '99+' : badgeCounts.inventory}
@@ -396,39 +613,47 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
         ))}
       </nav>
 
+      {/* CTA Card */}
+      <div className="sidebar-cta">
+        <div className="sidebar-cta-title">Get the extension</div>
+        <div className="sidebar-cta-sub">Install browser plugin for quick access</div>
+        <div className="sidebar-cta-link">Install Now</div>
+      </div>
+
       {/* User Footer */}
       <div
         className="flex items-center gap-2.5 cursor-pointer transition-opacity hover:opacity-80 flex-shrink-0"
         style={{
-          padding: '14px 12px',
-          borderTop: '1px solid rgba(255,255,255,0.06)'
+          padding: '14px 16px',
+          borderTop: '1px solid var(--border)',
         }}
         onClick={logout}
       >
-        <div
-          className="flex items-center justify-center flex-shrink-0"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #ff6b35 0%, #f59e0b 100%)',
-            fontSize: '12px',
-            fontWeight: 700,
-            color: 'white'
-          }}
-        >
-          {initials}
-        </div>
+        <img
+          src={`https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=7c3aed&color=fff&size=64`}
+          alt=""
+          className="avatar"
+        />
         <div className="flex-1 min-w-0">
-          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#e0e0e0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {fullName}
           </div>
-          <div style={{ fontSize: '10.5px', color: 'var(--sidebar-text)' }}>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
             {user?.role?.replace(/_/g, ' ') || 'Owner'}
           </div>
         </div>
-        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5">
-          <path d="M4 8l6 6 6-6"/>
+        <svg 
+          width="16" 
+          height="16" 
+          viewBox="0 0 24 24" 
+          fill="none" 
+          stroke="var(--text-muted)" 
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="5"/>
+          <path d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646z"/>
         </svg>
       </div>
     </aside>
