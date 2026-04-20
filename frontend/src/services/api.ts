@@ -972,6 +972,13 @@ export const permissions = {
     post('/role-permissions/', { role, permission_key, granted }),
 };
 
+// ─── Metrics (Dashboard) ───────────────────────────────────────
+
+export const metrics = {
+  get: (metric: string, params?: any) => get(`/metrics/${metric}/`, { params }),
+  getDashboardSummary: () => get('/metrics/dashboard-summary/'),
+};
+
 // ─── Reports (preserved from prior phase) ───────────────────────
 
 export const reports = {
@@ -1048,6 +1055,88 @@ export const compliance = {
     get('/compliance/tos/status/', { params: { document_type } }),
 };
 
+// ─── Promotions (Coupons) ───────────────────────────────────────
+
+export const promotions = {
+  listCoupons: (params?: any) => get('/promotions/coupons/', { params }),
+  getCoupon: (id: string) => get(`/promotions/coupons/${id}/`),
+  createCoupon: (data: any) => post('/promotions/coupons/', data),
+  updateCoupon: (id: string, data: any) => patch(`/promotions/coupons/${id}/`, data),
+  deleteCoupon: (id: string) => del(`/promotions/coupons/${id}/`),
+  validateCoupon: (code: string) => get('/promotions/coupons/validate/', { params: { code } }),
+  
+  listRedemptions: (params?: any) => get('/promotions/redemptions/', { params }),
+  getRedemption: (id: string) => get(`/promotions/redemptions/${id}/`),
+};
+
+// ─── POS (Point of Sale) ────────────────────────────────────────
+
+export const pos = {
+  listSessions: (params?: any) => get('/pos/sessions/', { params }),
+  getSession: (id: string) => get(`/pos/sessions/${id}/`),
+  createSession: (data: any) => post('/pos/sessions/', data),
+  closeSession: (id: string, data?: any) => post(`/pos/sessions/${id}/close/`, data),
+  
+  listSales: (params?: any) => get('/pos/sales/', { params }),
+  getSale: (id: string) => get(`/pos/sales/${id}/`),
+  createSale: (data: any) => post('/pos/sales/', data),
+  
+  listClickCollect: (params?: any) => get('/pos/click-collect/', { params }),
+  getClickCollect: (id: string) => get(`/pos/click-collect/${id}/`),
+  updateClickCollect: (id: string, data: any) => patch(`/pos/click-collect/${id}/`, data),
+};
+
+// ─── Warranty Management ────────────────────────────────────────
+
+export const warranty = {
+  listRecords: (params?: any) => get('/warranty/records/', { params }),
+  getRecord: (id: string) => get(`/warranty/records/${id}/`),
+  createRecord: (data: any) => post('/warranty/records/', data),
+  updateRecord: (id: string, data: any) => patch(`/warranty/records/${id}/`, data),
+  deleteRecord: (id: string) => del(`/warranty/records/${id}/`),
+  
+  listClaims: (params?: any) => get('/warranty/claims/', { params }),
+  getClaim: (id: string) => get(`/warranty/claims/${id}/`),
+  createClaim: (data: any) => post('/warranty/claims/', data),
+  updateClaim: (id: string, data: any) => patch(`/warranty/claims/${id}/`, data),
+  
+  listExpiryBatches: (params?: any) => get('/warranty/expiry-batches/', { params }),
+};
+
+// ─── Fast Commerce (Q-commerce) ─────────────────────────────────
+
+export const fastCommerce = {
+  listZones: (params?: any) => get('/fast-commerce/zones/', { params }),
+  getZone: (id: string) => get(`/fast-commerce/zones/${id}/`),
+  createZone: (data: any) => post('/fast-commerce/zones/', data),
+  updateZone: (id: string, data: any) => patch(`/fast-commerce/zones/${id}/`, data),
+  deleteZone: (id: string) => del(`/fast-commerce/zones/${id}/`),
+  
+  listDeliverySlots: (params?: any) => get('/fast-commerce/delivery-slots/', { params }),
+  getSlotAvailability: (params?: any) => get('/fast-commerce/slot-availability/', { params }),
+  
+  listDarkStores: (params?: any) => get('/fast-commerce/dark-stores/', { params }),
+  getDarkStore: (id: string) => get(`/fast-commerce/dark-stores/${id}/`),
+  createDarkStore: (data: any) => post('/fast-commerce/dark-stores/', data),
+  updateDarkStore: (id: string, data: any) => patch(`/fast-commerce/dark-stores/${id}/`, data),
+  
+  listDarkStoreInventory: (params?: any) => get('/fast-commerce/dark-store-inventory/', { params }),
+};
+
+// ─── ERP Integration ────────────────────────────────────────────
+
+export const erp = {
+  listSyncLogs: (params?: any) => get('/erp/sync-logs/', { params }),
+  getSyncLog: (id: string) => get(`/erp/sync-logs/${id}/`),
+  retrySync: (id: string) => post(`/erp/sync-logs/${id}/retry/`),
+  
+  listMappings: (params?: any) => get('/erp/mappings/', { params }),
+  getMapping: (id: string) => get(`/erp/mappings/${id}/`),
+  createMapping: (data: any) => post('/erp/mappings/', data),
+  updateMapping: (id: string, data: any) => patch(`/erp/mappings/${id}/`, data),
+  deleteMapping: (id: string) => del(`/erp/mappings/${id}/`),
+};
+
 // ─── Default Export ─────────────────────────────────────────────
 
 const api = {
@@ -1081,6 +1170,12 @@ const api = {
   reports,
   developers,
   compliance,
+  metrics,
+  promotions,
+  pos,
+  warranty,
+  fastCommerce,
+  erp,
 };
 
 export default api;

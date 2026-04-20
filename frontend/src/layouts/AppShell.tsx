@@ -28,6 +28,11 @@ import {
   LazyFlows,
   LazyWorkflows,
   LazyLogin,
+  LazyPromotions,
+  LazyPOS,
+  LazyWarranty,
+  LazyFastCommerce,
+  LazyERP,
 } from '../routes/lazyRoutes';
 
 const pageTitles: Record<string, { title: string; subtitle?: string }> = {
@@ -50,6 +55,11 @@ const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   tickets: { title: 'Ticket Intelligence', subtitle: 'Support tickets and AI resolutions' },
   flows: { title: 'Order Flows', subtitle: 'Visual order lifecycle designer' },
   workflows: { title: 'Workflow Rules', subtitle: 'Automate actions with event-driven rules' },
+  promotions: { title: 'Promotions', subtitle: 'Coupons and discount codes' },
+  pos: { title: 'Point of Sale', subtitle: 'In-store sales and sessions' },
+  warranty: { title: 'Warranty', subtitle: 'Product warranties and claims' },
+  fastCommerce: { title: 'Fast Commerce', subtitle: 'Quick commerce and delivery slots' },
+  erp: { title: 'ERP Integration', subtitle: 'Sync logs and field mappings' },
 };
 
 const viewComponents: Record<string, React.ComponentType<any>> = {
@@ -72,6 +82,11 @@ const viewComponents: Record<string, React.ComponentType<any>> = {
   logistics: LazyLogistics,
   flows: LazyFlows,
   workflows: LazyWorkflows,
+  promotions: LazyPromotions,
+  pos: LazyPOS,
+  warranty: LazyWarranty,
+  fastCommerce: LazyFastCommerce,
+  erp: LazyERP,
 };
 
 function AppShellContent() {
@@ -79,6 +94,7 @@ function AppShellContent() {
   const [currentView, setCurrentView] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewError, setViewError] = useState<Error | null>(null);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
 
   useEffect(() => {
     const handleNavigate = (e: CustomEvent<{ view: string; search?: string }>) => {
@@ -141,97 +157,84 @@ function AppShellContent() {
           </main>
         </div>
         
-        {/* Right Panel */}
+        {/* Right Panel - Collapsible */}
         <aside 
           className="right-panel"
           style={{
-            width: 'var(--right-panel-width)',
-            minWidth: 'var(--right-panel-width)',
-            borderLeft: '1px solid var(--border)',
+            width: rightPanelOpen ? 'var(--right-panel-width)' : '0',
+            minWidth: rightPanelOpen ? 'var(--right-panel-width)' : '0',
+            borderLeft: rightPanelOpen ? '1px solid var(--border)' : 'none',
             background: 'var(--bg)',
-            padding: '24px 20px',
+            padding: rightPanelOpen ? '24px 20px' : '0',
             display: 'flex',
             flexDirection: 'column',
             gap: '32px',
             overflowY: 'auto',
+            overflowX: 'hidden',
             height: '100vh',
             position: 'sticky',
             top: 0,
+            transition: 'all 0.3s ease',
           }}
         >
-          {/* Recent Documents */}
-          <div>
-            <div className="panel-section-title">Recent Documents</div>
-            <div className="doc-list">
-              {[
-                { name: 'Summer Campaign', time: 'Updated 2 minutes ago', color: '#7c3aed' },
-                { name: 'Inspiration Notes', time: 'Updated 3 hours ago', color: '#3b82f6' },
-                { name: 'Campaign Moodboard', time: 'Updated 5 hours ago', color: '#22c55e' },
-                { name: 'Circular Inspiration', time: 'Updated 8 hours ago', color: '#f59e0b' },
-                { name: 'Luxury Campaign Steps', time: 'Updated 8 hours ago', color: '#ef4444' },
-              ].map((doc, i) => (
-                <div key={i} className="doc-item">
-                  <div 
-                    className="doc-thumb" 
-                    style={{ 
-                      background: doc.color + '15',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <svg 
-                      width="16" 
-                      height="16" 
-                      viewBox="0 0 24 24" 
-                      fill="none" 
-                      stroke={doc.color}
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                      <polyline points="14 2 14 8 20 8"/>
-                    </svg>
-                  </div>
-                  <div className="doc-info">
-                    <div className="doc-name">{doc.name}</div>
-                    <div className="doc-time">{doc.time}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Team Mates */}
-          <div>
-            <div className="panel-section-title">Team Mates</div>
-            <div className="team-list">
-              {[
-                { name: 'Sarah Adams', role: 'Product Manager', status: 'online' },
-                { name: 'Michael Chen', role: 'Marketing Manager', status: 'online' },
-                { name: 'Robert Ford', role: 'CRM Manager', status: 'away' },
-                { name: 'Emma Wilson', role: 'Designer', status: 'offline' },
-                { name: 'James Lee', role: 'Developer', status: 'online' },
-              ].map((member, i) => (
-                <div key={i} className="team-item">
-                  <div className="team-avatar-wrap">
-                    <img 
-                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=random&color=fff&size=64`}
-                      alt="" 
-                      className="team-avatar"
-                    />
-                    <div className={`team-status-dot status-${member.status}`} />
-                  </div>
-                  <div className="team-info">
-                    <div className="team-name">{member.name}</div>
-                    <div className="team-role">{member.role}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          {rightPanelOpen && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="panel-section-title" style={{ marginBottom: 0 }}>Quick Actions</div>
+                <button
+                  onClick={() => setRightPanelOpen(false)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: '4px',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  title="Close panel"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', padding: '40px 0' }}>
+                Quick actions and notifications will appear here
+              </div>
+            </>
+          )}
         </aside>
+        
+        {/* Toggle button for right panel */}
+        {!rightPanelOpen && (
+          <button
+            onClick={() => setRightPanelOpen(true)}
+            style={{
+              position: 'fixed',
+              right: '20px',
+              top: '80px',
+              width: '36px',
+              height: '36px',
+              borderRadius: '8px',
+              background: 'var(--bg)',
+              border: '1px solid var(--border)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--text-secondary)',
+              boxShadow: 'var(--shadow)',
+              zIndex: 100,
+            }}
+            title="Open quick actions"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+        )}
       </div>
       <ZeronDrawer initialContext={{ page: currentView }} />
     </div>

@@ -7,8 +7,8 @@ export default defineConfig({
   server: {
     port: 3001,
     proxy: {
-      '/api': 'http://localhost:8000',
-      '/django-admin': 'http://localhost:8000',
+      '/api': 'http://localhost:8001',
+      '/django-admin': 'http://localhost:8001',
     },
   },
   resolve: {

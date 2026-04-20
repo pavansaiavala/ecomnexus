@@ -187,8 +187,11 @@ export const SectionErrorFallback: React.FC<{
     textAlign: 'center',
   }}>
     <AlertTriangle size={24} style={{ color: 'var(--red)', marginBottom: '8px' }} />
-    <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+    <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '8px' }}>
       Failed to load this section
+    </p>
+    <p style={{ fontSize: '11px', color: 'var(--red)', marginBottom: '12px', fontFamily: 'var(--mono)' }}>
+      {error.message}
     </p>
     <button
       onClick={onRetry}

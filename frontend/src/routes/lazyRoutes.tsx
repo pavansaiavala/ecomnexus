@@ -24,6 +24,13 @@ export const LazyFlows = lazy(() => import('../pages/flows/Flows'));
 export const LazyLogin = lazy(() => import('../pages/LoginScreen'));
 export const LazyWorkflows = lazy(() => import('../pages/workflows/Workflows'));
 
+// Missing modules - now added
+export const LazyPromotions = lazy(() => import('../pages/promotions/Promotions'));
+export const LazyPOS = lazy(() => import('../pages/pos/POS'));
+export const LazyWarranty = lazy(() => import('../pages/warranty/Warranty'));
+export const LazyFastCommerce = lazy(() => import('../pages/fastCommerce/FastCommerce'));
+export const LazyERP = lazy(() => import('../pages/erp/ERP'));
+
 // Sprint 15: Integration Hub - Lazy loaded integration components
 export const LazyTallyIntegration = lazy(() => import('../integrations/TallyIntegration'));
 export const LazyPaymentGateways = lazy(() => import('../integrations/PaymentGateways'));
