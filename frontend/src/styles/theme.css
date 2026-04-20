@@ -952,6 +952,65 @@ body {
   border-radius: var(--radius) var(--radius) 0 0;
 }
 
+/* ============================================================
+   Dashboard scope — no gradient backgrounds; solid accent colours
+   (pastel teal / green / blue / pink / mint; NO purple, NO yellow)
+   ============================================================ */
+.nx-dashboard .nx-page-head {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+}
+.nx-dashboard .nx-card-head {
+  background: var(--bg);
+}
+.nx-dashboard .nx-card {
+  border-top: 3px solid transparent;
+  transition: all var(--transition-base);
+}
+/* Coloured accents on the cards, applied via helper classes */
+.nx-dashboard .nx-card.accent-teal   { border-top-color: var(--teal); }
+.nx-dashboard .nx-card.accent-green  { border-top-color: var(--green); }
+.nx-dashboard .nx-card.accent-blue   { border-top-color: var(--blue); }
+.nx-dashboard .nx-card.accent-pink   { border-top-color: var(--pink); }
+.nx-dashboard .nx-card.accent-mint   { border-top-color: var(--sv-2); }
+
+/* Clickable affordances */
+.nx-dashboard .nx-card.clickable,
+.nx-dashboard .nx-kpi-card.clickable {
+  cursor: pointer;
+}
+.nx-dashboard .nx-card.clickable:hover,
+.nx-dashboard .nx-kpi-card.clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: rgba(32, 226, 215, 0.3);
+}
+.nx-dashboard .nx-kpi-card.clickable {
+  position: relative;
+}
+
+/* Per-KPI solid top accent (replaces the global Sun Veggie gradient
+   while inside dashboard) */
+.nx-dashboard .nx-kpi-card.tint-teal::before   { background: var(--teal); opacity: 1; }
+.nx-dashboard .nx-kpi-card.tint-green::before  { background: var(--green); opacity: 1; }
+.nx-dashboard .nx-kpi-card.tint-blue::before   { background: var(--blue); opacity: 1; }
+.nx-dashboard .nx-kpi-card.tint-pink::before   { background: var(--pink); opacity: 1; }
+
+/* KPI icon tint additions (no purple/yellow) */
+.nx-kpi-icon.teal { background: var(--teal-soft); color: var(--teal-dark); }
+.nx-kpi-icon.pink { background: var(--pink-light); color: var(--pink-dark); }
+
+/* Card "View all" chevron (clickable hint) */
+.nx-dashboard .nx-card-cta {
+  font-size: 11.5px;
+  color: var(--teal-dark);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .nx-kpi-card:hover {
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);

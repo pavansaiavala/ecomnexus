@@ -21,8 +21,9 @@ interface KPI {
   raw: number | null;
   delta: number | null;
   icon: 'revenue' | 'orders' | 'alert' | 'returns';
-  tint: 'purple' | 'blue' | 'lemon' | 'green';
+  tint: 'teal' | 'blue' | 'pink' | 'green';
   mono?: boolean;
+  navigateTo?: string;
 }
 
 interface ChannelRow {
@@ -199,6 +200,7 @@ export default function Dashboard() {
           icon: 'revenue',
           tint: 'green',
           mono: true,
+          navigateTo: 'finance',
         },
         {
           label: 'Orders today',
@@ -206,8 +208,9 @@ export default function Dashboard() {
           raw: ordVal,
           delta: deltaPct(ordVal, ordPrev),
           icon: 'orders',
-          tint: 'purple',
+          tint: 'teal',
           mono: true,
+          navigateTo: 'orders',
         },
         {
           label: 'SLA at risk',
@@ -215,8 +218,9 @@ export default function Dashboard() {
           raw: slaVal,
           delta: deltaPct(slaVal, slaPrev),
           icon: 'alert',
-          tint: 'lemon',
+          tint: 'pink',
           mono: true,
+          navigateTo: 'orders',
         },
         {
           label: 'Return rate',
@@ -226,6 +230,7 @@ export default function Dashboard() {
           icon: 'returns',
           tint: 'blue',
           mono: true,
+          navigateTo: 'returns',
         },
       ]);
 
@@ -319,7 +324,7 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="animate-in">
+      <div className="nx-dashboard animate-in">
         <PageHead tenantName={tenantName} range={range} onRangeChange={setRange} syncing={syncing} onSync={handleSync} />
         <div className="nx-card" style={{ padding: 24 }}>
           <div className="nx-card-title" style={{ color: 'var(--red-dark)' }}>
@@ -339,25 +344,28 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="animate-in">
+    <div className="nx-dashboard animate-in">
       <PageHead tenantName={tenantName} range={range} onRangeChange={setRange} syncing={syncing} onSync={handleSync} />
 
       {/* KPI Grid */}
       <div className="nx-kpi-grid">
         {loading
           ? Array.from({ length: 4 }).map((_, i) => <KPICardSkeleton key={i} />)
-          : kpis.map((k) => <KPICard key={k.label} kpi={k} />)}
+          : kpis.map((k) => (
+              <KPICard key={k.label} kpi={k} onNavigate={navigateTo} />
+            ))}
       </div>
 
       {/* Main 2-column: Channels + Zeron/Gauge */}
       <div className="nx-grid-2">
         {/* Channel Performance */}
-        <div className="nx-card">
+        <div className="nx-card accent-teal clickable" onClick={() => navigateTo('marketplace')}>
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">Channel performance</div>
               <div className="nx-card-sub">Orders, revenue and fulfillment across marketplaces</div>
             </div>
+            <span className="nx-card-cta">View all <ArrowIcon /></span>
           </div>
           <div className="nx-card-body p0">
             {loading ? (
@@ -381,7 +389,11 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {channels.map((c) => (
-                      <tr key={c.code}>
+                      <tr
+                        key={c.code}
+                        onClick={(e) => { e.stopPropagation(); navigateTo('marketplace'); }}
+                        style={{ cursor: 'pointer' }}
+                      >
                         <td>
                           <span className={`channel-chip ${c.chipClass}`}>
                             <span className="channel-dot" style={{ background: c.dotVar }} />
@@ -408,9 +420,10 @@ export default function Dashboard() {
 
         {/* Right column: Order status donut + Zeron */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="nx-card">
+          <div className="nx-card accent-blue clickable" onClick={() => navigateTo('orders')}>
             <div className="nx-card-head">
               <div className="nx-card-title">Order status</div>
+              <span className="nx-card-cta">Open orders <ArrowIcon /></span>
             </div>
             <div className="nx-card-body">
               {loading ? (
@@ -445,12 +458,19 @@ export default function Dashboard() {
 
       {/* Bottom 2-column: SLA risk + Activity feed */}
       <div className="nx-grid-2">
-        <div className="nx-card">
+        <div className="nx-card accent-pink">
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">SLA at risk</div>
               <div className="nx-card-sub">Top 5 orders approaching their deadline</div>
             </div>
+            <button
+              className="nx-card-cta"
+              onClick={(e) => { e.stopPropagation(); navigateTo('orders'); }}
+              style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+            >
+              View all orders <ArrowIcon />
+            </button>
           </div>
           <div className="nx-card-body p0">
             {loading ? (
@@ -493,12 +513,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="nx-card">
+        <div className="nx-card accent-green clickable" onClick={() => navigateTo('settings')}>
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">Activity</div>
               <div className="nx-card-sub">Latest events across your workspace</div>
             </div>
+            <span className="nx-card-cta">Audit log <ArrowIcon /></span>
           </div>
           <div className="nx-card-body p0">
             {loading ? (
@@ -512,13 +533,18 @@ export default function Dashboard() {
             ) : (
               <div className="nx-feed">
                 {feed.map((f) => (
-                  <div key={f.id} className="nx-feed-item">
+                  <button
+                    key={f.id}
+                    className="nx-feed-item"
+                    onClick={(e) => { e.stopPropagation(); navigateTo('settings'); }}
+                    style={{ border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                  >
                     <div className="nx-feed-dot" style={{ background: f.dotVar }} />
                     <div className="nx-feed-body">
                       <div className="nx-feed-title">{f.title}</div>
                       <div className="nx-feed-meta">{f.meta}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -598,9 +624,19 @@ function PageHead({
   );
 }
 
-function KPICard({ kpi }: { kpi: KPI }) {
+function KPICard({ kpi, onNavigate }: { kpi: KPI; onNavigate: (v: string) => void }) {
+  const clickable = !!kpi.navigateTo;
+  const handleClick = () => {
+    if (kpi.navigateTo) onNavigate(kpi.navigateTo);
+  };
   return (
-    <div className="nx-kpi-card">
+    <div
+      className={`nx-kpi-card tint-${kpi.tint}${clickable ? ' clickable' : ''}`}
+      onClick={clickable ? handleClick : undefined}
+      role={clickable ? 'button' : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); } : undefined}
+    >
       <div className="nx-kpi-head">
         <span className="nx-kpi-label">{kpi.label}</span>
         <span className={`nx-kpi-icon ${kpi.tint}`}>{kpiIcon(kpi.icon)}</span>
@@ -611,17 +647,29 @@ function KPICard({ kpi }: { kpi: KPI }) {
       >
         {kpi.value}
       </div>
-      <div className="nx-kpi-foot">
-        {kpi.delta !== null ? (
-          <span className={`stat-change ${kpi.delta >= 0 ? 'up' : 'down'}`}>
-            {kpi.delta >= 0 ? '+' : ''}{kpi.delta.toFixed(1)}%
-          </span>
-        ) : (
-          <span style={{ color: 'var(--text-muted)' }}>No comparison</span>
-        )}
-        <span>vs yesterday</span>
+      <div className="nx-kpi-foot" style={{ justifyContent: 'space-between' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          {kpi.delta !== null ? (
+            <span className={`stat-change ${kpi.delta >= 0 ? 'up' : 'down'}`}>
+              {kpi.delta >= 0 ? '+' : ''}{kpi.delta.toFixed(1)}%
+            </span>
+          ) : (
+            <span style={{ color: 'var(--text-muted)' }}>No comparison</span>
+          )}
+          <span>vs yesterday</span>
+        </span>
+        {clickable && <ArrowIcon />}
       </div>
     </div>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="11" height="11">
+      <line x1="5" y1="12" x2="19" y2="12"/>
+      <polyline points="12 5 19 12 12 19"/>
+    </svg>
   );
 }
 
