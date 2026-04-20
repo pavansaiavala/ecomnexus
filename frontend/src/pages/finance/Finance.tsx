@@ -866,6 +866,272 @@ const SettlementFilesTab = () => {
   );
 };
 
+// ─── GST Returns Tab (Phase 2.5) ──────────────────────────────────────────────
+const GSTReturnsTab = () => {
+  const { success, error: toastError } = useToast();
+  const now = new Date();
+  const [year, setYear] = useState<number>(now.getFullYear());
+  const [month, setMonth] = useState<number>(now.getMonth() + 1);
+  const fyStart = month < 4 ? year - 1 : year;
+  const [fy, setFy] = useState<string>(`${fyStart}-${String((fyStart + 1) % 100).padStart(2, '0')}`);
+  const [preview, setPreview] = useState<any>(null);
+  const [previewTitle, setPreviewTitle] = useState<string>('');
+  const [loading, setLoading] = useState(false);
+  const [validation, setValidation] = useState<string | null>(null);
+
+  const runPreview = async (which: 'gstr1' | 'gstr3b' | 'gstr9') => {
+    setLoading(true);
+    setPreview(null);
+    setValidation(null);
+    try {
+      let data: any;
+      if (which === 'gstr1') {
+        data = await api.finance.previewGSTR1(year, month);
+        setPreviewTitle(`GSTR-1 · ${year}-${String(month).padStart(2, '0')}`);
+      } else if (which === 'gstr3b') {
+        data = await api.finance.previewGSTR3B(year, month);
+        setPreviewTitle(`GSTR-3B · ${year}-${String(month).padStart(2, '0')}`);
+      } else {
+        data = await api.finance.previewGSTR9(fy);
+        setPreviewTitle(`GSTR-9 · FY ${fy}`);
+      }
+      setPreview(data);
+    } catch (e: any) {
+      toastError(e?.message || 'Preview failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const runExport = async (which: 'gstr1' | 'gstr3b') => {
+    setLoading(true);
+    try {
+      if (which === 'gstr1') await api.finance.exportGSTR1(year, month);
+      else await api.finance.exportGSTR3B(year, month);
+      success('Export downloaded');
+    } catch (e: any) {
+      toastError(e?.message || 'Export failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const runValidate = async () => {
+    setLoading(true);
+    setValidation(null);
+    try {
+      const data: any = await api.finance.validateGSTR1(year, month);
+      const totals = data?.reconciliation?.totals || {};
+      const msgs: string[] = [];
+      if ((data?.reconciliation?.b2b_count ?? 0) === 0 && (data?.reconciliation?.b2cs_count ?? 0) === 0) {
+        msgs.push('No B2B/B2CS rows for this period');
+      }
+      const tax = (totals.cgst_rupees || 0) + (totals.sgst_rupees || 0) + (totals.igst_rupees || 0);
+      msgs.push(`Invoices: ${totals.invoice_count ?? 0}`);
+      msgs.push(`Taxable value: Rs.${totals.taxable_value_rupees ?? 0}`);
+      msgs.push(`Tax collected: Rs.${tax}`);
+      setValidation(msgs.join(' · '));
+    } catch (e: any) {
+      toastError(e?.message || 'Validation failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const yearOpts = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
+  const monthOpts = Array.from({ length: 12 }, (_, i) => i + 1);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Controls */}
+      <div style={{ ...cardStyle, padding: '16px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600 }}>Year</label>
+          <select value={year} onChange={e => setYear(Number(e.target.value))} style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--card-border)' }}>
+            {yearOpts.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600 }}>Month</label>
+          <select value={month} onChange={e => setMonth(Number(e.target.value))} style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--card-border)' }}>
+            {monthOpts.map(m => <option key={m} value={m}>{String(m).padStart(2, '0')}</option>)}
+          </select>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600 }}>FY (GSTR-9)</label>
+          <input value={fy} onChange={e => setFy(e.target.value)} placeholder="2025-26" style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', width: '100px', fontFamily: 'var(--mono)' }} />
+        </div>
+        <div style={{ flex: 1 }} />
+        <button disabled={loading} onClick={() => runPreview('gstr1')} style={btnSecondary}>Preview GSTR-1</button>
+        <button disabled={loading} onClick={() => runPreview('gstr3b')} style={btnSecondary}>Preview GSTR-3B</button>
+        <button disabled={loading} onClick={() => runPreview('gstr9')} style={btnSecondary}>Preview GSTR-9</button>
+        <button disabled={loading} onClick={runValidate} style={btnSecondary}>Validate</button>
+        <button disabled={loading} onClick={() => runExport('gstr1')} style={btnPrimary}><Download size={13} /> Export GSTR-1</button>
+        <button disabled={loading} onClick={() => runExport('gstr3b')} style={{ ...btnPrimary, background: 'var(--blue)' }}><Download size={13} /> Export GSTR-3B PDF</button>
+      </div>
+
+      {validation && (
+        <div style={{ ...cardStyle, padding: '12px 16px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+          <strong>Validation:</strong> {validation}
+        </div>
+      )}
+
+      {loading && (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '20px' }}>
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        </div>
+      )}
+
+      {preview && (
+        <div style={{ ...cardStyle, padding: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <h4 style={{ fontSize: '13px', fontWeight: 700 }}>{previewTitle}</h4>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>JSON preview (dry-run)</span>
+          </div>
+          <pre style={{
+            fontSize: '11px', fontFamily: 'var(--mono)',
+            background: 'var(--cream)', padding: '12px', borderRadius: '6px',
+            maxHeight: '480px', overflow: 'auto', margin: 0,
+          }}>{JSON.stringify(preview, null, 2)}</pre>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── E-Invoice Queue Tab (Phase 2.7) ──────────────────────────────────────────
+const EInvoiceQueueTab = () => {
+  const { success, error: toastError } = useToast();
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [workingId, setWorkingId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data: any = await api.finance.listEInvoiceQueue({ page_size: 100 });
+      const list = Array.isArray(data?.results) ? data.results : Array.isArray(data) ? data : [];
+      setRows(list.filter((i: any) =>
+        i.irn_status === 'PENDING_IRN' || i.irn_status === 'FAILED' || i.irn_status === 'GENERATED',
+      ));
+    } catch (e: any) {
+      toastError(e?.message || 'Failed to load queue');
+    } finally {
+      setLoading(false);
+    }
+  }, [toastError]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleRetry = async (id: string) => {
+    setWorkingId(id);
+    try {
+      await api.finance.retryIRN(id);
+      success('Retry enqueued');
+      load();
+    } catch (e: any) {
+      toastError(e?.message || 'Retry failed');
+    } finally {
+      setWorkingId(null);
+    }
+  };
+
+  const handleCancel = async (id: string) => {
+    const reason = prompt('Cancel IRN — reason code (1=Duplicate, 2=Data entry, 3=Order cancellation, 4=Other):', '1') || '1';
+    setWorkingId(id);
+    try {
+      await api.finance.cancelIRN(id, reason);
+      success('IRN cancelled');
+      load();
+    } catch (e: any) {
+      toastError(e?.message || 'Cancel failed');
+    } finally {
+      setWorkingId(null);
+    }
+  };
+
+  const statusColor = (s: string) => {
+    if (s === 'GENERATED') return 'var(--green)';
+    if (s === 'PENDING_IRN') return 'var(--amber)';
+    if (s === 'FAILED') return 'var(--red)';
+    return 'var(--text-muted)';
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+          {rows.length} invoice{rows.length === 1 ? '' : 's'} in queue
+        </div>
+        <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        </div>
+      ) : (
+        <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
+              <tr>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Invoice #</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Order</th>
+                <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Grand Total</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>IRN Status</th>
+                <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Retries</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Last Attempt</th>
+                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 && (
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>Queue empty — all invoices have IRNs</td></tr>
+              )}
+              {rows.map((inv: any) => (
+                <tr key={inv.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600, color: 'var(--blue)' }}>{inv.number}</td>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>{inv.order_id ? String(inv.order_id).slice(0, 8) : '—'}</td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 600 }}>{formatCurrency(inv.grand_total_paise || 0)}</td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '20px', color: '#fff', background: statusColor(inv.irn_status) }}>
+                      {inv.irn_status}
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', color: 'var(--text-muted)' }}>{inv.retry_count ?? '—'}</td>
+                  <td style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: '12px' }}>{fmtDate(inv.updated_at || inv.last_attempted_at)}</td>
+                  <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                      {(inv.irn_status === 'PENDING_IRN' || inv.irn_status === 'FAILED') && (
+                        <button
+                          disabled={workingId === inv.id}
+                          onClick={() => handleRetry(inv.id)}
+                          style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', background: 'var(--orange)', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          {workingId === inv.id ? <Loader2 size={12} className="animate-spin" /> : 'Retry'}
+                        </button>
+                      )}
+                      {inv.irn_status === 'GENERATED' && (
+                        <button
+                          disabled={workingId === inv.id}
+                          onClick={() => handleCancel(inv.id)}
+                          style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          Cancel IRN
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function Finance() {
   const [activeTab, setActiveTab] = useState<FinanceTab>('invoices');
@@ -878,6 +1144,8 @@ export default function Finance() {
     { id: 'settlements',      label: 'Settlements', icon: DollarSign },
     { id: 'cod',              label: 'COD Recon', icon: Truck },
     { id: 'settlement_files', label: 'Settlement Files', icon: FileSpreadsheet },
+    { id: 'gst_returns',      label: 'GST Returns', icon: Receipt },
+    { id: 'einvoice_queue',   label: 'E-Invoice Queue', icon: AlertTriangle },
   ];
 
   return (
@@ -897,6 +1165,8 @@ export default function Finance() {
       {activeTab === 'settlements'      && <SettlementsTab />}
       {activeTab === 'cod'              && <CodTab />}
       {activeTab === 'settlement_files' && <SettlementFilesTab />}
+      {activeTab === 'gst_returns'      && <GSTReturnsTab />}
+      {activeTab === 'einvoice_queue'   && <EInvoiceQueueTab />}
     </div>
   );
 }
