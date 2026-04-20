@@ -404,9 +404,9 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(255,107,53,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              background: 'rgba(124, 58, 237, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Zap size={18} style={{ color: 'var(--orange)' }} />
+              <Zap size={18} style={{ color: 'var(--purple)' }} />
             </div>
             <div>
               <h2 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>
@@ -432,7 +432,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
           {/* Rule Name + Description */}
           <div style={sectionCard}>
             <h3 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity size={15} style={{ color: 'var(--orange)' }} /> Rule Details
+              <Activity size={15} style={{ color: 'var(--purple)' }} /> Rule Details
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div>
@@ -460,7 +460,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
           <div style={sectionCard}>
             <h3 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{
-                width: '20px', height: '20px', borderRadius: '50%', background: 'var(--orange)',
+                width: '20px', height: '20px', borderRadius: '50%', background: 'var(--purple)',
                 color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex',
                 alignItems: 'center', justifyContent: 'center', flexShrink: 0
               }}>1</span>
@@ -495,7 +495,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                 <span style={{
-                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--orange)',
+                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--purple)',
                   color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex',
                   alignItems: 'center', justifyContent: 'center', flexShrink: 0
                 }}>2</span>
@@ -531,7 +531,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
                     {idx > 0 && (
                       <span style={{
                         fontSize: '10px', fontWeight: 700, padding: '3px 8px',
-                        background: 'rgba(255,107,53,0.1)', color: 'var(--orange)',
+                        background: 'rgba(124, 58, 237, 0.1)', color: 'var(--purple)',
                         borderRadius: '4px', flexShrink: 0
                       }}>AND</span>
                     )}
@@ -580,7 +580,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                 <span style={{
-                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--orange)',
+                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--purple)',
                   color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex',
                   alignItems: 'center', justifyContent: 'center', flexShrink: 0
                 }}>3</span>
@@ -627,7 +627,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
                         {idx + 1}
                       </span>
                       {action.type && (
-                        <ActionIcon size={15} style={{ color: 'var(--orange)', flexShrink: 0 }} />
+                        <ActionIcon size={15} style={{ color: 'var(--purple)', flexShrink: 0 }} />
                       )}
                       <select
                         value={action.type}
@@ -707,7 +707,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
               onClick={handleSubmit}
               disabled={!canSave || saving}
               style={{
-                padding: '10px 20px', background: 'var(--orange)', color: '#fff', border: 'none',
+                padding: '10px 20px', background: 'var(--purple)', color: '#fff', border: 'none',
                 borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: '8px',
                 opacity: canSave ? 1 : 0.5,

@@ -736,6 +736,9 @@ export const marketplace = {
   getChannelPnL: (params?: any) => get('/marketplace/channel-pnl/', { params }),
   // Alias
   getPnl: (params?: any) => get('/marketplace/channel-pnl/', { params }),
+  // Sync all bridges / marketplaces at once
+  syncAll: () => post('/marketplace/sync-all/', {}),
+  syncChannel: (channel: string) => post(`/marketplace/sync/${channel}/`, {}),
 };
 
 // ─── Engagement ─────────────────────────────────────────────────

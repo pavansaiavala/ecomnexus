@@ -115,7 +115,7 @@ export default function B2BQuotes() {
     setLoading(true);
     api.b2b.getQuotes({ page_size: 100 })
       .then(d => setQuotes((d as any).results || []))
-      .catch(() => toastError('Failed to load quotes'))
+      .catch((e) => console.warn('b2b quotes load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 

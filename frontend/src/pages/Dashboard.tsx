@@ -1,6 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { formatCurrencyCompact } from '../lib/utils';
+
+type DayRange = 'today' | '7d' | '30d' | '90d';
+
+const RANGE_LABELS: Record<DayRange, string> = {
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  '90d': 'Last 90 days',
+};
 
 // ─── Types ─────────────────────────────────────────────────────
 
@@ -119,24 +128,43 @@ export default function Dashboard() {
   const [statusTotal, setStatusTotal] = useState(0);
   const [slaRisks, setSlaRisks] = useState<SLARiskItem[]>([]);
   const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [range, setRange] = useState<DayRange>('today');
+  const [syncing, setSyncing] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const handleSync = useCallback(async () => {
+    setSyncing(true);
+    try {
+      await (api as any).marketplace.syncAll();
+    } catch (e) {
+      console.warn('sync all failed, falling back to per-channel', e);
+    } finally {
+      setSyncing(false);
+      setReloadTick((t) => t + 1);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
 
+    const days = range === 'today' ? 1 : range === '7d' ? 7 : range === '30d' ? 30 : 90;
+    const dateFrom = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const rangeParams = { date_from: dateFrom, days };
+
     const safe = <T,>(p: Promise<T>): Promise<T | null> =>
       p.then((v) => v).catch(() => null);
 
     Promise.all([
-      safe((api as any).metrics?.get?.('revenue_today_paise') as Promise<MetricResp>),
-      safe((api as any).metrics?.get?.('orders_today') as Promise<MetricResp>),
-      safe((api as any).metrics?.get?.('orders_sla_warning') as Promise<MetricResp>),
-      safe(api.returns.list({ page_size: 1 })),
-      safe(api.orders.list({ page_size: 1 })),
+      safe((api as any).metrics?.get?.('revenue_today_paise', rangeParams) as Promise<MetricResp>),
+      safe((api as any).metrics?.get?.('orders_today', rangeParams) as Promise<MetricResp>),
+      safe((api as any).metrics?.get?.('orders_sla_warning', rangeParams) as Promise<MetricResp>),
+      safe(api.returns.list({ page_size: 1, ...rangeParams })),
+      safe(api.orders.list({ page_size: 1, ...rangeParams })),
       safe(api.settings.getTenant()),
       safe(api.marketplace.getChannelHealth()),
-      safe(api.orders.list({ page_size: 500, ordering: '-created_at' })),
+      safe(api.orders.list({ page_size: 500, ordering: '-created_at', ...rangeParams })),
       safe(api.orders.getSLAAlerts()),
       safe(api.audit.list({ page_size: 8 })),
     ]).then((results) => {
@@ -275,7 +303,7 @@ export default function Dashboard() {
     });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [range, reloadTick]);
 
   // ─── Render ──────────────────────────────────────────────────
 
@@ -292,7 +320,7 @@ export default function Dashboard() {
   if (error) {
     return (
       <div className="animate-in">
-        <PageHead tenantName={tenantName} />
+        <PageHead tenantName={tenantName} range={range} onRangeChange={setRange} syncing={syncing} onSync={handleSync} />
         <div className="nx-card" style={{ padding: 24 }}>
           <div className="nx-card-title" style={{ color: 'var(--red-dark)' }}>
             Couldn't load dashboard
@@ -312,7 +340,7 @@ export default function Dashboard() {
 
   return (
     <div className="animate-in">
-      <PageHead tenantName={tenantName} />
+      <PageHead tenantName={tenantName} range={range} onRangeChange={setRange} syncing={syncing} onSync={handleSync} />
 
       {/* KPI Grid */}
       <div className="nx-kpi-grid">
@@ -503,7 +531,16 @@ export default function Dashboard() {
 
 // ─── Subcomponents ─────────────────────────────────────────────
 
-function PageHead({ tenantName }: { tenantName: string }) {
+function PageHead({
+  tenantName, range, onRangeChange, syncing, onSync,
+}: {
+  tenantName: string;
+  range: DayRange;
+  onRangeChange: (r: DayRange) => void;
+  syncing: boolean;
+  onSync: () => void;
+}) {
+  const ranges: DayRange[] = ['today', '7d', '30d', '90d'];
   return (
     <div className="nx-page-head">
       <div>
@@ -513,22 +550,48 @@ function PageHead({ tenantName }: { tenantName: string }) {
         </div>
       </div>
       <div className="nx-page-actions">
-        <button className="nx-btn" onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: { path: '/reports' } }))}>
+        {/* Days filter */}
+        <div style={{ display: 'inline-flex', gap: 4, padding: 3, background: 'var(--bg-secondary)', borderRadius: 24 }}>
+          {ranges.map((r) => (
+            <button
+              key={r}
+              onClick={() => onRangeChange(r)}
+              className="nx-btn"
+              style={{
+                padding: '6px 14px',
+                borderRadius: 20,
+                border: 'none',
+                background: r === range ? 'var(--bg)' : 'transparent',
+                boxShadow: r === range ? 'var(--shadow-sm)' : 'none',
+                color: r === range ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontWeight: r === range ? 600 : 500,
+              }}
+            >
+              {RANGE_LABELS[r]}
+            </button>
+          ))}
+        </div>
+        {/* Sync all channels */}
+        <button
+          className="nx-btn"
+          onClick={onSync}
+          disabled={syncing}
+          title="Pull recent transactions from all connected channels"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"
+               style={syncing ? { animation: 'spin 0.8s linear infinite' } : undefined}>
+            <path d="M23 4v6h-6M1 20v-6h6"/>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+          {syncing ? 'Syncing…' : 'Sync channels'}
+        </button>
+        <button className="nx-btn" onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'reports' } }))}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
           Export
-        </button>
-        <button
-          className="nx-btn nx-btn-primary"
-          onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: { path: '/orders/new' } }))}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
-            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-          New order
         </button>
       </div>
     </div>

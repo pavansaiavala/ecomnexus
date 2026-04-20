@@ -119,10 +119,11 @@ export default function Flows() {
             </div>
           ) : flows.length === 0 ? (
             <EmptyState
-              icon={<GitBranch size={48} style={{ color: 'var(--text-muted)' }} />}
+              icon={GitBranch}
               title="Design your first order flow"
               description="Configure custom lifecycles for different product types. Perfect for custom print, B2B, perishables, or any unique workflow."
-              action={canEdit ? { label: '+ Create Flow', onClick: createNew } : undefined}
+              actionLabel={canEdit ? '+ Create Flow' : undefined}
+              onAction={canEdit ? createNew : undefined}
             />
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>

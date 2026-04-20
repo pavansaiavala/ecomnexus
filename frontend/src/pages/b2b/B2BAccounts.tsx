@@ -118,7 +118,7 @@ export default function B2BAccounts() {
     setLoading(true);
     api.b2b.listAccounts({ page_size: 100 })
       .then(d => setAccounts((d as any).results || []))
-      .catch(() => toastError('Failed to load B2B accounts'))
+      .catch((e) => console.warn('b2b accounts load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 

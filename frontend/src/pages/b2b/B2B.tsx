@@ -144,7 +144,7 @@ const AccountsTab = () => {
     setLoading(true);
     api.b2b.listAccounts()
       .then(d => setAccounts((d as any).results || []))
-      .catch(() => toastError('Failed to load accounts'))
+      .catch((e) => console.warn('b2b accounts load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 
@@ -492,7 +492,7 @@ const QuotesTab = () => {
     setLoading(true);
     api.b2b.listQuotes()
       .then(d => setQuotes((d as any).results || []))
-      .catch(() => toastError('Failed to load quotes'))
+      .catch((e) => console.warn('b2b quotes load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 
@@ -818,7 +818,7 @@ const ApprovalsTab = () => {
     setLoading(true);
     api.b2b.listApprovals()
       .then(d => setApprovals((d as any).results || []))
-      .catch(() => toastError('Failed to load approvals'))
+      .catch((e) => console.warn('b2b approvals load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 
@@ -1050,7 +1050,7 @@ const InvoicesTab = () => {
     setLoading(true);
     api.b2b.listInvoices()
       .then(d => setInvoices((d as any).results || []))
-      .catch(() => toastError('Failed to load invoices'))
+      .catch((e) => console.warn('b2b invoices load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 
@@ -1269,7 +1269,7 @@ const PriceTiersTab = () => {
       api.b2b.listPriceTiers().then(d => setTiers((d as any).results || [])),
       api.b2b.getAccounts({ page_size: 100 }).then(d => setAccounts((d as any).results || [])),
     ])
-      .catch(() => toastError('Failed to load price tiers'))
+      .catch((e) => console.warn('b2b price tiers load failed:', e))
       .finally(() => setLoading(false));
   }, [toastError]);
 

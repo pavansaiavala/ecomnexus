@@ -110,12 +110,14 @@ export default function Reports() {
           </div>
           <button
             onClick={() => setEditing('new')}
-            style={{
-              padding: '10px 18px', background: 'var(--orange)', color: '#fff',
-              border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer',
-            }}
+            className="nx-btn nx-btn-primary"
+            style={{ padding: '10px 18px' }}
           >+ New Report</button>
         </div>
+
+        {/* ─── Dashboards overview ─────────────────────────────────── */}
+        <ReportsDashboards />
+
 
         {/* Domain filter tabs */}
         <div style={{
@@ -160,10 +162,11 @@ export default function Reports() {
             <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading...</div>
           ) : filtered.length === 0 ? (
             <EmptyState
-              icon={<span>📊</span>}
+              type="reports"
               title={domainTab === 'all' ? 'Build your first report' : `No ${DOMAIN_LABELS[domainTab] ?? domainTab} reports`}
               description="Create custom reports with any combination of filters, columns, and scheduling"
-              action={{ label: '+ New Report', onClick: () => setEditing('new') }}
+              actionLabel="+ New Report"
+              onAction={() => setEditing('new')}
             />
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -290,3 +293,159 @@ const actionBtn = (color?: string, primary?: boolean): React.CSSProperties => ({
   borderRadius: '5px', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
   whiteSpace: 'nowrap',
 });
+
+// ─── Dashboards Overview (cross-domain KPIs on the Reports page) ─────────────
+
+interface DashCard {
+  label: string;
+  value: string;
+  sub: string;
+  tint: 'purple' | 'blue' | 'green' | 'lemon' | 'teal' | 'pink';
+}
+
+function ReportsDashboards() {
+  const [cards, setCards] = useState<DashCard[]>([]);
+  const [trend, setTrend] = useState<{ day: string; orders: number; revenue: number }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [range, setRange] = useState<'7d' | '30d' | '90d'>('30d');
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+
+    const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
+    const dateFrom = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    const params = { date_from: dateFrom, page_size: 1000, ordering: '-created_at' };
+
+    const safe = <T,>(p: Promise<T>) => p.then((v) => v).catch(() => null as any);
+
+    Promise.all([
+      safe(api.orders.list(params as any)),
+      safe(api.returns.list(params as any)),
+      safe((api as any).customers?.list ? (api as any).customers.list({ page_size: 1 }) : Promise.resolve(null)),
+      safe(api.inventory.list({ page_size: 1, low_stock: 1 } as any)),
+    ]).then(([ordRes, retRes, custRes, invRes]: any[]) => {
+      if (cancelled) return;
+      const orders: any[] = ordRes?.results || ordRes || [];
+      const returns: any[] = retRes?.results || retRes || [];
+      const totalOrders = typeof ordRes?.count === 'number' ? ordRes.count : orders.length;
+      const totalRevenue = orders.reduce((s: number, o: any) => s + (o.total_paise || o.total_amount || 0), 0);
+      const totalReturns = typeof retRes?.count === 'number' ? retRes.count : returns.length;
+      const totalCustomers = typeof custRes?.count === 'number' ? custRes.count : 0;
+      const lowStock = typeof invRes?.count === 'number' ? invRes.count : 0;
+      const avgOrder = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+      const returnRate = totalOrders > 0 ? (totalReturns / totalOrders) * 100 : 0;
+
+      // Trend: group orders by day
+      const byDay = new Map<string, { orders: number; revenue: number }>();
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        byDay.set(d, { orders: 0, revenue: 0 });
+      }
+      orders.forEach((o: any) => {
+        const day = String(o.placed_at || o.created_at || '').slice(0, 10);
+        if (!day) return;
+        const row = byDay.get(day);
+        if (row) {
+          row.orders += 1;
+          row.revenue += (o.total_paise || o.total_amount || 0);
+        }
+      });
+      setTrend(Array.from(byDay.entries()).map(([day, v]) => ({ day, ...v })));
+
+      setCards([
+        { label: 'Orders', value: totalOrders.toLocaleString(), sub: `last ${days} days`, tint: 'purple' },
+        { label: 'Revenue', value: '₹' + (totalRevenue / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 }), sub: `last ${days} days`, tint: 'green' },
+        { label: 'Avg order value', value: '₹' + (avgOrder / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 }), sub: 'per order', tint: 'blue' },
+        { label: 'Return rate', value: returnRate.toFixed(1) + '%', sub: `${totalReturns} returns`, tint: 'pink' },
+        { label: 'Low stock SKUs', value: lowStock.toLocaleString(), sub: 'need reorder', tint: 'lemon' },
+        { label: 'Customers', value: totalCustomers.toLocaleString(), sub: 'total in directory', tint: 'teal' },
+      ]);
+      setLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [range]);
+
+  const maxOrders = Math.max(1, ...trend.map((t) => t.orders));
+
+  return (
+    <div className="nx-card" style={{ marginBottom: 20 }}>
+      <div className="nx-card-head">
+        <div>
+          <div className="nx-card-title">Dashboards</div>
+          <div className="nx-card-sub">Real-time KPIs across orders, revenue, returns and inventory</div>
+        </div>
+        <div style={{ display: 'inline-flex', gap: 4, padding: 3, background: 'var(--bg-secondary)', borderRadius: 24 }}>
+          {(['7d', '30d', '90d'] as const).map((r) => (
+            <button
+              key={r}
+              onClick={() => setRange(r)}
+              className="nx-btn"
+              style={{
+                padding: '6px 12px', borderRadius: 20, border: 'none',
+                background: r === range ? 'var(--bg)' : 'transparent',
+                boxShadow: r === range ? 'var(--shadow-sm)' : 'none',
+                color: r === range ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontWeight: r === range ? 600 : 500, fontSize: 12,
+              }}
+            >
+              {r === '7d' ? '7d' : r === '30d' ? '30d' : '90d'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="nx-card-body">
+        {/* KPI grid */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 18 }}>
+          {loading
+            ? Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="nx-skeleton" style={{ height: 84, borderRadius: 14 }} />
+              ))
+            : cards.map((c) => (
+                <div key={c.label} className="nx-kpi-card" style={{ padding: '14px 16px' }}>
+                  <div className="nx-kpi-head">
+                    <span className="nx-kpi-label">{c.label}</span>
+                    <span className={`nx-kpi-icon ${c.tint}`} style={{ width: 22, height: 22 }} />
+                  </div>
+                  <div className="nx-kpi-value" style={{ fontSize: 22, fontFamily: 'var(--mono)' }}>{c.value}</div>
+                  <div className="nx-kpi-foot"><span style={{ color: 'var(--text-muted)' }}>{c.sub}</span></div>
+                </div>
+              ))
+          }
+        </div>
+        {/* Simple bar trend for orders per day */}
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            Orders per day
+          </div>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120, padding: '6px 2px' }}>
+            {loading
+              ? <div className="nx-skeleton" style={{ flex: 1, height: '100%' }} />
+              : trend.length === 0
+                ? <div style={{ color: 'var(--text-muted)', fontSize: 12, padding: 20 }}>No data in this range.</div>
+                : trend.map((t) => {
+                    const h = (t.orders / maxOrders) * 100;
+                    return (
+                      <div
+                        key={t.day}
+                        title={`${t.day}: ${t.orders} orders, ₹${(t.revenue / 100).toLocaleString('en-IN')}`}
+                        style={{
+                          flex: 1,
+                          height: `${Math.max(2, h)}%`,
+                          background: t.orders > 0
+                            ? 'linear-gradient(180deg, var(--purple) 0%, var(--blue) 100%)'
+                            : 'var(--bg-tertiary)',
+                          borderRadius: 3,
+                          transition: 'height 0.3s ease',
+                        }}
+                      />
+                    );
+                  })
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

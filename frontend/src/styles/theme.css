@@ -696,12 +696,13 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .nx-content {
   flex: 1;
-  overflow-y: auto;
   padding: 24px 32px;
 }
 
