@@ -3,10 +3,12 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.nexus_core.views import GlobalSearchView, HealthCheckView, SentryTestView
+from apps.nexus_core.observability.views import MetricsView
 
 urlpatterns = [
     path('api/health/', HealthCheckView.as_view(), name='health-check'),
     path('api/health/sentry-test/', SentryTestView.as_view(), name='sentry-test'),
+    path('api/metrics/', MetricsView.as_view(), name='prometheus-metrics'),
     path('django-admin/', admin.site.urls),
     path('api/auth/', include('apps.nexus_core.auth_urls')),
     path('api/compliance/', include('apps.nexus_core.compliance.urls')),

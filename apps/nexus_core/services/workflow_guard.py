@@ -88,6 +88,7 @@ def check_before_execute(
     # Causation chain cap
     max_depth = cfg['MAX_CAUSATION_CHAIN_DEPTH']
     if causation_depth and causation_depth > max_depth:
+        _record_trip(tenant_id, 'CAUSATION_DEPTH_EXCEEDED')
         raise WorkflowGuardTripped(
             'CAUSATION_DEPTH_EXCEEDED',
             {'depth': causation_depth, 'limit': max_depth},
@@ -101,6 +102,7 @@ def check_before_execute(
         ent_count = 0
     limit_ent = cfg['MAX_SAME_RULE_PER_ENTITY_PER_HOUR']
     if ent_count >= limit_ent:
+        _record_trip(tenant_id, 'SELF_REENTRY_LIMIT')
         raise WorkflowGuardTripped(
             'SELF_REENTRY_LIMIT',
             {'count': ent_count, 'limit': limit_ent, 'rule_id': str(rule_id)},
@@ -117,6 +119,7 @@ def check_before_execute(
         tm_count = 0
     limit_tm = cfg['MAX_EXECUTIONS_PER_TENANT_PER_MINUTE']
     if tm_count >= limit_tm:
+        _record_trip(tenant_id, 'TENANT_RATE_LIMIT')
         raise WorkflowGuardTripped(
             'TENANT_RATE_LIMIT',
             {'count': tm_count, 'limit': limit_tm},
@@ -126,5 +129,17 @@ def check_before_execute(
     try:
         cache.set(k_ent, ent_count + 1, timeout=3600)  # 1h window
         cache.set(k_tm, tm_count + 1, timeout=120)     # 2 min window
+    except Exception:
+        pass
+
+
+def _record_trip(tenant_id, reason: str) -> None:
+    """Best-effort Prometheus counter bump for a guard trip."""
+    try:
+        from apps.nexus_core.observability.metrics import metrics
+        metrics.counter(
+            'workflow_guard_trips_total',
+            tenant=str(tenant_id), reason=reason,
+        ).inc()
     except Exception:
         pass

@@ -10,3 +10,11 @@ class NexusCoreConfig(AppConfig):
     def ready(self):
         """Wire up signals on app ready."""
         import apps.nexus_core.signals  # noqa: F401
+
+        # OpenTelemetry bootstrap (no-op unless NEXUS_OTEL_ENABLED=True)
+        try:
+            from apps.nexus_core.observability.tracing import init_tracing
+            init_tracing()
+        except Exception:
+            # Never block app start on tracing errors
+            pass

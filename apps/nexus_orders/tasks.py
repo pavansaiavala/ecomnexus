@@ -136,6 +136,20 @@ def on_order_confirmed(self, order_id: str, tenant_id: str):
         except Exception as ledger_err:
             logger.warning(f"Order {order_id}: ledger post failed: {ledger_err}")
 
+        # 9. Emit Prometheus metrics (best-effort, never blocks)
+        try:
+            from apps.nexus_core.observability.metrics import metrics
+            metrics.counter(
+                'orders_created_total',
+                tenant=str(order.tenant_id), channel=order.channel or 'UNKNOWN',
+            ).inc()
+            metrics.counter(
+                'revenue_paise_total',
+                tenant=str(order.tenant_id), channel=order.channel or 'UNKNOWN',
+            ).inc(order.grand_total_paise or 0)
+        except Exception:
+            pass
+
     except Order.DoesNotExist:
         logger.error(f"Order {order_id} not found for on_order_confirmed")
         return

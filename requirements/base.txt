@@ -36,3 +36,7 @@ bleach==6.1.0
 python-magic==0.4.27
 django-ratelimit==4.1.0
 django-csp==3.8
+
+# Observability (optional — falls back to no-op if not installed)
+prometheus-client==0.21.1
+python-json-logger==2.0.7

@@ -238,6 +238,16 @@ def process_razorpay_webhook(self, tenant_id: str, event_type: str, payload: dic
                 except Exception as ledger_err:
                     logger.warning('Ledger post failed for payment %s: %s', payment.id, ledger_err)
 
+                # Prometheus: payment capture counter
+                try:
+                    from apps.nexus_core.observability.metrics import metrics
+                    metrics.counter(
+                        'payments_captured_total',
+                        tenant=str(tenant.pk), gateway='RAZORPAY',
+                    ).inc()
+                except Exception:
+                    pass
+
                 # Update order payment_status
                 from apps.nexus_orders.models import Order
                 order = Order.objects.all_tenants().filter(

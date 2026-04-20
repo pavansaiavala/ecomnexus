@@ -115,7 +115,9 @@ MIDDLEWARE = [
     'apps.nexus_core.middleware.NexusTenantMiddleware',
     'apps.nexus_core.middleware.XSSQueryStringMiddleware',
     'apps.nexus_core.middleware.idempotency.IdempotencyMiddleware',
+    'apps.nexus_core.middleware.request_context.RequestContextMiddleware',
     'apps.nexus_core.middleware.ApiUsageLoggingMiddleware',
+    'apps.nexus_core.middleware.metrics.MetricsMiddleware',
     'apps.nexus_core.middleware.session_fingerprint.SessionFingerprintMiddleware',
     'apps.nexus_core.services.rate_limit_middleware.RateLimitMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -470,9 +472,43 @@ SPECTACULAR_SETTINGS = {
     ],
 }
 
+# --- OpenTelemetry (optional; set NEXUS_OTEL_ENABLED=True to activate) ---
+NEXUS_OTEL_ENABLED = config('NEXUS_OTEL_ENABLED', default=False, cast=bool)
+OTEL_SERVICE_NAME = config('OTEL_SERVICE_NAME', default='nexus-oms')
+OTEL_EXPORTER = config('OTEL_EXPORTER', default='none')  # otlp | console | none
+OTEL_EXPORTER_OTLP_ENDPOINT = config('OTEL_EXPORTER_OTLP_ENDPOINT', default='http://localhost:4317')
+
 # --- Sentry ---
 sentry_sdk.init(
     dsn=config('SENTRY_DSN', default=''),
     traces_sample_rate=0.1,
     environment=config('DJANGO_ENV', default='development'),
 )
+
+# --- Structured JSON logging ---
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'json': {
+            '()': 'apps.nexus_core.observability.logging.NexusJsonFormatter',
+            'format': '%(ts)s %(level)s %(name)s %(message)s',
+        },
+        'plain': {
+            'format': '%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'json' if config('DJANGO_ENV', default='development').lower() == 'production' else 'plain',
+        },
+    },
+    'loggers': {
+        '': {'handlers': ['console'], 'level': config('DJANGO_LOG_LEVEL', default='INFO')},
+        'nexus': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'nexus.webhooks': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'nexus.security': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'django.db.backends': {'handlers': ['console'], 'level': 'WARNING'},
+    },
+}
