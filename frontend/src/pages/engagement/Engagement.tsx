@@ -55,7 +55,7 @@ const TIER_CONFIG = {
     label: 'Silver'
   },
   GOLD: { 
-    color: '#f59e0b', 
+    color: 'var(--lemon)',
     bgColor: 'rgba(245,158,11,0.1)',
     icon: Trophy,
     multiplier: 1.5,

@@ -78,7 +78,7 @@ const bannerStyle: React.CSSProperties = {
 
 const btnPrimary: React.CSSProperties = {
   padding: '9px 16px',
-  background: 'var(--orange, #ff6b35)',
+  background: 'var(--purple)',
   color: '#fff',
   border: 'none',
   borderRadius: '8px',
@@ -206,7 +206,7 @@ export default function CookieBanner() {
               minWidth: 0,
             }}
           >
-            <Cookie size={22} style={{ color: 'var(--orange, #ff6b35)', flexShrink: 0 }} />
+            <Cookie size={22} style={{ color: 'var(--purple)', flexShrink: 0 }} />
             <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--text-primary, #0f172a)' }}>
               We use cookies to run this site, analyse traffic and personalise content.
               Essential cookies are always on. Choose what else you allow.
@@ -243,7 +243,7 @@ export default function CookieBanner() {
               }}
             >
               <h3 style={{ fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Shield size={18} style={{ color: 'var(--orange, #ff6b35)' }} />
+                <Shield size={18} style={{ color: 'var(--purple)' }} />
                 Cookie preferences
               </h3>
               <button

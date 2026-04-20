@@ -398,6 +398,17 @@ export const returns = {
   listPolicies: () => get('/returns/policies/'),
   createPolicy: (data: any) => post('/returns/policies/', data),
   updatePolicy: (id: string, data: any) => patch(`/returns/policies/${id}/`, data),
+
+  // ─── Compatibility aliases used by Returns.tsx UI ───
+  getReturns: (params?: any) => get('/returns/returns/', { params }),
+  getReturn: (id: string) => get(`/returns/returns/${id}/`),
+  updateReturn: (id: string, data: any) => patch(`/returns/returns/${id}/`, data),
+  qcGrade: (id: string, data: { grade: 'A' | 'B' | 'C'; notes?: string }) =>
+    post(`/returns/returns/${id}/qc-grade/`, data),
+  processRefund: (id: string, amount_paise?: number) =>
+    post(`/returns/returns/${id}/refund/`, amount_paise ? { amount_paise } : {}),
+  getReturnPolicies: () => get('/returns/policies/'),
+  getAnalytics: () => get('/returns/analytics/'),
 };
 
 // ─── WMS (Warehouse) ────────────────────────────────────────────
@@ -434,6 +445,18 @@ export const wms = {
   listShifts: () => get('/wms/shifts/'),
   startShift: (data: any) => post('/wms/shifts/start/', data),
   endShift: (id: string) => post(`/wms/shifts/${id}/end/`),
+
+  // ─── Compatibility aliases used by Warehouse.tsx UI ───
+  getWarehouses: () => get('/wms/warehouses/'),
+  getZones: (params?: any) => get('/wms/zones/', { params }),
+  getBins: (params?: any) => get('/wms/bins/', { params }),
+  getPickTasks: (params?: any) => get('/wms/pick-tasks/', { params }),
+  getPackingStations: () => get('/wms/packing-stations/'),
+  getCycleCounts: (params?: any) => get('/wms/cycle-counts/', { params }),
+  getPutawayTasks: (params?: any) => get('/wms/putaway-tasks/', { params }),
+  scanPickTask: (id: string, data: { barcode: string }) =>
+    post(`/wms/pick-tasks/${id}/scan/`, { scanned_barcode: data.barcode }),
+  printLabel: (id: string) => post(`/wms/pick-tasks/${id}/print-label/`),
 };
 
 // ─── Vendors ────────────────────────────────────────────────────
@@ -604,7 +627,6 @@ export const finance = {
 
   // ─── Compatibility aliases used by the current Finance.tsx UI ───
   getInvoices: (params?: any) => get('/finance/invoices/', { params }),
-  getInvoice: (id: string) => get(`/finance/invoices/${id}/`),
   getCarrierReconciliations: (params?: any) =>
     get('/finance/carrier-reconciliations/', { params }),
   getDashboardStats: () => get('/finance/dashboard-stats/'),
@@ -1139,7 +1161,15 @@ export const erp = {
 
 // ─── Default Export ─────────────────────────────────────────────
 
+// Raw HTTP helpers (exposed for pages that need to hit ad-hoc endpoints)
+export { get, post, patch, put, del };
+
 const api = {
+  get,
+  post,
+  patch,
+  put,
+  del,
   auth,
   users,
   orders,

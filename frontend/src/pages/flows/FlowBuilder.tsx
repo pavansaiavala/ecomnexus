@@ -172,7 +172,7 @@ export default function FlowBuilder({ flowId, onBack }: { flowId: string; onBack
         color: statusType === 'INITIAL' ? '#22c55e'
              : statusType === 'TERMINAL_SUCCESS' ? '#15803d'
              : statusType === 'TERMINAL_FAIL' ? '#ef4444'
-             : statusType === 'WAITING' ? '#f59e0b'
+             : statusType === 'WAITING' ? '#eab308'
              : '#6b7280',
         position_x: position.x,
         position_y: position.y,

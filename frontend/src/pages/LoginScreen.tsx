@@ -7,6 +7,7 @@ export default function LoginScreen() {
   const { login, error: authError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
   const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
@@ -32,9 +33,6 @@ export default function LoginScreen() {
     }
   }
 
-  // MFA challenge screen — replaces the login form
-  // verifyMfa (in AuthContext) stores tokens + calls fetchUser; user state updates
-  // automatically, so onSuccess is a no-op here.
   if (mfaChallenge) {
     return (
       <MFAChallenge
@@ -48,341 +46,376 @@ export default function LoginScreen() {
   const displayError = localError || authError;
 
   return (
-    <div className="flex" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      {/* Left Side - Branding */}
-      <div 
-        className="hidden lg:flex flex-col relative overflow-hidden"
-        style={{ flex: 1, padding: '48px' }}
-      >
-        <div style={{ position: 'relative', zIndex: 10 }}>
-          <div className="flex items-center gap-3" style={{ marginBottom: '32px' }}>
-            <div 
-              className="flex items-center justify-center"
-              style={{ 
-                width: '40px', 
-                height: '40px', 
-                background: 'var(--purple)', 
-                borderRadius: '8px' 
-              }}
+    <div className="nx-login">
+      {/* Left: Hero */}
+      <div className="nx-login-hero">
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '48px' }}>
+            <div
+              className="nx-brand-mark"
+              style={{ width: '40px', height: '40px', borderRadius: '12px', fontSize: '16px' }}
             >
-              <svg viewBox="0 0 20 20" style={{ width: '24px', height: '24px', fill: 'white' }}>
-                <path d="M10 2L3 7v11h14V7L10 2zm0 2.5l5 3.5v8H5V8l5-3.5z"/>
-              </svg>
+              N
             </div>
             <div>
-              <h1 style={{ fontSize: '20px', fontWeight: 700, color: 'white' }}>Nexus OMS</h1>
-              <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>Platform v2.0</p>
-            </div>
-          </div>
-          <h2 style={{ fontSize: '40px', fontWeight: 700, color: 'white', lineHeight: 1.2, marginBottom: '16px' }}>
-            Unified Commerce<br />
-            <span style={{ color: 'var(--purple)' }}>Operations Platform</span>
-          </h2>
-          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '18px', maxWidth: '400px' }}>
-            Streamline orders, inventory, logistics, and customer engagement from a single dashboard.
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-8" style={{ marginTop: 'auto', color: 'rgba(255,255,255,0.3)', fontSize: '14px' }}>
-          <div className="flex items-center gap-2">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '20px', height: '20px' }}>
-              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            Multi-tenant
-          </div>
-          <div className="flex items-center gap-2">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '20px', height: '20px' }}>
-              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            AI-Powered
-          </div>
-          <div className="flex items-center gap-2">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ width: '20px', height: '20px' }}>
-              <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            Real-time
-          </div>
-        </div>
-
-        {/* Decorative gradient */}
-        <div 
-          style={{ 
-            position: 'absolute',
-            bottom: 0,
-            right: 0,
-            width: '600px',
-            height: '600px',
-            borderRadius: '50%',
-            opacity: 0.2,
-            background: 'radial-gradient(circle, rgba(124,58,237,0.4) 0%, transparent 70%)',
-            pointerEvents: 'none'
-          }} 
-        />
-      </div>
-
-      {/* Right Side - Login Form */}
-      <div className="flex items-center justify-center" style={{ flex: 1, padding: '32px' }}>
-        <div style={{ width: '100%', maxWidth: '400px' }}>
-          <div className="text-center lg:hidden" style={{ marginBottom: '32px' }}>
-            <div 
-              className="inline-flex items-center justify-center"
-              style={{ 
-                width: '56px', 
-                height: '56px', 
-                borderRadius: '12px', 
-                background: 'var(--purple)', 
-                marginBottom: '16px' 
-              }}
-            >
-              <span style={{ color: 'white', fontSize: '24px', fontWeight: 700 }}>N</span>
-            </div>
-            <h1 style={{ fontSize: '24px', fontWeight: 700, color: 'white' }}>Nexus OMS</h1>
-          </div>
-
-          <div 
-            style={{
-              background: 'white',
-              borderRadius: '16px',
-              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
-              padding: '32px'
-            }}
-          >
-            <div style={{ marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>Welcome back</h2>
-              <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '4px' }}>Sign in to your account</p>
-            </div>
-
-            {displayError && (
-              <div 
+              <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.3px' }}>
+                Nexus OMS
+              </div>
+              <div
                 style={{
-                  background: 'var(--red-light)',
-                  border: '1px solid var(--red)',
-                  color: 'var(--red-dark)',
-                  fontSize: '14px',
-                  borderRadius: '8px',
-                  padding: '12px 16px',
-                  marginBottom: '20px'
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
                 }}
               >
-                {displayError}
+                Platform v2.0
               </div>
-            )}
+            </div>
+          </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label 
-                  style={{ 
-                    display: 'block', 
-                    fontSize: '12px', 
-                    fontWeight: 600, 
-                    color: 'var(--text-secondary)', 
-                    marginBottom: '6px' 
+          <h1
+            style={{
+              fontSize: '38px',
+              fontWeight: 800,
+              letterSpacing: '-1.2px',
+              lineHeight: 1.1,
+              color: 'var(--text-primary)',
+              marginBottom: '18px',
+              maxWidth: '460px',
+            }}
+          >
+            Unified commerce{' '}
+            <span
+              style={{
+                background: 'linear-gradient(135deg, var(--purple), var(--blue))',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
+              }}
+            >
+              operations, simplified.
+            </span>
+          </h1>
+
+          <p
+            style={{
+              fontSize: '15px',
+              lineHeight: 1.6,
+              color: 'var(--text-secondary)',
+              maxWidth: '440px',
+              marginBottom: '36px',
+            }}
+          >
+            Orchestrate orders, inventory, logistics, finance, and customer engagement across every channel — from a
+            single calm dashboard.
+          </p>
+
+          {/* Feature highlights */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '440px' }}>
+            {[
+              { title: 'Multi-tenant and multi-channel', sub: 'Amazon, Shopify, Flipkart, Meesho, D2C — in sync.' },
+              { title: 'Zeron AI co-pilot', sub: 'Forecast demand, flag risk, automate resolutions.' },
+              { title: 'Real-time SLA & dispatch', sub: 'Instant visibility from cart to courier.' },
+            ].map((f) => (
+              <div
+                key={f.title}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  padding: '12px 14px',
+                  background: 'rgba(255, 255, 255, 0.55)',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: 'var(--radius-sm)',
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)',
+                }}
+              >
+                <div
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '8px',
+                    background: 'var(--purple-light)',
+                    color: 'var(--purple-dark)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                   }}
                 >
-                  Email address
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <svg 
-                    viewBox="0 0 20 20" 
-                    fill="none" 
-                    stroke="currentColor" 
-                    strokeWidth="1.5" 
-                    style={{ 
-                      position: 'absolute',
-                      left: '12px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: '16px', 
-                      height: '16px', 
-                      color: 'var(--text-muted)' 
-                    }}
-                  >
-                    <rect x="3" y="5" width="14" height="10" rx="2"/>
-                    <path d="M3 7l7 5 7-5"/>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: '14px', height: '14px' }}>
+                    <path d="M5 10l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
-                    style={{
-                      width: '100%',
-                      padding: '10px 16px 10px 40px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border)',
-                      background: 'var(--bg-secondary)',
-                      fontSize: '14px',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      transition: 'all 0.15s'
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = 'var(--purple)';
-                      e.target.style.boxShadow = '0 0 0 3px var(--purple-light)';
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = 'var(--border)';
-                      e.target.style.boxShadow = 'none';
-                    }}
-                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>{f.title}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>{f.sub}</div>
                 </div>
               </div>
+            ))}
+          </div>
+        </div>
 
-              <div>
-                <label 
-                  style={{ 
-                    display: 'block', 
-                    fontSize: '12px', 
-                    fontWeight: 600, 
-                    color: 'var(--text-secondary)', 
-                    marginBottom: '6px' 
-                  }}
-                >
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            fontSize: '11.5px',
+            color: 'var(--text-muted)',
+            display: 'flex',
+            gap: '18px',
+          }}
+        >
+          <span>© {new Date().getFullYear()} Nexus OMS</span>
+          <span>·</span>
+          <span>Secure SSO</span>
+          <span>·</span>
+          <span>SOC 2 ready</span>
+        </div>
+      </div>
+
+      {/* Right: Form */}
+      <div className="nx-login-form">
+        <div className="nx-login-form-inner">
+          <div style={{ marginBottom: '28px' }}>
+            <h2
+              style={{
+                fontSize: '26px',
+                fontWeight: 800,
+                letterSpacing: '-0.6px',
+                color: 'var(--text-primary)',
+                marginBottom: '6px',
+              }}
+            >
+              Welcome back
+            </h2>
+            <p style={{ fontSize: '13.5px', color: 'var(--text-muted)' }}>
+              Sign in to continue to your Nexus workspace.
+            </p>
+          </div>
+
+          {displayError && (
+            <div
+              role="alert"
+              style={{
+                background: 'var(--red-soft)',
+                border: '1px solid var(--red-light)',
+                color: 'var(--red-dark)',
+                fontSize: '13px',
+                borderRadius: 'var(--radius-sm)',
+                padding: '10px 14px',
+                marginBottom: '18px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+              }}
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                style={{ width: '16px', height: '16px', flexShrink: 0, marginTop: '1px' }}
+              >
+                <circle cx="10" cy="10" r="8" />
+                <path d="M10 6v4M10 14h.01" strokeLinecap="round" />
+              </svg>
+              <span>{displayError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div>
+              <label htmlFor="nx-email" className="nx-label">
+                Email address
+              </label>
+              <input
+                id="nx-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="nx-input"
+              />
+            </div>
+
+            <div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  marginBottom: '6px',
+                }}
+              >
+                <label htmlFor="nx-password" className="nx-label" style={{ marginBottom: 0 }}>
                   Password
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <svg 
-                    viewBox="0 0 20 20" 
-                    fill="none" 
-                    stroke="currentColor" 
-                    strokeWidth="1.5" 
-                    style={{ 
-                      position: 'absolute',
-                      left: '12px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: '16px', 
-                      height: '16px', 
-                      color: 'var(--text-muted)' 
-                    }}
-                  >
-                    <rect x="3" y="9" width="14" height="8" rx="2"/>
-                    <path d="M7 9V6a3 3 0 016 0v3"/>
-                  </svg>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    style={{
-                      width: '100%',
-                      padding: '10px 16px 10px 40px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border)',
-                      background: 'var(--bg-secondary)',
-                      fontSize: '14px',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      transition: 'all 0.15s'
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = 'var(--purple)';
-                      e.target.style.boxShadow = '0 0 0 3px var(--purple-light)';
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = 'var(--border)';
-                      e.target.style.boxShadow = 'none';
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between" style={{ fontSize: '13px' }}>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    style={{ 
-                      width: '16px', 
-                      height: '16px', 
-                      borderRadius: '4px',
-                      border: '1px solid var(--border)',
-                      accentColor: 'var(--purple)'
-                    }} 
-                  />
-                  <span style={{ color: 'var(--text-secondary)' }}>Remember me</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowForgotPassword(true)}
-                  style={{ background: 'none', border: 'none', color: 'var(--purple)', cursor: 'pointer', fontSize: '13px', padding: 0 }}
-                >Forgot password?</button>
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--purple)',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    padding: 0,
+                    fontFamily: 'var(--font)',
+                  }}
+                >
+                  Forgot password?
+                </button>
               </div>
+              <input
+                id="nx-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="nx-input"
+              />
+            </div>
 
-              <button
-                type="submit"
-                disabled={loading}
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '13px',
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+                userSelect: 'none',
+                marginTop: '2px',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
                 style={{
-                  width: '100%',
-                  background: 'var(--purple)',
-                  color: 'white',
-                  fontWeight: 600,
-                  padding: '12px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  fontSize: '15px',
-                  cursor: loading ? 'not-allowed' : 'pointer',
-                  opacity: loading ? 0.7 : 1,
-                  transition: 'all 0.15s'
+                  width: '15px',
+                  height: '15px',
+                  borderRadius: '4px',
+                  accentColor: 'var(--purple)',
+                  cursor: 'pointer',
                 }}
-                onMouseEnter={(e) => {
-                  if (!loading) e.currentTarget.style.background = 'var(--purple-dark)';
-                }}
-                onMouseLeave={(e) => {
-                  if (!loading) e.currentTarget.style.background = 'var(--purple)';
+              />
+              Remember me for 30 days
+            </label>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="nx-btn nx-btn-primary nx-btn-block nx-btn-lg"
+              style={{
+                marginTop: '6px',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.75 : 1,
+              }}
+            >
+              {loading ? (
+                <>
+                  <svg
+                    className="animate-spin"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    style={{ width: '15px', height: '15px' }}
+                  >
+                    <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="3" style={{ opacity: 0.25 }} />
+                    <path fill="currentColor" d="M2 10a8 8 0 018-8v3a5 5 0 00-5 5H2z" />
+                  </svg>
+                  Signing in…
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    style={{ width: '14px', height: '14px' }}
+                  >
+                    <path d="M4 10h12M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </>
+              )}
+            </button>
+          </form>
+
+          {import.meta.env.DEV && (
+            <div
+              style={{
+                marginTop: '24px',
+                paddingTop: '20px',
+                borderTop: '1px solid var(--border-light)',
+              }}
+            >
+              <p
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                  textAlign: 'center',
+                  marginBottom: '10px',
                 }}
               >
-                {loading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin" viewBox="0 0 24 24" fill="none" style={{ width: '16px', height: '16px' }}>
-                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" style={{ opacity: 0.25 }} />
-                      <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" style={{ opacity: 0.75 }} />
-                    </svg>
-                    Signing in...
-                  </span>
-                ) : (
-                  'Sign in'
-                )}
-              </button>
-            </form>
-
-            {import.meta.env.DEV && (
-            <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '12px' }}>Demo Credentials</p>
-              <div className="grid grid-cols-2 gap-3" style={{ fontSize: '12px' }}>
+                Demo Credentials
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px' }}>
                 <div
                   style={{
                     background: 'var(--bg-secondary)',
-                    borderRadius: '8px',
-                    padding: '10px'
+                    border: '1px solid var(--border-light)',
+                    borderRadius: 'var(--radius-xs)',
+                    padding: '8px 10px',
                   }}
                 >
-                  <span style={{ color: 'var(--text-muted)' }}>Email:</span>
-                  <span style={{ marginLeft: '4px', fontFamily: 'var(--mono)', color: 'var(--text-primary)' }}>admin@nexus.test</span>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>Email</div>
+                  <div style={{ fontFamily: 'var(--mono)', color: 'var(--text-primary)', fontSize: '12px' }}>
+                    admin@nexus.test
+                  </div>
                 </div>
                 <div
                   style={{
                     background: 'var(--bg-secondary)',
-                    borderRadius: '8px',
-                    padding: '10px'
+                    border: '1px solid var(--border-light)',
+                    borderRadius: 'var(--radius-xs)',
+                    padding: '8px 10px',
                   }}
                 >
-                  <span style={{ color: 'var(--text-muted)' }}>Password:</span>
-                  <span style={{ marginLeft: '4px', fontFamily: 'var(--mono)', color: 'var(--text-primary)' }}>admin123</span>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>Password</div>
+                  <div style={{ fontFamily: 'var(--mono)', color: 'var(--text-primary)', fontSize: '12px' }}>
+                    admin123
+                  </div>
                 </div>
               </div>
             </div>
-            )}
-          </div>
+          )}
 
-          <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.3)', fontSize: '12px', marginTop: '24px' }}>
-            Nexus OMS — Unified Commerce Platform
+          <p
+            style={{
+              textAlign: 'center',
+              color: 'var(--text-muted)',
+              fontSize: '11.5px',
+              marginTop: '24px',
+            }}
+          >
+            By signing in you agree to our Terms and Privacy Policy.
           </p>
         </div>
       </div>
 
-      {showForgotPassword && (
-        <ForgotPasswordModal onClose={() => setShowForgotPassword(false)} />
-      )}
+      {showForgotPassword && <ForgotPasswordModal onClose={() => setShowForgotPassword(false)} />}
     </div>
   );
 }

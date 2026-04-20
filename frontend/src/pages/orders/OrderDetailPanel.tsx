@@ -92,7 +92,7 @@ function AIRiskPanel({ order, onUpdate }: { order: Order; onUpdate: (o: Order) =
   const riskFactors: string[] = (order as any).risk_factors ?? [];
   const isReviewed = !!(order as any).risk_reviewed_at;
 
-  const riskColor = riskScore >= 80 ? '#ef4444' : riskScore >= 50 ? '#f59e0b' : '#22c55e';
+  const riskColor = riskScore >= 80 ? '#ef4444' : riskScore >= 50 ? '#eab308' : '#22c55e';
 
   const handleMarkReviewed = async () => {
     setMarkingReviewed(true);
@@ -583,7 +583,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{
                   width: '36px', height: '36px', borderRadius: '50%',
-                  background: 'linear-gradient(135deg,#ff6b35,#f59e0b)',
+                  background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 700, fontSize: '13px', color: '#fff', flexShrink: 0,
                 }}>

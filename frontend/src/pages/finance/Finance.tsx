@@ -19,7 +19,7 @@ const fmt = (n: any) => formatCurrency(Number(n || 0) * 100);
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
 
 const cardStyle = { background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)' };
-const btnPrimary = { padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
+const btnPrimary = { padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 const btnSecondary = { padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 
 // Helper for direct API calls
@@ -136,7 +136,7 @@ function TaxRuleModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
             <input type="checkbox" checked={form.is_active} onChange={e => setF('is_active', e.target.checked)} id="tax_active" />
             <label htmlFor="tax_active" style={{ fontSize: '13px', cursor: 'pointer' }}>Active</label>
           </div>
-          <button onClick={handleSubmit} disabled={saving} style={{ padding: '10px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+          <button onClick={handleSubmit} disabled={saving} style={{ padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
             {saving ? 'Saving…' : 'Create Rule'}
           </button>
         </div>
@@ -250,7 +250,7 @@ const InvoicesTab = () => {
           {['ALL', 'ISSUED', 'PAID', 'OVERDUE'].map(s => (
             <button key={s} onClick={() => setStatusFilter(s)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: statusFilter === s ? 'var(--orange)' : 'var(--cream2)',
+              background: statusFilter === s ? 'var(--purple)' : 'var(--bg-secondary)',
               color: statusFilter === s ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{s}</button>
           ))}
@@ -261,7 +261,7 @@ const InvoicesTab = () => {
       {/* Table */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
@@ -356,14 +356,14 @@ const PaymentsTab = () => {
   const codPending = payments.filter(p => p.method === 'COD' && p.status !== 'PAID').reduce((s: number, p: any) => s + Number(p.amount), 0);
   const refunds = payments.filter(p => p.status === 'REFUNDED').reduce((s: number, p: any) => s + Number(p.amount), 0);
 
-  const methodColors: Record<string, string> = { RAZORPAY: 'var(--blue)', CASHFREE: 'var(--cyan)', PHONEPE: 'var(--purple)', COD: 'var(--orange)', UPI: 'var(--green)', CARD: 'var(--indigo)' };
+  const methodColors: Record<string, string> = { RAZORPAY: 'var(--blue)', CASHFREE: 'var(--teal)', PHONEPE: 'var(--purple)', COD: 'var(--lemon)', UPI: 'var(--green)', CARD: 'var(--pink)' };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
         {[
           { label: 'Total Collected', value: fmt(totalCollected), color: 'var(--green)' },
-          { label: 'COD Pending', value: fmt(codPending), color: 'var(--orange)' },
+          { label: 'COD Pending', value: fmt(codPending), color: 'var(--lemon-dark)' },
           { label: 'Refunds', value: fmt(refunds), color: 'var(--red)' },
         ].map((s, i) => (
           <div key={i} style={{ ...cardStyle, padding: '16px 20px' }}>
@@ -378,7 +378,7 @@ const PaymentsTab = () => {
           {['ALL', 'RAZORPAY', 'COD', 'UPI'].map(m => (
             <button key={m} onClick={() => setMethodFilter(m)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: methodFilter === m ? (methodColors[m] || 'var(--orange)') : 'var(--cream2)',
+              background: methodFilter === m ? (methodColors[m] || 'var(--purple)') : 'var(--bg-secondary)',
               color: methodFilter === m ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{m}</button>
           ))}
@@ -387,7 +387,7 @@ const PaymentsTab = () => {
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
@@ -454,7 +454,7 @@ const ReconciliationTab = () => {
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
       ) : records.length === 0 ? (
         <div style={{ ...cardStyle, textAlign: 'center', padding: '64px 0' }}>
           <CheckCircle size={32} style={{ color: 'var(--green)', marginBottom: '12px' }} />
@@ -530,7 +530,7 @@ const TaxTab = () => {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
 
@@ -560,7 +560,7 @@ const TaxTab = () => {
               <tr key={r.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
                 <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px' }}>{r.hsn_code || r.hsn || '—'}</td>
                 <td style={{ padding: '12px 16px', fontWeight: 600 }}>{r.name}</td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--orange)' }}>{r.rate}%</td>
+                <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--purple)' }}>{r.rate}%</td>
                 <td style={{ padding: '12px 16px' }}><span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: 'var(--cream2)', color: 'var(--text-secondary)' }}>{r.tax_type || r.type || 'GST'}</span></td>
                 <td style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px' }}>
                   {r.cgst_rate ? `${r.cgst_rate}%` : '—'} / {r.sgst_rate ? `${r.sgst_rate}%` : '—'} / {r.igst_rate ? `${r.igst_rate}%` : '—'}
@@ -593,7 +593,7 @@ const SettlementsTab = () => {
   const fmtS = (n: number) => formatCurrency(n || 0);
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
   return (
@@ -668,7 +668,7 @@ const CodTab = () => {
   const fmtC = (n: number) => formatCurrency(n || 0);
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
   
@@ -727,7 +727,7 @@ const CodTab = () => {
             </thead>
             <tbody>
               {shipmentsLoading ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>
+                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>
               ) : shipments.length === 0 ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No COD shipments found</td></tr>
               ) : (
@@ -812,7 +812,7 @@ const SettlementFilesTab = () => {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
 
@@ -852,7 +852,7 @@ const SettlementFilesTab = () => {
                 <td style={{ padding: '12px 16px' }}>{f.matched_count || '—'}</td>
                 <td style={{ padding: '12px 16px' }}>
                   {f.status !== 'PROCESSED' && (
-                    <button onClick={() => handleProcess(f.id)} disabled={processingId === f.id} style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: 'var(--orange)', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                    <button onClick={() => handleProcess(f.id)} disabled={processingId === f.id} style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: 'var(--purple)', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
                       {processingId === f.id ? <Loader2 size={12} className="animate-spin" /> : '▶ Process'}
                     </button>
                   )}
@@ -978,7 +978,7 @@ const GSTReturnsTab = () => {
 
       {loading && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '20px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       )}
 
@@ -1068,7 +1068,7 @@ const EInvoiceQueueTab = () => {
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
@@ -1106,7 +1106,7 @@ const EInvoiceQueueTab = () => {
                         <button
                           disabled={workingId === inv.id}
                           onClick={() => handleRetry(inv.id)}
-                          style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', background: 'var(--orange)', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                          style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', background: 'var(--purple)', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
                         >
                           {workingId === inv.id ? <Loader2 size={12} className="animate-spin" /> : 'Retry'}
                         </button>
@@ -1150,9 +1150,15 @@ export default function Finance() {
 
   return (
     <div className="animate-fade-in">
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content', flexWrap: 'wrap' }}>
+      <div className="nx-page-head">
+        <div>
+          <div className="nx-page-title">Finance</div>
+          <div className="nx-page-sub">Invoices, GST returns, IRN e-invoicing, settlements and reconciliations</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--bg-secondary)', borderRadius: '10px', padding: '4px', width: 'fit-content', flexWrap: 'wrap' }}>
         {tabs.map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: '10px 16px', borderRadius: '8px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--orange)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: '10px 16px', borderRadius: '8px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--purple)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <tab.icon size={14} />
             {tab.label}
           </button>

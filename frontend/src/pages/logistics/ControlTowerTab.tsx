@@ -31,7 +31,7 @@ const CarrierSection = ({ carrier, shipments }: { carrier: string; shipments: an
 
   const CARRIER_COLORS: Record<string, string> = {
     DELHIVERY: 'var(--blue)',
-    SHIPROCKET: 'var(--orange)',
+    SHIPROCKET: 'var(--lemon)',
     BLUEDART: '#0f62fe',
     DTDC: 'var(--purple)',
     ECOM_EXPRESS: 'var(--amber)',
@@ -175,7 +175,7 @@ const ControlTowerTab = () => {
     { label: 'Out for Delivery', value: shipments.filter(s => (s.status || '').includes('DELIVERY') || (s.status || '').includes('Delivery')).length, icon: Box, color: 'var(--purple)' },
     { label: 'SLA at Risk', value: shipments.filter(s => s.eta && s.promised_date && new Date(s.eta) > new Date(s.promised_date)).length, icon: Clock, color: 'var(--red)' },
     { label: 'Carriers Active', value: Object.keys(byCarrier).length, icon: Calendar, color: 'var(--green)' },
-    { label: 'Open Alerts', value: alerts.length, icon: AlertTriangle, color: 'var(--orange)' },
+    { label: 'Open Alerts', value: alerts.length, icon: AlertTriangle, color: 'var(--lemon-dark)' },
   ];
 
   return (
@@ -253,7 +253,7 @@ const ControlTowerTab = () => {
       {/* Shipments grouped by carrier */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : Object.keys(byCarrier).length === 0 ? (
         <div style={{ ...cardStyle, padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>

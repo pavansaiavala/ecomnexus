@@ -10,15 +10,15 @@ const fmt = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
 
 const cardStyle = { background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)' };
-const btnPrimary = { padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
+const btnPrimary = { padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 const btnSecondary = { padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 
 const StatusBadge = ({ status }: { status: string }) => {
   const map: Record<string, { bg: string; color: string }> = {
     'Requested': { bg: 'var(--blue)', color: '#fff' },
     'Approved': { bg: 'var(--purple)', color: '#fff' },
-    'Received': { bg: 'var(--amber)', color: '#fff' },
-    'QC Pending': { bg: 'var(--amber)', color: '#fff' },
+    'Received': { bg: 'var(--lemon)', color: '#fff' },
+    'QC Pending': { bg: 'var(--lemon)', color: '#fff' },
     'QC Passed': { bg: 'var(--green)', color: '#fff' },
     'QC Failed': { bg: 'var(--red)', color: '#fff' },
     'Refunded': { bg: 'var(--text-muted)', color: '#fff' },
@@ -73,7 +73,7 @@ const DashboardTab = () => {
         ))}
       </div>
 
-      {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div> : (
+      {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div> : (
         <div style={{ ...cardStyle, padding: '20px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '16px' }}>Recent Returns</h3>
           {returns.slice(0, 5).map((r: any) => (
@@ -150,7 +150,7 @@ const RequestsTab = () => {
           {['ALL', 'Requested', 'Approved', 'Received'].map(s => (
             <button key={s} onClick={() => setStatusFilter(s)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: statusFilter === s ? 'var(--orange)' : 'var(--cream-2)',
+              background: statusFilter === s ? 'var(--purple)' : 'var(--bg-secondary)',
               color: statusFilter === s ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{s}</button>
           ))}
@@ -158,7 +158,7 @@ const RequestsTab = () => {
         <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
       </div>
 
-      {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div> : (
+      {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div> : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
             <thead style={{ background: 'var(--cream-2)' }}>
@@ -226,7 +226,7 @@ function QCGradeSuggestion({ returnId, onApply }: { returnId: string; onApply: (
   );
   if (!suggestion) return null;
 
-  const gradeColors: Record<string, string> = { A: '#22c55e', B: '#f59e0b', C: '#ef4444' };
+  const gradeColors: Record<string, string> = { A: '#22c55e', B: '#eab308', C: '#ef4444' };
 
   return (
     <div style={{
@@ -246,7 +246,7 @@ function QCGradeSuggestion({ returnId, onApply }: { returnId: string; onApply: (
         onClick={() => onApply(suggestion.grade)}
         style={{
           padding: '5px 12px',
-          background: gradeColors[suggestion.grade] || 'var(--orange)',
+          background: gradeColors[suggestion.grade] || 'var(--purple)',
           color: '#fff', border: 'none', borderRadius: '5px',
           fontSize: '11px', fontWeight: 600, cursor: 'pointer',
         }}
@@ -300,8 +300,8 @@ const QcTab = () => {
           {qcQueue.map((r: any) => (
             <div key={r.id} onClick={() => setSelected(r)} style={{
               padding: '12px', borderRadius: '8px', cursor: 'pointer',
-              background: selected?.id === r.id ? 'var(--cream-2)' : 'transparent',
-              border: `1px solid ${selected?.id === r.id ? 'var(--orange)' : 'var(--cream-2)'}`,
+              background: selected?.id === r.id ? 'var(--purple-soft)' : 'transparent',
+              border: `1px solid ${selected?.id === r.id ? 'var(--purple)' : 'var(--border-light)'}`,
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600 }}>{r.rma_number || r.id.slice(0, 8)}</span>
@@ -336,8 +336,8 @@ const QcTab = () => {
                   { value: 'C', label: 'Grade C — Damaged (Scrap)' },
                 ].map(opt => (
                   <label key={opt.value} style={{
-                    padding: '12px', borderRadius: '8px', border: `1px solid ${qcForm.condition === opt.value ? 'var(--orange)' : 'var(--cream-2)'}`,
-                    background: qcForm.condition === opt.value ? 'rgba(255,107,53,0.05)' : 'transparent', cursor: 'pointer'
+                    padding: '12px', borderRadius: '8px', border: `1px solid ${qcForm.condition === opt.value ? 'var(--purple)' : 'var(--border-light)'}`,
+                    background: qcForm.condition === opt.value ? 'var(--purple-soft)' : 'transparent', cursor: 'pointer'
                   }}>
                     <input type="radio" name="condition" checked={qcForm.condition === opt.value} onChange={() => setQcForm({ ...qcForm, condition: opt.value })} style={{ marginRight: '8px' }} />
                     {opt.label}
@@ -405,7 +405,7 @@ const RefundsTab = () => {
         <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
       </div>
 
-      {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div> : (
+      {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div> : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
             <thead style={{ background: 'var(--cream-2)' }}>
@@ -491,24 +491,37 @@ export default function Returns() {
 
   return (
     <div className="animate-fade-in">
-      {analytics && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '20px' }}>
+      <div className="nx-page-head">
+        <div>
+          <div className="nx-page-title">Returns</div>
+          <div className="nx-page-sub">RMA requests, QC grading, and refund processing</div>
+        </div>
+      </div>
+      {analytics ? (
+        <div className="nx-kpi-grid">
           {[
-            { label: 'Returns (30d)',  value: analytics.total_30d || 0,           color: 'var(--text-primary)' },
-            { label: 'Approval Rate', value: `${analytics.approval_rate || 0}%`,  color: 'var(--green)' },
-            { label: 'Avg Refund',    value: `₹${((analytics.avg_refund_amount || 0)/100).toLocaleString('en-IN')}`, color: 'var(--orange)' },
-            { label: 'Top Reason',    value: analytics.top_reason || '—',          color: 'var(--text-secondary)' },
+            { label: 'Returns (30d)',  value: analytics.total_30d || 0,           icon: RotateCcw,      tone: 'purple' as const },
+            { label: 'Approval Rate',  value: `${analytics.approval_rate || 0}%`, icon: CheckCircle,    tone: 'green' as const },
+            { label: 'Avg Refund',     value: `₹${((analytics.avg_refund_amount || 0)/100).toLocaleString('en-IN')}`, icon: DollarSign, tone: 'blue' as const, mono: true },
+            { label: 'Top Reason',     value: analytics.top_reason || '—',        icon: FileText,       tone: 'lemon' as const },
           ].map(k => (
-            <div key={k.label} style={{ background: '#fff', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: '14px', boxShadow: 'var(--shadow)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>{k.label}</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: k.color }}>{k.value}</div>
+            <div key={k.label} className="nx-kpi-card">
+              <div className="nx-kpi-head">
+                <div className="nx-kpi-label">{k.label}</div>
+                <div className={`nx-kpi-icon ${k.tone}`}><k.icon size={14} /></div>
+              </div>
+              <div className={`nx-kpi-value ${k.mono ? 'amount' : ''}`} style={k.mono ? { fontFamily: 'var(--mono)' } : undefined}>{k.value}</div>
             </div>
           ))}
         </div>
+      ) : (
+        <div className="nx-kpi-grid">
+          {[0,1,2,3].map(i => <div key={i} className="nx-skeleton" style={{ height: 96, borderRadius: 'var(--radius)' }} />)}
+        </div>
       )}
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content' }}>
+      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--bg-secondary)', borderRadius: '10px', padding: '4px', width: 'fit-content' }}>
         {tabs.map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--orange)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--purple)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>
             {tab.icon} {tab.label}
           </button>
         ))}

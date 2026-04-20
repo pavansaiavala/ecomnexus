@@ -159,7 +159,7 @@ export default function Flows() {
                     <td style={{ padding: '14px 16px' }}>
                       {f.is_default && (
                         <span style={{ padding: '2px 7px', borderRadius: '4px',
-                          background: 'rgba(255,107,53,0.1)', color: 'var(--orange)',
+                          background: 'var(--lemon-light)', color: 'var(--lemon-dark)',
                           fontSize: '10px', fontWeight: 700 }}>DEFAULT</span>
                       )}
                     </td>

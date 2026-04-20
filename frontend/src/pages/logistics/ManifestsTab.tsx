@@ -9,7 +9,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -129,7 +129,7 @@ const ManifestsTab = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FileText size={18} style={{ color: 'var(--orange)' }} />
+          <FileText size={18} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Manifests</h3>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -157,7 +157,7 @@ const ManifestsTab = () => {
             {loading && (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}>
-                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
                 </td>
               </tr>
             )}

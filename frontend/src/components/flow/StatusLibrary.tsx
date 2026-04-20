@@ -7,7 +7,7 @@ export default function StatusLibrary() {
   const templates = [
     { type: 'INITIAL',          icon: '▶', label: 'Initial',          color: '#22c55e', description: 'Start state' },
     { type: 'ACTIVE',           icon: '●', label: 'Active',           color: '#3b82f6', description: 'Processing' },
-    { type: 'WAITING',          icon: '⏸', label: 'Waiting',          color: '#f59e0b', description: 'External input' },
+    { type: 'WAITING',          icon: '⏸', label: 'Waiting',          color: '#eab308', description: 'External input' },
     { type: 'TERMINAL_SUCCESS', icon: '✓', label: 'Completed',        color: '#15803d', description: 'Success end' },
     { type: 'TERMINAL_FAIL',    icon: '✕', label: 'Failed',           color: '#ef4444', description: 'Failure end' },
   ];

@@ -203,9 +203,9 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
           width: '56px',
           height: '56px',
           borderRadius: '50%',
-          background: 'linear-gradient(135deg, #ff6b35, #f59e0b)',
+          background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
           border: 'none',
-          boxShadow: '0 4px 20px rgba(255,107,53,0.4)',
+          boxShadow: '0 4px 20px rgba(124, 58, 237, 0.4)',
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
@@ -219,7 +219,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
         }}
         onMouseLeave={e => {
           e.currentTarget.style.transform = 'scale(1)';
-          e.currentTarget.style.boxShadow = '0 4px 20px rgba(255,107,53,0.4)';
+          e.currentTarget.style.boxShadow = '0 4px 20px rgba(124, 58, 237, 0.4)';
         }}
       >
         <Sparkles size={24} color="#fff" />
@@ -276,7 +276,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
           {/* Header */}
           <div style={{
             padding: '14px 18px',
-            background: 'linear-gradient(135deg, #ff6b35, #f59e0b)',
+            background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
             color: '#fff',
             display: 'flex',
             alignItems: 'center',
@@ -406,7 +406,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                     width: '28px',
                     height: '28px',
                     borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #ff6b35, #f59e0b)',
+                    background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -464,7 +464,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                   width: '28px',
                   height: '28px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #ff6b35, #f59e0b)',
+                  background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -587,7 +587,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
           onClick={() => setIsMinimized(false)}
           style={{
             padding: '12px 18px',
-            background: 'linear-gradient(135deg, #ff6b35, #f59e0b)',
+            background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
             borderRadius: '12px',
             display: 'flex',
             alignItems: 'center',

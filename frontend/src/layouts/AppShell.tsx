@@ -94,13 +94,12 @@ function AppShellContent() {
   const [currentView, setCurrentView] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewError, setViewError] = useState<Error | null>(null);
-  const [rightPanelOpen, setRightPanelOpen] = useState(false);
 
   useEffect(() => {
     const handleNavigate = (e: CustomEvent<{ view: string; search?: string }>) => {
       const { view, search } = e.detail;
       setCurrentView(view);
-      setViewError(null); // Clear error on navigation
+      setViewError(null);
       if (search) {
         setSearchQuery(search);
       }
@@ -112,8 +111,13 @@ function AppShellContent() {
   if (loading) {
     return (
       <div
-        className="flex items-center justify-center"
-        style={{ minHeight: '100vh', background: 'var(--bg)' }}
+        style={{
+          minHeight: '100vh',
+          background: 'var(--bg)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
         <PageLoader text="Loading Nexus..." />
       </div>
@@ -132,109 +136,28 @@ function AppShellContent() {
   const pageInfo = pageTitles[currentView] || { title: 'Dashboard' };
 
   return (
-    <div className="flex" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="nx-shell">
       <Sidebar currentView={currentView} onNavigate={setCurrentView} />
-      <div className="main-wrapper" style={{ flex: 1, minWidth: 0, display: 'flex' }}>
-        <div className="main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
-          <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} />
-          <main className="content" style={{ flex: 1, padding: '28px 28px 40px' }}>
-            {viewError ? (
-              <SectionErrorFallback
-                error={viewError}
-                onRetry={() => setViewError(null)}
-              />
-            ) : (
-              <Suspense fallback={<PageLoader text={`Loading ${pageInfo.title}...`} />}>
-                <ViewComponentErrorBoundary onError={setViewError}>
-                  {currentView === 'orders' ? (
-                    <LazyOrders initialSearch={searchQuery} />
-                  ) : (
-                    <ViewComponent />
-                  )}
-                </ViewComponentErrorBoundary>
-              </Suspense>
-            )}
-          </main>
-        </div>
-        
-        {/* Right Panel - Collapsible */}
-        <aside 
-          className="right-panel"
-          style={{
-            width: rightPanelOpen ? 'var(--right-panel-width)' : '0',
-            minWidth: rightPanelOpen ? 'var(--right-panel-width)' : '0',
-            borderLeft: rightPanelOpen ? '1px solid var(--border)' : 'none',
-            background: 'var(--bg)',
-            padding: rightPanelOpen ? '24px 20px' : '0',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '32px',
-            overflowY: 'auto',
-            overflowX: 'hidden',
-            height: '100vh',
-            position: 'sticky',
-            top: 0,
-            transition: 'all 0.3s ease',
-          }}
-        >
-          {rightPanelOpen && (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div className="panel-section-title" style={{ marginBottom: 0 }}>Quick Actions</div>
-                <button
-                  onClick={() => setRightPanelOpen(false)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    color: 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                  title="Close panel"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M18 6L6 18M6 6l12 12"/>
-                  </svg>
-                </button>
-              </div>
-              <div style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', padding: '40px 0' }}>
-                Quick actions and notifications will appear here
-              </div>
-            </>
+      <div className="nx-main">
+        <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} />
+        <main className="nx-content">
+          {viewError ? (
+            <SectionErrorFallback
+              error={viewError}
+              onRetry={() => setViewError(null)}
+            />
+          ) : (
+            <Suspense fallback={<PageLoader text={`Loading ${pageInfo.title}...`} />}>
+              <ViewComponentErrorBoundary onError={setViewError}>
+                {currentView === 'orders' ? (
+                  <LazyOrders initialSearch={searchQuery} />
+                ) : (
+                  <ViewComponent />
+                )}
+              </ViewComponentErrorBoundary>
+            </Suspense>
           )}
-        </aside>
-        
-        {/* Toggle button for right panel */}
-        {!rightPanelOpen && (
-          <button
-            onClick={() => setRightPanelOpen(true)}
-            style={{
-              position: 'fixed',
-              right: '20px',
-              top: '80px',
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              background: 'var(--bg)',
-              border: '1px solid var(--border)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-secondary)',
-              boxShadow: 'var(--shadow)',
-              zIndex: 100,
-            }}
-            title="Open quick actions"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M15 18l-6-6 6-6"/>
-            </svg>
-          </button>
-        )}
+        </main>
       </div>
       <ZeronDrawer initialContext={{ page: currentView }} />
     </div>
@@ -261,7 +184,7 @@ class ViewComponentErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      return null; // Error is handled by parent
+      return null;
     }
     return this.props.children;
   }

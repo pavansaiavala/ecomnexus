@@ -49,7 +49,7 @@ export function computeSlaBadge(
       hoursElapsed,
       progress,
       label: `${Math.round(hoursRemaining)}h to SLA`,
-      color: '#f59e0b',
+      color: '#eab308',
     };
   }
 

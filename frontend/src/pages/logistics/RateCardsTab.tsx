@@ -9,7 +9,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -129,7 +129,7 @@ const RateCardsTab = () => {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <DollarSign size={18} style={{ color: 'var(--orange)' }} />
+          <DollarSign size={18} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Rate Cards</h3>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -141,7 +141,7 @@ const RateCardsTab = () => {
       {/* Table */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : Object.keys(byCarrier).length === 0 ? (
         <div style={{ ...cardStyle, padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>

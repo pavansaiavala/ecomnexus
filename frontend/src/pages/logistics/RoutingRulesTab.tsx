@@ -12,7 +12,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -204,7 +204,7 @@ const RoutingRulesTab = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Route size={18} style={{ color: 'var(--orange)' }} />
+            <Route size={18} style={{ color: 'var(--purple)' }} />
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Routing Rules</h3>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -235,7 +235,7 @@ const RoutingRulesTab = () => {
             {loading && (
               <tr>
                 <td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}>
-                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
                 </td>
               </tr>
             )}
@@ -264,7 +264,7 @@ const RoutingRulesTab = () => {
                 <td style={td}>
                   <span style={{
                     fontSize: '12px', fontWeight: 700, padding: '3px 10px', borderRadius: '20px',
-                    background: 'rgba(255,107,53,0.1)', color: 'var(--orange)',
+                    background: 'var(--purple-light)', color: 'var(--purple)',
                   }}>
                     {rule.assigned_carrier || rule.assign_carrier || rule.action || '—'}
                   </span>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Loader2, Send, TrendingUp, AlertCircle, CheckCircle, Clock, BrainCircuit, Sparkles, Lightbulb, BarChart3 } from 'lucide-react';
+import { Loader2, Send, TrendingUp, AlertCircle, CheckCircle, Clock, BrainCircuit, Sparkles, Lightbulb, BarChart3, RefreshCw } from 'lucide-react';
 import api from '../../services/api';
 import type { ZeronUsage, ZeronTask } from '../../types';
 
@@ -133,7 +133,7 @@ export default function Zeron() {
   // ─── Fetch Tasks ────────────────────────────────────────────────────────────
   const fetchTasks = useCallback(async () => {
     try {
-      const response = await api.zeron.getTasks({ page_size: 10, ordering: '-created_at' });
+      const response = await api.zeron.listTasks({ page_size: 10, ordering: '-created_at' });
       setTasks(response.results || []);
     } catch (error) {
       console.error('Failed to fetch tasks:', error);
@@ -258,7 +258,7 @@ export default function Zeron() {
       <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {/* Header */}
         <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'linear-gradient(135deg, #ff6b35, #f59e0b)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <BrainCircuit size={18} style={{ color: '#fff' }} />
           </div>
           <div>
@@ -275,7 +275,7 @@ export default function Zeron() {
           {messages.map((msg, i) => (
             <div key={i} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start', animation: 'fadeIn 0.2s ease-out' }}>
               {msg.role === 'ai' && (
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg, #ff6b35, #f59e0b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff', flexShrink: 0, marginRight: '10px', marginTop: '4px' }}>
+                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff', flexShrink: 0, marginRight: '10px', marginTop: '4px' }}>
                   Z
                 </div>
               )}
@@ -315,7 +315,7 @@ export default function Zeron() {
           ))}
           {loading && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', animation: 'fadeIn 0.2s ease-out' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg,#ff6b35,#f59e0b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff' }}>Z</div>
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff' }}>Z</div>
               <div style={{ display: 'flex', gap: '4px', padding: '14px 18px', background: '#f8f8f6', borderRadius: '18px 18px 18px 4px' }}>
                 {[0, 1, 2].map(d => (
                   <div key={d} style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--text-muted)', animation: `bounce 1.4s ease-in-out ${d * 0.16}s infinite` }} />
@@ -344,7 +344,6 @@ export default function Zeron() {
                     fontFamily: 'var(--font)',
                     textAlign: 'left',
                     transition: 'all 0.15s',
-                    ':hover': { borderColor: 'var(--orange)', color: 'var(--orange)' }
                   }}>
                   <Sparkles size={12} style={{ display: 'inline', marginRight: '6px', color: 'var(--orange)' }} />
                   {s}
@@ -378,10 +377,10 @@ export default function Zeron() {
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
             placeholder="Ask anything about your business..."
             disabled={loading}
-            style={{ flex: 1, padding: '12px 18px', borderRadius: '24px', border: '1px solid var(--card-border)', fontSize: '14px', background: loading ? 'var(--cream)' : '#fff', fontFamily: 'var(--font)', outline: 'none', transition: 'border-color 0.15s', ':focus': { borderColor: 'var(--orange)' } }}
+            style={{ flex: 1, padding: '12px 18px', borderRadius: '24px', border: '1px solid var(--card-border)', fontSize: '14px', background: loading ? 'var(--cream)' : '#fff', fontFamily: 'var(--font)', outline: 'none', transition: 'border-color 0.15s' }}
           />
           <button onClick={() => handleSend()} disabled={!input.trim() || loading}
-            style={{ width: '44px', height: '44px', borderRadius: '50%', background: input.trim() && !loading ? 'var(--orange)' : 'var(--cream2)', border: 'none', cursor: input.trim() && !loading ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s', boxShadow: input.trim() && !loading ? '0 2px 8px rgba(255,107,53,0.35)' : 'none' }}>
+            style={{ width: '44px', height: '44px', borderRadius: '50%', background: input.trim() && !loading ? 'var(--orange)' : 'var(--cream2)', border: 'none', cursor: input.trim() && !loading ? 'pointer' : 'not-allowed', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s', boxShadow: input.trim() && !loading ? '0 2px 8px rgba(124, 58, 237, 0.35)' : 'none' }}>
             {loading ? <Loader2 size={18} className="animate-spin" style={{ color: 'var(--text-muted)' }} /> : <Send size={18} style={{ color: input.trim() ? '#fff' : 'var(--text-muted)', marginLeft: '2px' }} />}
           </button>
         </div>
@@ -392,7 +391,7 @@ export default function Zeron() {
         {/* Growth Insights */}
         <div style={cardStyle}>
           <div style={{ padding: '18px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(135deg,#ff6b35,#f59e0b)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <TrendingUp size={16} style={{ color: '#fff' }} />
             </div>
             <div>
@@ -484,7 +483,6 @@ export default function Zeron() {
                   borderRadius: '10px',
                   border: '1px solid transparent',
                   animation: `slideIn 0.2s ease-out ${i * 0.05}s both`,
-                  ':hover': { borderColor: 'var(--card-border)' }
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

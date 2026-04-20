@@ -72,7 +72,7 @@ const modalStyle: React.CSSProperties = {
 
 const btnPrimary: React.CSSProperties = {
   padding: '10px 18px',
-  background: 'var(--orange, #ff6b35)',
+  background: 'var(--purple)',
   color: '#fff',
   border: 'none',
   borderRadius: '8px',
@@ -162,7 +162,7 @@ export default function ToSReacceptModal() {
     >
       <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-          <FileText size={20} style={{ color: 'var(--orange, #ff6b35)' }} />
+          <FileText size={20} style={{ color: 'var(--purple)' }} />
           <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary, #0f172a)' }}>
             {heading}
           </h2>

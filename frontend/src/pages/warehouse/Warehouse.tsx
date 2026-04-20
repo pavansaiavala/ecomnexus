@@ -59,7 +59,7 @@ function ScanModal({ task, onDone, onClose }: { task: any; onDone: () => void; o
               style={inp} placeholder="Scan or type barcode..." />
           </div>
           <button onClick={handleScan} disabled={!barcode.trim() || scanning}
-            style={{ padding: '10px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            style={{ padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
             {scanning && <Loader2 size={14} className="animate-spin" />}Confirm Scan
           </button>
         </div>
@@ -121,7 +121,7 @@ function CycleCountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
               {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
             </select>
           </div>
-          <button onClick={handleCreate} disabled={saving} style={{ padding: '10px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+          <button onClick={handleCreate} disabled={saving} style={{ padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
             {saving ? 'Creating…' : 'Start Count'}
           </button>
         </div>
@@ -191,7 +191,7 @@ function CountItemsModal({ count, onClose, onDone }: { count: any; onClose: () =
         
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
           </div>
         ) : (
           <>
@@ -236,7 +236,7 @@ function CountItemsModal({ count, onClose, onDone }: { count: any; onClose: () =
                 })}
               </tbody>
             </table>
-            <button onClick={handleSubmit} disabled={saving} style={{ width: '100%', padding: '10px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+            <button onClick={handleSubmit} disabled={saving} style={{ width: '100%', padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
               {saving ? 'Saving…' : 'Complete Count'}
             </button>
           </>
@@ -299,7 +299,7 @@ const OverviewTab = () => {
             <ClipboardCheck size={16} />
             Active Cycle Counts
           </div>
-          {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>
+          {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
             : counts.length === 0 ? <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>No active counts</div>
             : counts.map(c => (
               <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
@@ -315,7 +315,7 @@ const OverviewTab = () => {
         {/* Priority Queue */}
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.06)', fontWeight: 700, fontSize: '13px' }}>Priority Queue</div>
-          {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>
+          {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
             : picks.length === 0 ? <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>No pending tasks</div>
             : picks.slice(0, 5).map(task => (
               <div key={task.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
@@ -415,7 +415,7 @@ const PicksTab = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
         <div style={{ display: 'flex', gap: '4px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', boxShadow: 'var(--shadow)' }}>
           {['ALL', 'PENDING', 'IN_PROGRESS', 'COMPLETED'].map(f => (
-            <button key={f} onClick={() => setFilter(f)} style={{ padding: '7px 14px', borderRadius: '7px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer', background: filter === f ? 'var(--orange)' : 'transparent', color: filter === f ? '#fff' : 'var(--text-secondary)' }}>{f.replace('_', ' ')}</button>
+            <button key={f} onClick={() => setFilter(f)} style={{ padding: '7px 14px', borderRadius: '7px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer', background: filter === f ? 'var(--purple)' : 'transparent', color: filter === f ? '#fff' : 'var(--text-secondary)' }}>{f.replace('_', ' ')}</button>
           ))}
         </div>
         <button onClick={load} style={{ padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -426,7 +426,7 @@ const PicksTab = () => {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>{['Task #', 'Order', 'Type', 'SKU', 'Qty', 'Bin', 'Operator', 'Status', 'Priority', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading && <tr><td colSpan={10} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={10} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && tasks.length === 0 && <tr><td colSpan={10} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No pick tasks</td></tr>}
             {!loading && tasks.map(t => {
               const sc = statusCfg[t.status] || statusCfg.PENDING;
@@ -516,9 +516,9 @@ const ZonesTab = () => {
       <div style={{ display: 'grid', gridTemplateColumns: '40% 1fr', gap: '16px' }}>
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,0.06)', fontWeight: 700, fontSize: '13px' }}>Zones ({zones.length})</div>
-          {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>
+          {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
             : zones.map(z => (
-              <div key={z.id} onClick={() => setSelectedZone(z)} style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)', cursor: 'pointer', background: selectedZone?.id === z.id ? 'rgba(255,107,53,0.05)' : 'transparent', borderLeft: `3px solid ${selectedZone?.id === z.id ? 'var(--orange)' : 'transparent'}` }}>
+              <div key={z.id} onClick={() => setSelectedZone(z)} style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)', cursor: 'pointer', background: selectedZone?.id === z.id ? 'rgba(255,107,53,0.05)' : 'transparent', borderLeft: `3px solid ${selectedZone?.id === z.id ? 'var(--purple)' : 'transparent'}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 700, fontSize: '13px' }}>{z.name}</span>
                   <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)' }}>{z.zone_type || 'STORAGE'}</span>
@@ -539,7 +539,7 @@ const ZonesTab = () => {
                 const status = binStatusColors[b.status] || binStatusColors.EMPTY;
                 return (
                   <div key={b.id} style={{ background: 'var(--cream)', borderRadius: '8px', padding: '10px 12px', border: '1px solid var(--card-border)' }}>
-                    <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: '12px', color: 'var(--orange)', marginBottom: '4px' }}>{b.bin_code}</div>
+                    <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: '12px', color: 'var(--purple)', marginBottom: '4px' }}>{b.bin_code}</div>
                     <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: status.bg, color: status.color }}>{b.status}</span>
                     {b.sku && <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.sku}</div>}
                   </div>
@@ -587,7 +587,7 @@ const CountsTab = () => {
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-        <button onClick={() => setShowCreate(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+        <button onClick={() => setShowCreate(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
           <Plus size={14} /> Initiate Count
         </button>
       </div>
@@ -595,7 +595,7 @@ const CountsTab = () => {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead><tr>{['Count #', 'Warehouse', 'Zone', 'Type', 'Status', 'Items', 'Discrepancies', 'Started', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
           <tbody>
-            {loading && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && counts.length === 0 && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No cycle counts</td></tr>}
             {!loading && counts.map(c => {
               const sc = statusCfg[c.status] || statusCfg.PENDING;
@@ -612,7 +612,7 @@ const CountsTab = () => {
                   <td style={td}>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       {c.status === 'IN_PROGRESS' && (
-                        <button onClick={() => setActiveCount(c)} style={{ padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'var(--orange)', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Count</button>
+                        <button onClick={() => setActiveCount(c)} style={{ padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'var(--purple)', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Count</button>
                       )}
                       {['PENDING', 'IN_PROGRESS'].includes(c.status) && (
                         <button onClick={() => cancelCount(c.id)} style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', fontSize: '10px', cursor: 'pointer' }}>Cancel</button>
@@ -680,7 +680,7 @@ const ReceivingTab = () => {
           {loading && (
             <tr>
               <td colSpan={8} style={{ textAlign: 'center', padding: '48px' }}>
-                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
               </td>
             </tr>
           )}
@@ -775,7 +775,7 @@ const PackingTab = () => {
   };
 
   return (
-    loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>
+    loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
     : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '14px' }}>
         {stations.length === 0 && <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No packing stations configured</div>}
         {stations.map(s => (
@@ -827,9 +827,15 @@ export default function Warehouse() {
   const [activeTab, setActiveTab] = useState<WMSTab>('overview');
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', gap: '4px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content', boxShadow: 'var(--shadow)' }}>
+      <div className="nx-page-head">
+        <div>
+          <div className="nx-page-title">Warehouse</div>
+          <div className="nx-page-sub">Pick, pack, count, and receive operations</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-secondary)', borderRadius: '10px', padding: '4px', width: 'fit-content', boxShadow: 'var(--shadow)' }}>
         {TABS.map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--orange)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>{tab.label}</button>
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ padding: '9px 18px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--purple)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>{tab.label}</button>
         ))}
       </div>
       {activeTab === 'overview'   && <OverviewTab />}
