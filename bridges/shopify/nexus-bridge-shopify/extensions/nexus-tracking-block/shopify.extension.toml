@@ -1,0 +1,9 @@
+# Theme App Block — drops the Nexus order-tracking widget into any
+# page (typically order-status or a dedicated "Track your order" page).
+
+api_version = "2025-01"
+
+[[extensions]]
+name = "Nexus Order Tracking"
+handle = "nexus-tracking-block"
+type = "theme"

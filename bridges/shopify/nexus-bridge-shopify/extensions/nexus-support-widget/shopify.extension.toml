@@ -1,0 +1,8 @@
+# Theme App Block — floating Nexus support chat widget.
+
+api_version = "2025-01"
+
+[[extensions]]
+name = "Nexus Support Widget"
+handle = "nexus-support-widget"
+type = "theme"

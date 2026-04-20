@@ -1,0 +1,51 @@
+// Nexus Connect for Webflow — persistence schema
+// Stores per-site OAuth tokens and Nexus registration credentials.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model WebflowConnection {
+  id                   String   @id @default(cuid())
+  siteId               String   @unique
+  siteUrl              String
+  accessToken          String   // Webflow OAuth access token (encrypt at rest in production)
+  scopes               String[] @default([])
+  nexusInstallationId  String?  // Returned by Nexus after /bridges/register/
+  nexusBridgeSecret    String?  // HMAC secret for outbound calls to Nexus
+  nexusWebhookSecret   String?  // HMAC secret Nexus uses to sign inbound calls to us
+  webhookIds           String[] @default([]) // Webflow webhook registration IDs (for cleanup)
+  installedAt          DateTime @default(now())
+  lastSyncAt           DateTime?
+  disconnectedAt       DateTime?
+
+  @@index([siteId])
+}
+
+model WebhookDelivery {
+  id           String   @id @default(cuid())
+  siteId       String
+  eventType    String
+  webflowId    String?  @unique // idempotency key from Webflow payload
+  status       String   // "received" | "processed" | "forwarded" | "failed"
+  payload      Json
+  error        String?
+  receivedAt   DateTime @default(now())
+  processedAt  DateTime?
+
+  @@index([siteId, eventType])
+  @@index([receivedAt])
+}
+
+model OAuthState {
+  state      String   @id
+  createdAt  DateTime @default(now())
+  redirectTo String?
+
+  @@index([createdAt])
+}

@@ -1,0 +1,32 @@
+# Web Pixel extension — sandboxed JS that subscribes to Shopify's 13
+# Standard Events and forwards them to the Nexus tracking endpoint.
+# Spec A.3.
+
+api_version = "2025-01"
+
+[[extensions]]
+name = "Nexus Tracker"
+handle = "nexus-tracker"
+type = "web_pixel_extension"
+runtime_context = "strict"
+
+[extensions.settings]
+type = "object"
+
+[[extensions.settings.fields]]
+key = "tenant_id"
+type = "single_line_text_field"
+name = "Nexus Tenant ID"
+description = "The tenant id from the Nexus dashboard."
+
+[[extensions.settings.fields]]
+key = "tracking_key"
+type = "single_line_text_field"
+name = "Public Tracking Key"
+description = "Public tracking key (trk_pub_...) from the Nexus dashboard. Not a secret."
+
+[[extensions.settings.fields]]
+key = "collect_url"
+type = "single_line_text_field"
+name = "Collect Endpoint"
+description = "Full URL of the Nexus tracking collect endpoint."

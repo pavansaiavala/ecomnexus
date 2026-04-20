@@ -1,0 +1,38 @@
+{%- comment -%}
+  Nexus Order Tracking App Block.
+  Bootstraps the shared Nexus widget script (same JS bundle used by the
+  WooCommerce plugin and Webflow Storefront Kit). Single source of truth.
+{%- endcomment -%}
+
+<div
+  id="nexus-tracking-widget"
+  data-nexus-widget="order-tracking"
+  data-tenant-id="{{ block.settings.tenant_id }}"
+  data-shop-domain="{{ shop.permanent_domain }}"
+  data-order-id="{{ order.id | default: '' }}"
+  data-order-email="{{ order.email | default: customer.email | default: '' }}"
+></div>
+
+<script src="{{ block.settings.widget_url | default: 'https://cdn.ecomnexus.com/widgets/v1/nexus-widget.min.js' }}" async></script>
+
+{% schema %}
+{
+  "name": "Nexus Order Tracking",
+  "target": "section",
+  "stylesheet": "nexus-tracking.css",
+  "settings": [
+    {
+      "type": "text",
+      "id": "tenant_id",
+      "label": "Nexus Tenant ID",
+      "info": "Copy from your Nexus dashboard → Settings."
+    },
+    {
+      "type": "text",
+      "id": "widget_url",
+      "label": "Widget script URL (advanced)",
+      "default": "https://cdn.ecomnexus.com/widgets/v1/nexus-widget.min.js"
+    }
+  ]
+}
+{% endschema %}

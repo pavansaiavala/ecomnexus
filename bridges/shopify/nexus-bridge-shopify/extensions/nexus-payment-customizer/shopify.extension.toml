@@ -1,0 +1,26 @@
+# Shopify Function — payment customization. Hides the COD payment
+# method when Nexus fraud score >= 61 (spec A.4.2). JS target (not WASM)
+# per the JS-runtime Functions spec.
+
+api_version = "2025-01"
+
+[[extensions]]
+name = "Nexus Payment Customizer"
+handle = "nexus-payment-customizer"
+type = "function"
+
+  [extensions.build]
+  command = "npm run build"
+  path = "dist/function.js"
+
+  [extensions.ui]
+  handle = "nexus-bridge"
+
+  [extensions.input.variables]
+  namespace = "nexus"
+  key = "fraud_score"
+
+  [[extensions.targeting]]
+  target = "cart.payment-customization.run"
+  input_query = "src/input.graphql"
+  export = "run"

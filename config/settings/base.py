@@ -74,6 +74,7 @@ SHARED_APPS = [
     'apps.nexus_vendors',
     'apps.nexus_promotions',
     'apps.nexus_channels',
+    'apps.nexus_bridges',
     'django_celery_beat',
 ]
 
@@ -104,6 +105,7 @@ TENANT_APPS = [
     'apps.nexus_vendors',
     'apps.nexus_promotions',
     'apps.nexus_channels',
+    'apps.nexus_bridges',
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -191,6 +193,8 @@ REST_FRAMEWORK = {
         'product_create': '30/min',
         'customer_create': '60/min',
         'webhook_inbound': '1000/min',
+        'bridge_webhook_inbound': '1200/min',
+        'bridge_api': '600/min',
         'default': '600/min',
     },
     'EXCEPTION_HANDLER': 'apps.nexus_core.utils.exception_handler.nexus_exception_handler',

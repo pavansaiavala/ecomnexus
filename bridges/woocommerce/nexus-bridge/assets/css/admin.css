@@ -1,0 +1,21 @@
+/* Nexus Bridge — admin UI */
+
+.nexus-bridge-settings h2 {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.nexus-connection-ok {
+    color: #2a7d2a;
+    font-weight: 600;
+}
+.nexus-connection-off {
+    color: #c0392b;
+    font-weight: 600;
+}
+
+#nexus-bridge-probe-result {
+    margin-left: 8px;
+    font-family: monospace;
+}

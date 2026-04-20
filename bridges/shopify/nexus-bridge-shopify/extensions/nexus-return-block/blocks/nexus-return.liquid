@@ -1,0 +1,32 @@
+{%- comment -%}
+  Nexus Return Request App Block.
+  Mounts the shared Nexus widget in "return-request" mode on the
+  merchant's order-status / customer account page.
+{%- endcomment -%}
+
+<div
+  id="nexus-return-widget"
+  data-nexus-widget="return-request"
+  data-tenant-id="{{ block.settings.tenant_id }}"
+  data-shop-domain="{{ shop.permanent_domain }}"
+  data-order-id="{{ order.id | default: '' }}"
+  data-order-email="{{ order.email | default: customer.email | default: '' }}"
+></div>
+
+<script src="{{ block.settings.widget_url | default: 'https://cdn.ecomnexus.com/widgets/v1/nexus-widget.min.js' }}" async></script>
+
+{% schema %}
+{
+  "name": "Nexus Return Request",
+  "target": "section",
+  "settings": [
+    { "type": "text", "id": "tenant_id", "label": "Nexus Tenant ID" },
+    {
+      "type": "text",
+      "id": "widget_url",
+      "label": "Widget script URL (advanced)",
+      "default": "https://cdn.ecomnexus.com/widgets/v1/nexus-widget.min.js"
+    }
+  ]
+}
+{% endschema %}

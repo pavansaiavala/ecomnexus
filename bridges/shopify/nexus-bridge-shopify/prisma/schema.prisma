@@ -1,0 +1,89 @@
+// Nexus Bridge for Shopify — Prisma schema
+// Session storage per Shopify Remix template + NexusBridge model for
+// storing Nexus platform credentials per Shopify installation.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Shopify session store — required by @shopify/shopify-app-session-storage-prisma
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+
+  @@index([shop])
+}
+
+// Our per-store installation record. Stores the Nexus-side credentials
+// issued when we POST /bridges/register/ during the OAuth callback.
+model NexusBridge {
+  id                    String    @id @default(cuid())
+  shop                  String    @unique // e.g. "brand-xyz.myshopify.com"
+  accessToken           String              // Shopify Admin API offline token
+  scope                 String?
+  // Nexus-issued credentials
+  nexusInstallationId   String              // Nexus installation UUID
+  nexusTenantId         String?             // Nexus tenant this store belongs to
+  nexusBridgeSecret     String              // HMAC signing key for our → Nexus calls
+  nexusWebhookSecret    String              // HMAC verification key for Nexus → us calls
+  nexusApiBase          String              // Nexus API root for this tenant
+  // Shop metadata
+  shopName              String?
+  shopPlan              String?             // "basic", "shopify", "advanced", "shopify_plus", etc.
+  shopCurrency          String?
+  shopTimezone          String?
+  shopCountryCode       String?
+  // Carrier service registration
+  carrierServiceId      String?
+  // State
+  onboardingComplete    Boolean   @default(false)
+  fraudGatingEnabled    Boolean   @default(true)
+  trackerEnabled        Boolean   @default(true)
+  codBlockScore         Int       @default(61)  // threshold per spec A.4.2
+  installedAt           DateTime  @default(now())
+  uninstalledAt         DateTime?
+  lastSyncedAt          DateTime?
+
+  events                WebhookEventLog[]
+
+  @@index([shop])
+  @@index([nexusInstallationId])
+}
+
+// Webhook event audit log — every topic we receive + its forwarding state.
+// Keeps a short window for diagnostics; prune beyond 30 days.
+model WebhookEventLog {
+  id            String    @id @default(cuid())
+  bridgeId      String
+  bridge        NexusBridge @relation(fields: [bridgeId], references: [id], onDelete: Cascade)
+  shop          String
+  topic         String
+  webhookId     String              // X-Shopify-Webhook-Id — idempotency key
+  payloadBytes  Int
+  status        String    @default("PENDING") // PENDING | FORWARDED | FAILED | DROPPED_LOOP
+  error         String?
+  receivedAt    DateTime  @default(now())
+  forwardedAt   DateTime?
+
+  @@unique([webhookId])
+  @@index([shop, topic, receivedAt])
+  @@index([status])
+}

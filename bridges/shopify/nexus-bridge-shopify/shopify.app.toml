@@ -1,0 +1,103 @@
+# Nexus Bridge for Shopify — App Manifest
+# Docs: https://shopify.dev/docs/apps/tools/cli/configuration
+
+name = "Nexus Bridge"
+handle = "nexus-bridge"
+client_id = "__REPLACE_WITH_CLIENT_ID__"
+application_url = "https://bridge.ecomnexus.com"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+dev_store_url = ""
+include_config_on_deploy = true
+
+[webhooks]
+api_version = "2025-01"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "orders/create",
+    "orders/updated",
+    "orders/paid",
+    "orders/cancelled",
+    "orders/fulfilled",
+    "orders/partially_fulfilled",
+    "orders/edited",
+    "orders/risk_assessment_changed",
+  ]
+  uri = "/webhooks/orders"
+
+  [[webhooks.subscriptions]]
+  topics = ["refunds/create"]
+  uri = "/webhooks/refunds/create"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "products/create",
+    "products/update",
+    "products/delete",
+  ]
+  uri = "/webhooks/products"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "inventory_levels/update",
+    "inventory_items/update",
+  ]
+  uri = "/webhooks/inventory"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "customers/create",
+    "customers/update",
+    "customers/delete",
+    "customers/marketing_consent_update",
+  ]
+  uri = "/webhooks/customers"
+
+  [[webhooks.subscriptions]]
+  topics = ["carts/create", "carts/update"]
+  uri = "/webhooks/carts/update"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "checkouts/create",
+    "checkouts/update",
+    "checkouts/delete",
+  ]
+  uri = "/webhooks/checkouts/update"
+
+  [[webhooks.subscriptions]]
+  topics = ["fulfillments/create", "fulfillments/update"]
+  uri = "/webhooks/fulfillments"
+
+  [[webhooks.subscriptions]]
+  topics = ["disputes/create", "disputes/update"]
+  uri = "/webhooks/disputes"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled"]
+  uri = "/webhooks/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/scopes_update"]
+  uri = "/webhooks/app/scopes_update"
+
+[access_scopes]
+# Full list per spec A.1.1
+scopes = "read_products,write_products,read_orders,write_orders,read_customers,write_customers,read_inventory,write_inventory,read_fulfillments,write_fulfillments,read_draft_orders,write_draft_orders,read_returns,write_returns,read_checkouts,read_all_orders,read_shipping,write_shipping,read_price_rules,write_price_rules,read_discounts,write_discounts,read_marketing_events,write_marketing_events"
+use_legacy_install_flow = false
+
+[auth]
+redirect_urls = [
+  "https://bridge.ecomnexus.com/auth/callback",
+  "https://bridge.ecomnexus.com/auth/shopify/callback",
+  "https://bridge.ecomnexus.com/api/auth/callback",
+]
+
+[pos]
+embedded = false
+
+[app_preferences]
+url = "https://bridge.ecomnexus.com/app/settings"
