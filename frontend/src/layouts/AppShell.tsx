@@ -4,7 +4,7 @@ import TopBar from './TopBar';
 import { PageLoader } from '../components/ui/PageLoader';
 import { SectionErrorFallback } from '../components/ErrorBoundary';
 import { useAuth } from '../contexts/AuthContext';
-import ZeronDrawer from '../components/zeron/ZeronDrawer';
+import AiRail, { loadRailCollapsed, saveRailCollapsed } from '../components/ai/AiRail';
 
 // Lazy load all page components
 import {
@@ -94,6 +94,15 @@ function AppShellContent() {
   const [currentView, setCurrentView] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewError, setViewError] = useState<Error | null>(null);
+  const [railCollapsed, setRailCollapsed] = useState(() => loadRailCollapsed());
+
+  const toggleRail = () => {
+    setRailCollapsed(prev => {
+      const next = !prev;
+      saveRailCollapsed(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const handleNavigate = (e: CustomEvent<{ view: string; search?: string }>) => {
@@ -136,7 +145,7 @@ function AppShellContent() {
   const pageInfo = pageTitles[currentView] || { title: 'Dashboard' };
 
   return (
-    <div className="nx-shell">
+    <div className={`nx-shell ${railCollapsed ? 'with-rail-collapsed' : 'with-rail'}`}>
       <Sidebar currentView={currentView} onNavigate={setCurrentView} />
       <div className="nx-main">
         <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} />
@@ -159,7 +168,11 @@ function AppShellContent() {
           )}
         </main>
       </div>
-      <ZeronDrawer initialContext={{ page: currentView }} />
+      <AiRail
+        currentView={currentView}
+        collapsed={railCollapsed}
+        onToggle={toggleRail}
+      />
     </div>
   );
 }

@@ -493,4 +493,5 @@ const filterSelect: React.CSSProperties = {
   cursor: 'pointer',
   outline: 'none',
 };
+// Reports v2 — dedicated management page (no dashboards section)
 
