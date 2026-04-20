@@ -354,6 +354,13 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'apps.nexus_finance.tasks.classify_products_nightly',
         'schedule': crontab(hour=3, minute=15),
     },
+    # Phase 2.7: Reconcile IRN status against GSTN for PENDING_IRN > 1h.
+    # Catches submissions that succeeded on GSTN's side but whose ack
+    # never reached us (e.g., our side was down mid-call).
+    'reconcile-irn-status': {
+        'task': 'apps.nexus_finance.tasks.reconcile_irn_status',
+        'schedule': crontab(hour=4, minute=5),
+    },
 }
 
 # --- Channels ---

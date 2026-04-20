@@ -593,6 +593,73 @@ class InvoiceRetryIRNView(APIView):
             )
 
 
+class InvoiceCancelIRNView(APIView):
+    """
+    POST /api/finance/invoices/<uuid:invoice_id>/cancel-irn/
+    Body: {cancel_reason?: '1'|'2'|'3'|'4', cancel_remark?: str}
+
+    Cancel an already-generated IRN via the GSTN IRP. Only valid within
+    24 hours of issue per GSTN rules. On success, clears the IRN fields
+    on the invoice and logs the cancellation.
+    """
+    permission_classes = [IsFinanceOrAbove]
+
+    def post(self, request, invoice_id):
+        try:
+            invoice = Invoice.objects.get(
+                id=invoice_id, tenant=request.nexus_tenant, is_deleted=False,
+            )
+        except Invoice.DoesNotExist:
+            return Response(
+                {'error': {'code': 'NOT_FOUND', 'message': 'Invoice not found'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not invoice.irn:
+            return Response(
+                {'error': {'code': 'NO_IRN', 'message': 'Invoice has no IRN to cancel.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cancel_reason = (request.data.get('cancel_reason') or '1')
+        if cancel_reason not in ('1', '2', '3', '4'):
+            return Response(
+                {'error': {
+                    'code': 'INVALID_REASON',
+                    'message': 'cancel_reason must be 1 (duplicate), 2 (data entry), 3 (order cancellation), or 4 (other).',
+                }},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            from apps.nexus_finance.services.irp_service import IRPService
+            svc = IRPService(request.nexus_tenant)
+            result = svc.cancel_irn(invoice, cancel_reason=cancel_reason)
+            if not result.success:
+                return Response(
+                    {'error': {
+                        'code': 'IRP_CANCEL_FAILED',
+                        'message': result.error_message or 'Unknown IRP error',
+                    }},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+            # Clear IRN state on local copy
+            Invoice.objects.filter(pk=invoice.pk).update(
+                irn='', ack_no='', ack_date='', signed_qr_code='',
+                signed_invoice='', irn_status='NOT_APPLICABLE',
+            )
+            return Response({
+                'cancelled': True,
+                'message': 'IRN cancelled successfully.',
+            }, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.exception('IRN cancel failed for invoice %s: %s', invoice_id, exc)
+            return Response(
+                {'error': {'code': 'IRP_CANCEL_ERROR', 'message': str(exc)[:500]}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
 class HSNSummaryView(APIView):
     """
     GET /api/finance/hsn-summary/?month=YYYY-MM

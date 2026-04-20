@@ -14,6 +14,7 @@ from .views import (
     GSTR3BSummaryView,
     GSTR9AnnualView,
     HSNSummaryView,
+    InvoiceCancelIRNView,
     InvoiceIRNView,
     InvoiceRetryIRNView,
     InvoiceViewSet,
@@ -48,6 +49,7 @@ urlpatterns = router.urls + [
     path('itc/match/', ITCMatchView.as_view(), name='itc-match'),
     path('invoices/<uuid:invoice_id>/submit-irn/', InvoiceIRNView.as_view(), name='invoice-submit-irn'),
     path('invoices/<uuid:invoice_id>/retry-irn/', InvoiceRetryIRNView.as_view(), name='invoice-retry-irn'),
+    path('invoices/<uuid:invoice_id>/cancel-irn/', InvoiceCancelIRNView.as_view(), name='invoice-cancel-irn'),
     path('gstn-config/', TenantGSTNConfigView.as_view(), name='gstn-config'),
     # Phase 2.4: HSN AI classifier admin endpoints
     path('hsn/review-queue/',                 HSNReviewQueueView.as_view(), name='hsn-review-queue'),
