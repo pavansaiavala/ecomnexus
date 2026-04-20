@@ -195,7 +195,7 @@ function CustomerDetailPanel({ customer, onClose }: { customer: Customer; onClos
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 49 }} onClick={onClose} />
       <div style={{ position: 'fixed', top: 0, right: 0, width: 480, height: '100vh', background: '#fff', zIndex: 50, overflowY: 'auto', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)' }}>
         <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 15, color: '#fff', flexShrink: 0 }}>
+          <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 15, color: '#fff', flexShrink: 0 }}>
             {initials}
           </div>
           <div style={{ flex: 1 }}>
@@ -328,7 +328,7 @@ function CustomerDetailPanel({ customer, onClose }: { customer: Customer; onClos
                       </div>
                       <div className="progress-bar">
                         <div className="progress-fill" style={{
-                          background: 'linear-gradient(90deg, var(--purple), var(--blue))',
+                          background: 'var(--grad-sun-veggie)',
                           width: `${Math.min(100, loyalty?.tier_progress_pct || 0)}%`,
                         }} />
                       </div>
@@ -474,7 +474,7 @@ export default function Customers() {
                 <tr key={c.id} onClick={() => setSelectedCustomer(c)} style={{ cursor: 'pointer' }}>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 11, color: '#fff', flexShrink: 0 }}>
+                      <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 11, color: '#fff', flexShrink: 0 }}>
                         {initials}
                       </div>
                       <span style={{ fontWeight: 600 }}>{fullName}</span>

@@ -89,7 +89,7 @@ export default function LoginScreen() {
             Unified commerce{' '}
             <span
               style={{
-                background: 'linear-gradient(135deg, var(--purple), var(--blue))',
+                background: 'var(--grad-sun-veggie)',
                 WebkitBackgroundClip: 'text',
                 WebkitTextFillColor: 'transparent',
                 backgroundClip: 'text',

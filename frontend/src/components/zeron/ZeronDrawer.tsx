@@ -203,7 +203,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
           width: '56px',
           height: '56px',
           borderRadius: '50%',
-          background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+          background: 'var(--grad-sun-veggie)',
           border: 'none',
           boxShadow: '0 4px 20px rgba(124, 58, 237, 0.4)',
           cursor: 'pointer',
@@ -276,7 +276,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
           {/* Header */}
           <div style={{
             padding: '14px 18px',
-            background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+            background: 'var(--grad-sun-veggie)',
             color: '#fff',
             display: 'flex',
             alignItems: 'center',
@@ -406,7 +406,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                     width: '28px',
                     height: '28px',
                     borderRadius: '50%',
-                    background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+                    background: 'var(--grad-sun-veggie)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -464,7 +464,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                   width: '28px',
                   height: '28px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+                  background: 'var(--grad-sun-veggie)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -587,7 +587,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
           onClick={() => setIsMinimized(false)}
           style={{
             padding: '12px 18px',
-            background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+            background: 'var(--grad-sun-veggie)',
             borderRadius: '12px',
             display: 'flex',
             alignItems: 'center',

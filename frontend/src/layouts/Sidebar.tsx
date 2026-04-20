@@ -320,10 +320,7 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
                     </span>
                   )}
                   {showInventoryBadge && (
-                    <span
-                      className="nx-nav-badge"
-                      style={{ background: 'var(--lemon-light)', color: 'var(--lemon-dark)' }}
-                    >
+                    <span className="nx-nav-badge">
                       {badgeCounts.inventory > 99 ? '99+' : badgeCounts.inventory}
                     </span>
                   )}
@@ -348,7 +345,7 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
             width: '32px',
             height: '32px',
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--purple), var(--blue))',
+            background: 'var(--grad-sun-veggie)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

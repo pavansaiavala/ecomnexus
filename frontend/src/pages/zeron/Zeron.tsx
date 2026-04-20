@@ -258,7 +258,7 @@ export default function Zeron() {
       <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {/* Header */}
         <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <BrainCircuit size={18} style={{ color: '#fff' }} />
           </div>
           <div>
@@ -275,7 +275,7 @@ export default function Zeron() {
           {messages.map((msg, i) => (
             <div key={i} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start', animation: 'fadeIn 0.2s ease-out' }}>
               {msg.role === 'ai' && (
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff', flexShrink: 0, marginRight: '10px', marginTop: '4px' }}>
+                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff', flexShrink: 0, marginRight: '10px', marginTop: '4px' }}>
                   Z
                 </div>
               )}
@@ -315,7 +315,7 @@ export default function Zeron() {
           ))}
           {loading && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', animation: 'fadeIn 0.2s ease-out' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff' }}>Z</div>
+              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: '#fff' }}>Z</div>
               <div style={{ display: 'flex', gap: '4px', padding: '14px 18px', background: '#f8f8f6', borderRadius: '18px 18px 18px 4px' }}>
                 {[0, 1, 2].map(d => (
                   <div key={d} style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--text-muted)', animation: `bounce 1.4s ease-in-out ${d * 0.16}s infinite` }} />
@@ -391,7 +391,7 @@ export default function Zeron() {
         {/* Growth Insights */}
         <div style={cardStyle}>
           <div style={{ padding: '18px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'linear-gradient(135deg, var(--purple), var(--blue))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <TrendingUp size={16} style={{ color: '#fff' }} />
             </div>
             <div>

@@ -395,7 +395,7 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
                 width: '26px',
                 height: '26px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--purple), var(--blue))',
+                background: 'var(--grad-sun-veggie)',
                 color: '#fff',
                 fontSize: '10px',
                 fontWeight: 700,

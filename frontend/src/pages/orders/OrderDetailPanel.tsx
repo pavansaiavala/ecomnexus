@@ -583,7 +583,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{
                   width: '36px', height: '36px', borderRadius: '50%',
-                  background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+                  background: 'var(--grad-sun-veggie)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 700, fontSize: '13px', color: '#fff', flexShrink: 0,
                 }}>

@@ -36,18 +36,22 @@
   --red-dark: #b91c1c;
   --red-soft: #fef2f2;
 
-  /* Lemon Yellow (replaces amber/orange) */
+  /* Lemon Yellow — base hue kept for the very few places that need a
+     solid accent line (e.g. SLA warning bar); all *light* / *soft*
+     backgrounds and *dark* text variants are redirected to the Sun
+     Veggie gradient family so no yellow shows up as a fill anywhere. */
   --lemon: #eab308;
-  --lemon-light: #fef9c3;
-  --lemon-dark: #a16207;
-  --lemon-soft: #fefce8;
+  --lemon-light: var(--grad-sun-veggie-subtle);
+  --lemon-soft:  var(--grad-ai-surface);
+  --lemon-dark:  var(--teal-dark);
 
-  /* Backwards-compat aliases - all map to pastel palette, no orange */
+  /* Backwards-compat aliases — every legacy token now resolves to the
+     Sun Veggie family (no orange, no yellow surfaces anywhere). */
   --amber: var(--lemon);
-  --amber-light: var(--lemon-light);
-  --amber-dark: var(--lemon-dark);
+  --amber-light: var(--grad-sun-veggie-subtle);
+  --amber-dark:  var(--teal-dark);
   --orange: var(--lemon);
-  --orange-light: var(--lemon-light);
+  --orange-light: var(--grad-sun-veggie-subtle);
 
   --blue: #3b82f6;
   --blue-light: #dbeafe;
@@ -744,11 +748,11 @@ body {
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--purple), var(--blue));
+  background: var(--grad-sun-veggie);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--teal-dark);
   font-weight: 800;
   font-size: 14px;
   letter-spacing: -0.5px;
@@ -808,8 +812,8 @@ body {
 }
 
 .nx-nav-item.active {
-  background: var(--purple-soft);
-  color: var(--purple-dark);
+  background: var(--grad-sun-veggie-subtle);
+  color: var(--teal-dark);
   font-weight: 600;
 }
 
@@ -825,8 +829,8 @@ body {
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 10px;
-  background: var(--purple-light);
-  color: var(--purple-dark);
+  background: var(--grad-sun-veggie-subtle);
+  color: var(--teal-dark);
 }
 
 .nx-sidebar-footer {
@@ -952,6 +956,17 @@ body {
   border-radius: var(--radius) var(--radius) 0 0;
 }
 
+/* Dashboard scope: strip all decorative colour, keep cards plain white */
+.nx-dashboard .nx-kpi-card::before { display: none; }
+.nx-dashboard .nx-card { border-top: 1px solid var(--border); }
+.nx-dashboard .nx-card.clickable:hover,
+.nx-dashboard .nx-kpi-card.clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border);
+}
+.nx-dashboard .nx-card-cta { color: var(--teal-dark); }
+
 /* ============================================================
    Dashboard scope — no gradient backgrounds; solid accent colours
    (pastel teal / green / blue / pink / mint; NO purple, NO yellow)
@@ -964,38 +979,14 @@ body {
 .nx-dashboard .nx-card-head {
   background: var(--bg);
 }
-.nx-dashboard .nx-card {
-  border-top: 3px solid transparent;
-  transition: all var(--transition-base);
-}
-/* Coloured accents on the cards, applied via helper classes */
-.nx-dashboard .nx-card.accent-teal   { border-top-color: var(--teal); }
-.nx-dashboard .nx-card.accent-green  { border-top-color: var(--green); }
-.nx-dashboard .nx-card.accent-blue   { border-top-color: var(--blue); }
-.nx-dashboard .nx-card.accent-pink   { border-top-color: var(--pink); }
-.nx-dashboard .nx-card.accent-mint   { border-top-color: var(--sv-2); }
-
-/* Clickable affordances */
 .nx-dashboard .nx-card.clickable,
 .nx-dashboard .nx-kpi-card.clickable {
   cursor: pointer;
-}
-.nx-dashboard .nx-card.clickable:hover,
-.nx-dashboard .nx-kpi-card.clickable:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-  border-color: rgba(32, 226, 215, 0.3);
+  transition: all var(--transition-base);
 }
 .nx-dashboard .nx-kpi-card.clickable {
   position: relative;
 }
-
-/* Per-KPI solid top accent (replaces the global Sun Veggie gradient
-   while inside dashboard) */
-.nx-dashboard .nx-kpi-card.tint-teal::before   { background: var(--teal); opacity: 1; }
-.nx-dashboard .nx-kpi-card.tint-green::before  { background: var(--green); opacity: 1; }
-.nx-dashboard .nx-kpi-card.tint-blue::before   { background: var(--blue); opacity: 1; }
-.nx-dashboard .nx-kpi-card.tint-pink::before   { background: var(--pink); opacity: 1; }
 
 /* KPI icon tint additions (no purple/yellow) */
 .nx-kpi-icon.teal { background: var(--teal-soft); color: var(--teal-dark); }
@@ -1004,7 +995,6 @@ body {
 /* Card "View all" chevron (clickable hint) */
 .nx-dashboard .nx-card-cta {
   font-size: 11.5px;
-  color: var(--teal-dark);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -1200,15 +1190,15 @@ body {
   color: var(--text-muted);
 }
 
-/* Zeron CTA (Purple Glow, No Orange) */
+/* Zeron CTA — Sun Veggie gradient (no purple, no yellow) */
 .nx-zeron {
-  background: linear-gradient(135deg, var(--purple), #8b5cf6);
+  background: var(--grad-sun-veggie);
   border-radius: var(--radius);
   padding: 16px 18px;
-  color: #fff;
+  color: var(--teal-dark);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 30px rgba(124, 58, 237, 0.18);
+  box-shadow: 0 8px 30px rgba(32, 226, 215, 0.18);
 }
 
 .nx-zeron::before {
@@ -1218,7 +1208,7 @@ body {
   right: -30%;
   width: 260px;
   height: 260px;
-  background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 60%);
+  background: radial-gradient(circle, rgba(255,255,255,0.42), transparent 60%);
   pointer-events: none;
 }
 
@@ -1227,7 +1217,8 @@ body {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.85;
+  opacity: 0.75;
+  color: var(--teal-dark);
   margin-bottom: 4px;
 }
 
@@ -1249,9 +1240,9 @@ body {
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(15, 118, 110, 0.18);
+  color: var(--teal-dark);
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
@@ -1259,7 +1250,7 @@ body {
   transition: background var(--transition-fast);
 }
 
-.nx-zeron-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.nx-zeron-btn:hover { background: rgba(255, 255, 255, 0.7); }
 
 /* Skeleton Loader */
 .nx-skeleton {
@@ -1283,7 +1274,7 @@ body {
 }
 
 .nx-login-hero {
-  background: linear-gradient(135deg, var(--purple-soft) 0%, var(--blue-soft) 100%);
+  background: var(--grad-sun-veggie-subtle);
   padding: 48px;
   display: flex;
   flex-direction: column;
@@ -1393,7 +1384,7 @@ body {
 .channel-meesho   { color: var(--pink-dark);  background: var(--pink-light); }
 
 /* Channel dot color modifiers (for .channel-chip > .channel-dot) */
-.ch-amazon   { background: var(--lemon); }
+.ch-amazon   { background: var(--teal); }
 .ch-shopify  { background: var(--green); }
 .ch-website  { background: var(--blue); }
 .ch-flipkart { background: var(--teal); }   /* teal, not orange */

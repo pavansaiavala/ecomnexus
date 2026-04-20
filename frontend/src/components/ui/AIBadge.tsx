@@ -427,7 +427,7 @@ export function AutoGenerateBadge({
         alignItems: 'center',
         gap: '5px',
         padding: sizeStyles[size].padding,
-        background: 'linear-gradient(135deg, var(--purple), #8b5cf6)',
+        background: 'var(--grad-sun-veggie)',
         color: '#fff',
         border: 'none',
         borderRadius: '6px',

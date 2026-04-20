@@ -208,7 +208,7 @@ export default function Dashboard() {
           raw: ordVal,
           delta: deltaPct(ordVal, ordPrev),
           icon: 'orders',
-          tint: 'teal',
+          tint: 'blue',
           mono: true,
           navigateTo: 'orders',
         },
@@ -218,7 +218,7 @@ export default function Dashboard() {
           raw: slaVal,
           delta: deltaPct(slaVal, slaPrev),
           icon: 'alert',
-          tint: 'pink',
+          tint: 'teal',
           mono: true,
           navigateTo: 'orders',
         },
@@ -228,7 +228,7 @@ export default function Dashboard() {
           raw: returnRate,
           delta: null,
           icon: 'returns',
-          tint: 'blue',
+          tint: 'green',
           mono: true,
           navigateTo: 'returns',
         },
@@ -359,7 +359,7 @@ export default function Dashboard() {
       {/* Main 2-column: Channels + Zeron/Gauge */}
       <div className="nx-grid-2">
         {/* Channel Performance */}
-        <div className="nx-card accent-teal clickable" onClick={() => navigateTo('marketplace')}>
+        <div className="nx-card clickable" onClick={() => navigateTo('marketplace')}>
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">Channel performance</div>
@@ -420,7 +420,7 @@ export default function Dashboard() {
 
         {/* Right column: Order status donut + Zeron */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="nx-card accent-blue clickable" onClick={() => navigateTo('orders')}>
+          <div className="nx-card clickable" onClick={() => navigateTo('orders')}>
             <div className="nx-card-head">
               <div className="nx-card-title">Order status</div>
               <span className="nx-card-cta">Open orders <ArrowIcon /></span>
@@ -458,7 +458,7 @@ export default function Dashboard() {
 
       {/* Bottom 2-column: SLA risk + Activity feed */}
       <div className="nx-grid-2">
-        <div className="nx-card accent-pink">
+        <div className="nx-card ">
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">SLA at risk</div>
@@ -513,7 +513,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="nx-card accent-green clickable" onClick={() => navigateTo('settings')}>
+        <div className="nx-card clickable" onClick={() => navigateTo('settings')}>
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">Activity</div>
@@ -631,7 +631,7 @@ function KPICard({ kpi, onNavigate }: { kpi: KPI; onNavigate: (v: string) => voi
   };
   return (
     <div
-      className={`nx-kpi-card tint-${kpi.tint}${clickable ? ' clickable' : ''}`}
+      className={`nx-kpi-card${clickable ? ' clickable' : ''}`}
       onClick={clickable ? handleClick : undefined}
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}

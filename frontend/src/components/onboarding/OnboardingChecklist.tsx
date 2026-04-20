@@ -211,7 +211,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
             width: '44px',
             height: '44px',
             borderRadius: '12px',
-            background: 'linear-gradient(135deg, var(--orange), var(--purple))',
+            background: 'var(--grad-sun-veggie)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
