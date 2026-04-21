@@ -134,7 +134,7 @@ const FinanceTab = () => {
             </div>
             <div>
               <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>IGST %</label>
-              <input type="number" value={Number(form.gst_rate_cgst) + Number(form.gst_rate_sgst)} disabled style={{ ...inp, background: 'var(--cream-2)' }} />
+              <input type="number" value={Number(form.gst_rate_cgst) + Number(form.gst_rate_sgst)} disabled style={{ ...inp, background: 'var(--cream2)' }} />
             </div>
           </div>
         )}
@@ -206,7 +206,7 @@ const WorkflowsTab = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
                       width: '40px', height: '40px', borderRadius: '10px',
-                      background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream-2)',
+                      background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -214,7 +214,7 @@ const WorkflowsTab = () => {
                     <div>
                       <h4 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</h4>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream-2)', borderRadius: '4px' }}>{rule.trigger}</span>
+                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream2)', borderRadius: '4px' }}>{rule.trigger}</span>
                         <ArrowRight size={12} style={{ color: 'var(--text-muted)' }} />
                         <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', borderRadius: '4px' }}>{rule.action}</span>
                       </div>
@@ -591,7 +591,7 @@ const DevelopersTab = () => {
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '11px', padding: '3px 10px', background: 'var(--cream-2)', borderRadius: '20px' }}>
+                    <span style={{ fontSize: '11px', padding: '3px 10px', background: 'var(--cream2)', borderRadius: '20px' }}>
                       {Array.isArray(k.scopes) && k.scopes.length > 0 ? k.scopes.join(', ') : (k.permissions ?? '—')}
                     </span>
                     <button
@@ -800,7 +800,7 @@ const ModulesTab = () => {
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     padding: '16px', borderRadius: '10px', cursor: mod.required ? 'default' : 'pointer',
-                    background: isOn ? 'var(--card-bg)' : 'var(--cream-2)',
+                    background: isOn ? 'var(--card-bg)' : 'var(--cream2)',
                     border: `1px solid ${isOn ? 'var(--card-border)' : 'transparent'}`,
                     opacity: mod.required ? 0.7 : 1
                   }}
@@ -808,7 +808,7 @@ const ModulesTab = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
                       width: '36px', height: '36px', borderRadius: '8px',
-                      background: isOn ? 'rgba(124,58,237,0.1)' : 'var(--cream-3)',
+                      background: isOn ? 'rgba(124,58,237,0.1)' : 'var(--cream3)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Icon size={18} style={{ color: isOn ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -816,7 +816,7 @@ const ModulesTab = () => {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ fontWeight: 600, color: isOn ? 'var(--text-primary)' : 'var(--text-muted)' }}>{mod.label}</span>
-                        {mod.required && <span style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream-2)', borderRadius: '4px' }}>Required</span>}
+                        {mod.required && <span style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream2)', borderRadius: '4px' }}>Required</span>}
                       </div>
                       <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{mod.description}</p>
                     </div>
