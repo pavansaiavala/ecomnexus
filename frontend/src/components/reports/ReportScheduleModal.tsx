@@ -130,8 +130,8 @@ export default function ReportScheduleModal({
                     <label key={f.value} style={{
                       display: 'flex', alignItems: 'flex-start', gap: '12px',
                       padding: '10px 12px', borderRadius: '8px', cursor: 'pointer',
-                      border: `1.5px solid ${frequency === f.value ? 'var(--orange)' : 'var(--cream3)'}`,
-                      background: frequency === f.value ? 'rgba(255,107,53,0.05)' : '#fff',
+                      border: `1.5px solid ${frequency === f.value ? 'var(--purple)' : 'var(--cream3)'}`,
+                      background: frequency === f.value ? 'rgba(124,58,237,0.05)' : '#fff',
                     }}>
                       <input
                         type="radio"
@@ -142,7 +142,7 @@ export default function ReportScheduleModal({
                         style={{ marginTop: '2px' }}
                       />
                       <div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: frequency === f.value ? 'var(--orange)' : 'var(--text-primary)' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: frequency === f.value ? 'var(--purple)' : 'var(--text-primary)' }}>
                           {f.label}
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{f.description}</div>
@@ -182,8 +182,8 @@ export default function ReportScheduleModal({
                   {recipients.map(email => (
                     <div key={email} style={{
                       display: 'flex', alignItems: 'center', gap: '4px',
-                      padding: '3px 8px', background: 'rgba(255,107,53,0.1)',
-                      border: '1px solid rgba(255,107,53,0.3)', borderRadius: '20px',
+                      padding: '3px 8px', background: 'rgba(124,58,237,0.1)',
+                      border: '1px solid rgba(124,58,237,0.3)', borderRadius: '20px',
                       fontSize: '12px', fontWeight: 500,
                     }}>
                       <span>{email}</span>
@@ -223,7 +223,7 @@ export default function ReportScheduleModal({
             borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
           }}>Cancel</button>
           <button onClick={save} disabled={saving} style={{
-            padding: '9px 20px', background: 'var(--orange)', color: '#fff',
+            padding: '9px 20px', background: 'var(--purple)', color: '#fff',
             border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
             cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
           }}>{saving ? 'Saving...' : 'Save Schedule'}</button>

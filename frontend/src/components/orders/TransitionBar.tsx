@@ -133,7 +133,7 @@ export default function TransitionBar({ order, onUpdate, compact = false }: Tran
         background: 'var(--card-bg)', borderRadius: 'var(--radius-sm)',
         border: '1px solid var(--card-border)',
       }}>
-        <Loader2 size={14} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={14} className="animate-spin" style={{ color: 'var(--purple)' }} />
         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Loading transitions...</span>
       </div>
     );
@@ -168,10 +168,10 @@ export default function TransitionBar({ order, onUpdate, compact = false }: Tran
           {flowName && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: '6px',
-              padding: '5px 10px', background: 'rgba(255,107,53,0.06)',
+              padding: '5px 10px', background: 'rgba(124,58,237,0.06)',
               borderRadius: '6px', fontSize: '11px', color: 'var(--text-secondary)',
             }}>
-              <GitBranch size={11} style={{ color: 'var(--orange)' }} />
+              <GitBranch size={11} style={{ color: 'var(--purple)' }} />
               <span style={{ fontWeight: 600 }}>{flowName}</span>
             </div>
           )}
@@ -186,7 +186,7 @@ export default function TransitionBar({ order, onUpdate, compact = false }: Tran
             {flowTransitions.map(t => {
               const canExecute = !t.role_required || hasRole(t.role_required);
               const isRunning = transitioning === t.id;
-              const bg = t.to_status_color || 'var(--orange)';
+              const bg = t.to_status_color || 'var(--purple)';
 
               return (
                 <button
@@ -264,8 +264,8 @@ export default function TransitionBar({ order, onUpdate, compact = false }: Tran
             style={{
               display: 'flex', alignItems: 'center', gap: '6px',
               padding: compact ? '8px 14px' : '10px 18px',
-              background: 'rgba(255,107,53,0.1)', color: 'var(--orange)',
-              border: '1px solid rgba(255,107,53,0.3)', borderRadius: '8px',
+              background: 'rgba(124,58,237,0.1)', color: 'var(--purple)',
+              border: '1px solid rgba(124,58,237,0.3)', borderRadius: '8px',
               fontSize: '12px', fontWeight: 600,
               cursor: transitioning ? 'not-allowed' : 'pointer',
               opacity: transitioning && !isRunning ? 0.6 : 1,
@@ -383,7 +383,7 @@ function TransitionConfirmModal({
             onClick={() => onConfirm(note, reason)}
             disabled={!canSubmit || submitting}
             style={{
-              padding: '9px 18px', background: 'var(--orange)', color: '#fff',
+              padding: '9px 18px', background: 'var(--purple)', color: '#fff',
               border: 'none', borderRadius: '6px',
               fontSize: '13px', fontWeight: 600,
               cursor: canSubmit && !submitting ? 'pointer' : 'not-allowed',

@@ -91,7 +91,7 @@ function TaxRuleModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Add Tax Rule</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>

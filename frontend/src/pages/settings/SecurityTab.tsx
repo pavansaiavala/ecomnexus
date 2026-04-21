@@ -121,7 +121,7 @@ export default function SecurityTab() {
           <h3 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '4px' }}>Password</h3>
           <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
             {user?.password_changed_at
-              ? `Last changed ${new Date(user.password_changed_at).toLocaleDateString()}`
+              ? `Last changed ${new Date(user.password_changed_at).toLocaleDateString('en-IN')}`
               : 'Password change history unavailable'}
           </p>
         </div>
@@ -172,7 +172,7 @@ const cardStyle = () => ({
   overflow: 'hidden',
 });
 const primaryBtn = () => ({
-  padding: '8px 16px', background: 'var(--orange)', color: '#fff',
+  padding: '8px 16px', background: 'var(--purple)', color: '#fff',
   border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
 });
 const secondaryBtn = () => ({

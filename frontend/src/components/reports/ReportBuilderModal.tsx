@@ -119,7 +119,7 @@ export default function ReportBuilderModal({
             <div key={s} style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
               <div style={{
                 width: '24px', height: '24px', borderRadius: '50%',
-                background: i <= step ? 'var(--orange)' : 'var(--cream2)',
+                background: i <= step ? 'var(--purple)' : 'var(--cream2)',
                 color: i <= step ? '#fff' : 'var(--text-muted)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: '11px', fontWeight: 700,
@@ -127,7 +127,7 @@ export default function ReportBuilderModal({
               <div style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 600,
                 color: i === step ? 'var(--text-primary)' : 'var(--text-muted)' }}>{s}</div>
               {i < STEPS.length - 1 && (
-                <div style={{ flex: 1, height: '2px', background: i < step ? 'var(--orange)' : 'var(--cream2)', margin: '0 12px' }} />
+                <div style={{ flex: 1, height: '2px', background: i < step ? 'var(--purple)' : 'var(--cream2)', margin: '0 12px' }} />
               )}
             </div>
           ))}
@@ -151,14 +151,14 @@ export default function ReportBuilderModal({
 
           {step === STEPS.length - 1 ? (
             <button onClick={save} disabled={!canAdvance() || saving}
-              style={{ padding: '9px 20px', background: 'var(--orange)', color: '#fff',
+              style={{ padding: '9px 20px', background: 'var(--purple)', color: '#fff',
                 border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
                 cursor: (!canAdvance() || saving) ? 'not-allowed' : 'pointer',
                 opacity: (!canAdvance() || saving) ? 0.6 : 1 }}
             >{saving ? 'Saving...' : (report ? 'Update Report' : 'Create Report')}</button>
           ) : (
             <button onClick={() => setStep(step + 1)} disabled={!canAdvance()}
-              style={{ padding: '9px 20px', background: 'var(--orange)', color: '#fff',
+              style={{ padding: '9px 20px', background: 'var(--purple)', color: '#fff',
                 border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
                 cursor: canAdvance() ? 'pointer' : 'not-allowed', opacity: canAdvance() ? 1 : 0.6 }}
             >Next →</button>
@@ -193,13 +193,13 @@ function StepDomain({ draft, onChange }: { draft: ReportDraft; onChange: (d: Rep
                 onClick={() => onChange({ ...draft, domain: d.id, columns: [], filters: [] })}
                 style={{
                   textAlign: 'left', padding: '12px 14px',
-                  background: selected ? 'rgba(255,107,53,0.08)' : '#fff',
-                  border: `1.5px solid ${selected ? 'var(--orange)' : 'var(--cream3)'}`,
+                  background: selected ? 'rgba(124,58,237,0.08)' : '#fff',
+                  border: `1.5px solid ${selected ? 'var(--purple)' : 'var(--cream3)'}`,
                   borderRadius: '10px', cursor: 'pointer',
                 }}
               >
                 <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '3px',
-                  color: selected ? 'var(--orange)' : 'var(--text-primary)' }}>{d.label}</div>
+                  color: selected ? 'var(--purple)' : 'var(--text-primary)' }}>{d.label}</div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                   {d.description}
                 </div>

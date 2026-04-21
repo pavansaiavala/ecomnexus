@@ -393,6 +393,7 @@ export default function Sidebar({ currentView, onNavigate, isOpen, onOverlayClic
         role="button"
         tabIndex={0}
         title="Sign out"
+        aria-label="Sign out"
         style={{ cursor: 'pointer' }}
       >
         <div

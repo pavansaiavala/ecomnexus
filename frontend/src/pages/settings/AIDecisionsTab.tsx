@@ -298,7 +298,7 @@ export default function AIDecisionsTab() {
       {/* Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
         {[
-          { label: 'Total Decisions', value: stats.totalDecisions, icon: Brain, color: 'var(--orange)' },
+          { label: 'Total Decisions', value: stats.totalDecisions, icon: Brain, color: 'var(--purple)' },
           { label: 'Avg Confidence', value: `${stats.avgConfidence}%`, icon: Sparkles, color: 'var(--blue)' },
           { label: 'Override Rate', value: `${stats.overrideRate}%`, icon: Undo2, color: 'var(--amber)' },
           { label: 'Success Rate', value: `${stats.successRate}%`, icon: CheckCircle2, color: 'var(--green)' }
@@ -572,7 +572,7 @@ export default function AIDecisionsTab() {
                           </div>
                           <div>
                             <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginBottom: '2px' }}>Timestamp</div>
-                            <div style={{ fontSize: '12px' }}>{new Date(decision.timestamp).toLocaleString()}</div>
+                            <div style={{ fontSize: '12px' }}>{new Date(decision.timestamp).toLocaleString('en-IN')}</div>
                           </div>
                         </div>
                       </div>

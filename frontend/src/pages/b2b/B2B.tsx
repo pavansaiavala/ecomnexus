@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Loader2, Plus, Building2, FileText, CheckCircle, Receipt,
-  Users, TrendingUp, AlertCircle, Tag, Search,
+  Users, TrendingUp, AlertCircle, Tag, Search, AlertTriangle, CreditCard,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -37,7 +37,7 @@ const inp = {
   border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' as const,
 };
 const btnPrimary: React.CSSProperties = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -138,6 +138,17 @@ const AccountsTab = () => {
   const [saving, setSaving] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<any | null>(null);
   const [priceTiers, setPriceTiers] = useState<any[]>([]);
+
+  // P15-C: Credit limit update modal
+  const [creditLimitTarget, setCreditLimitTarget] = useState<any | null>(null);
+  const [newCreditLimit, setNewCreditLimit] = useState('');
+  const [savingCreditLimit, setSavingCreditLimit] = useState(false);
+
+  // P15-D: Payment terms edit state (inline in detail modal)
+  const [editingPaymentTerms, setEditingPaymentTerms] = useState(false);
+  const [ptForm, setPtForm] = useState({ net_days: '30', discount_pct: '', discount_days: '' });
+  const [savingPt, setSavingPt] = useState(false);
+
   const { success, error: toastError } = useToast();
 
   const load = useCallback(() => {
@@ -181,6 +192,56 @@ const AccountsTab = () => {
     }
   };
 
+  // P15-C: Update credit limit
+  const handleUpdateCreditLimit = async () => {
+    if (!creditLimitTarget || !newCreditLimit) return;
+    setSavingCreditLimit(true);
+    try {
+      await api.b2b.updateAccount(creditLimitTarget.id, { credit_limit_paise: Number(newCreditLimit) * 100 });
+      success('Credit limit updated');
+      setCreditLimitTarget(null);
+      setNewCreditLimit('');
+      load();
+    } catch {
+      toastError('Could not update credit limit');
+    } finally {
+      setSavingCreditLimit(false);
+    }
+  };
+
+  // P15-D: Save payment terms
+  const handleSavePaymentTerms = async () => {
+    if (!selectedAccount) return;
+    setSavingPt(true);
+    try {
+      await api.b2b.updateAccount(selectedAccount.id, {
+        payment_terms: {
+          net_days: Number(ptForm.net_days),
+          discount_pct: ptForm.discount_pct ? Number(ptForm.discount_pct) : null,
+          discount_days: ptForm.discount_days ? Number(ptForm.discount_days) : null,
+        },
+      });
+      success('Payment terms updated');
+      setEditingPaymentTerms(false);
+      load();
+    } catch {
+      toastError('Could not update payment terms');
+    } finally {
+      setSavingPt(false);
+    }
+  };
+
+  const openAccountDetail = (acc: any) => {
+    setSelectedAccount(acc);
+    setEditingPaymentTerms(false);
+    const pt = acc.payment_terms || {};
+    setPtForm({
+      net_days: String(pt.net_days ?? acc.payment_terms_days ?? 30),
+      discount_pct: pt.discount_pct != null ? String(pt.discount_pct) : '',
+      discount_days: pt.discount_days != null ? String(pt.discount_days) : '',
+    });
+  };
+
   const totalCreditLimit = accounts.reduce((a, acc) => a + (acc.credit_limit_paise || acc.credit_limit || 0), 0);
   const totalOutstanding = accounts.reduce((a, acc) => a + (acc.outstanding_paise || acc.outstanding_balance || 0), 0);
   const totalAvailable = totalCreditLimit - totalOutstanding;
@@ -191,7 +252,7 @@ const AccountsTab = () => {
       {/* KPI Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         <KPICard label="Credit Limit" value={fmt(totalCreditLimit / 100)} color="var(--blue)" icon={<TrendingUp size={16} />} />
-        <KPICard label="Outstanding" value={fmt(totalOutstanding / 100)} color={utilizationPct > 80 ? 'var(--red)' : 'var(--orange)'} />
+        <KPICard label="Outstanding" value={fmt(totalOutstanding / 100)} color={utilizationPct > 80 ? 'var(--red)' : 'var(--purple)'} />
         <KPICard label="Available" value={fmt(Math.max(0, totalAvailable / 100))} color="var(--green)" />
         <KPICard label="Active Accounts" value={accounts.filter(a => a.status !== 'SUSPENDED').length} color="var(--purple)" icon={<Users size={16} />} />
       </div>
@@ -228,19 +289,21 @@ const AccountsTab = () => {
       <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr>{['Company', 'Contact', 'Credit Limit', 'Outstanding', 'Utilization', 'Payment Terms', 'Price Tier', 'Status'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+            <tr>{['Company', 'Contact', 'Credit Limit', 'Outstanding', 'Utilization', 'Payment Terms', 'Price Tier', 'Status', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
-            {!loading && accounts.length === 0 && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No B2B accounts yet. Add your first account to get started.</td></tr>}
+            {loading && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
+            {!loading && accounts.length === 0 && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No B2B accounts yet. Add your first account to get started.</td></tr>}
             {!loading && accounts.map(acc => {
               const outstanding = acc.outstanding_paise || acc.outstanding_balance || 0;
               const limit = acc.credit_limit_paise || acc.credit_limit || 1;
               const ratio = outstanding / limit;
-              const barColor = ratio > 0.8 ? 'var(--red)' : ratio > 0.6 ? 'var(--amber)' : 'var(--green)';
+              const isOverLimit = outstanding >= limit;
+              const isNearLimit = !isOverLimit && outstanding >= limit * 0.8;
+              const barColor = isOverLimit ? 'var(--red)' : isNearLimit ? 'var(--amber)' : 'var(--green)';
               const tier = priceTiers.find(t => t.id === acc.price_tier);
               return (
-                <tr key={acc.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedAccount(acc)}>
+                <tr key={acc.id} style={{ cursor: 'pointer' }} onClick={() => openAccountDetail(acc)}>
                   <td style={{ ...td, fontWeight: 600 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: 'var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '13px', flexShrink: 0 }}>
@@ -257,7 +320,23 @@ const AccountsTab = () => {
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{acc.contact_email || ''}</div>
                   </td>
                   <td style={{ ...td, fontFamily: 'var(--mono)' }}>{fmt(limit / 100)}</td>
-                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 600, color: ratio > 0.8 ? 'var(--red)' : 'inherit' }}>{fmt(outstanding / 100)}</td>
+                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 600 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ color: isOverLimit ? 'var(--red)' : isNearLimit ? 'var(--amber)' : 'inherit' }}>
+                        {fmt(outstanding / 100)}
+                      </span>
+                      {isOverLimit && (
+                        <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 5px', borderRadius: '4px', background: 'rgba(239,68,68,0.1)', color: 'var(--red)', whiteSpace: 'nowrap' }}>
+                          Over Limit
+                        </span>
+                      )}
+                      {isNearLimit && (
+                        <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 5px', borderRadius: '4px', background: 'rgba(245,158,11,0.1)', color: 'var(--amber)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '2px' }}>
+                          <AlertTriangle size={9} /> Near Limit
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td style={td}>
                     <div style={{ width: '80px' }}>
                       <div style={{ height: '6px', background: 'var(--cream2)', borderRadius: '3px' }}>
@@ -266,7 +345,7 @@ const AccountsTab = () => {
                       <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>{(ratio * 100).toFixed(0)}%</div>
                     </div>
                   </td>
-                  <td style={{ ...td, fontSize: '12px' }}>Net {acc.payment_terms_days || 30}</td>
+                  <td style={{ ...td, fontSize: '12px' }}>Net {acc.payment_terms?.net_days ?? acc.payment_terms_days ?? 30}</td>
                   <td style={td}>
                     {tier ? (
                       <span style={{ fontSize: '11px', padding: '2px 7px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>
@@ -283,12 +362,53 @@ const AccountsTab = () => {
                       {acc.status || 'ACTIVE'}
                     </span>
                   </td>
+                  <td style={td} onClick={e => e.stopPropagation()}>
+                    <button
+                      onClick={() => { setCreditLimitTarget(acc); setNewCreditLimit(String((limit / 100).toFixed(0))); }}
+                      style={{ padding: '5px 10px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
+                    >
+                      <CreditCard size={11} /> Update Limit
+                    </button>
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+
+      {/* P15-C: Update Credit Limit Modal */}
+      {creditLimitTarget && (
+        <Modal title={`Update Credit Limit — ${creditLimitTarget.company_name}`} onClose={() => setCreditLimitTarget(null)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Current Limit</div>
+              <div style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--blue)' }}>
+                {fmt((creditLimitTarget.credit_limit_paise || creditLimitTarget.credit_limit || 0) / 100)}
+              </div>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>New Credit Limit (₹) *</label>
+              <input
+                type="number"
+                value={newCreditLimit}
+                onChange={e => setNewCreditLimit(e.target.value)}
+                style={inp}
+                placeholder="Enter new limit in rupees"
+                min="0"
+                autoFocus
+              />
+            </div>
+            <button
+              onClick={handleUpdateCreditLimit}
+              disabled={savingCreditLimit || !newCreditLimit}
+              style={{ ...btnPrimary, justifyContent: 'center', opacity: newCreditLimit ? 1 : 0.5 }}
+            >
+              {savingCreditLimit ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />} Update Credit Limit
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {/* Create Account Modal */}
       {showModal && (
@@ -353,7 +473,7 @@ const AccountsTab = () => {
         </Modal>
       )}
 
-      {/* Account Detail Slide-over Panel */}
+      {/* Account Detail Panel — includes P15-D payment terms editor */}
       {selectedAccount && (
         <Modal title={selectedAccount.company_name} onClose={() => setSelectedAccount(null)} wide>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -363,7 +483,7 @@ const AccountsTab = () => {
               <KPICard label="Outstanding" value={fmt((selectedAccount.outstanding_paise || selectedAccount.outstanding_balance || 0) / 100)}
                 color={(selectedAccount.outstanding_paise || 0) > (selectedAccount.credit_limit_paise || 0) * 0.8 ? 'var(--amber)' : 'var(--green)'} />
               <KPICard label="Available" value={fmt(Math.max(0, ((selectedAccount.credit_limit_paise || selectedAccount.credit_limit || 0) - (selectedAccount.outstanding_paise || selectedAccount.outstanding_balance || 0)) / 100))} color="var(--green)" />
-              <KPICard label="Payment Terms" value={`Net ${selectedAccount.payment_terms_days || 30}`} color="var(--purple)" />
+              <KPICard label="Payment Terms" value={`Net ${selectedAccount.payment_terms?.net_days ?? selectedAccount.payment_terms_days ?? 30}`} color="var(--purple)" />
             </div>
 
             {/* Credit Utilization Bar */}
@@ -376,7 +496,7 @@ const AccountsTab = () => {
                   return (
                     <div style={{
                       height: '100%', width: `${pct}%`,
-                      background: outstanding > limit ? 'var(--red)' : 'var(--orange)',
+                      background: outstanding > limit ? 'var(--red)' : 'var(--purple)',
                       borderRadius: '3px', transition: 'width 0.3s ease',
                     }} />
                   );
@@ -397,15 +517,78 @@ const AccountsTab = () => {
                 </div>
               </div>
               <div>
-                <h4 style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Payment &amp; Approvals</h4>
+                <h4 style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Approvals</h4>
                 <div style={{ fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div><strong>Payment Terms:</strong> Net {selectedAccount.payment_terms_days || 30} days</div>
                   <div><strong>Tier 1 Auto-approve:</strong> {fmt((selectedAccount.auto_approve_limit_paise || selectedAccount.auto_approve_limit || 0) / 100)}</div>
                   <div><strong>Tier 2 Threshold:</strong> {fmt((selectedAccount.tier_2_threshold_paise || selectedAccount.tier_2_threshold || 0) / 100)}</div>
                   <div><strong>Price Tier:</strong> {priceTiers.find(t => t.id === selectedAccount.price_tier)?.name || 'Standard'}</div>
                   <div><strong>Status:</strong> {selectedAccount.status || 'ACTIVE'}</div>
                 </div>
               </div>
+            </div>
+
+            {/* P15-D: Payment Terms Section */}
+            <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                <h4 style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Payment Terms</h4>
+                {!editingPaymentTerms && (
+                  <button
+                    onClick={() => setEditingPaymentTerms(true)}
+                    style={{ padding: '4px 10px', background: 'var(--cream2)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', color: 'var(--text-secondary)' }}
+                  >
+                    Edit
+                  </button>
+                )}
+              </div>
+
+              {!editingPaymentTerms ? (
+                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '13px' }}>
+                  <div style={{ padding: '10px 14px', background: 'var(--cream2)', borderRadius: '8px', minWidth: '100px', textAlign: 'center' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>Net Days</div>
+                    <div style={{ fontWeight: 700, fontSize: '16px' }}>{selectedAccount.payment_terms?.net_days ?? selectedAccount.payment_terms_days ?? 30}</div>
+                  </div>
+                  {(selectedAccount.payment_terms?.discount_pct != null) && (
+                    <div style={{ padding: '10px 14px', background: 'rgba(34,197,94,0.07)', borderRadius: '8px', minWidth: '100px', textAlign: 'center' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>Early Discount</div>
+                      <div style={{ fontWeight: 700, fontSize: '16px', color: 'var(--green)' }}>{selectedAccount.payment_terms.discount_pct}%</div>
+                    </div>
+                  )}
+                  {(selectedAccount.payment_terms?.discount_days != null) && (
+                    <div style={{ padding: '10px 14px', background: 'rgba(34,197,94,0.07)', borderRadius: '8px', minWidth: '100px', textAlign: 'center' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '2px' }}>Discount Days</div>
+                      <div style={{ fontWeight: 700, fontSize: '16px', color: 'var(--green)' }}>{selectedAccount.payment_terms.discount_days}</div>
+                    </div>
+                  )}
+                  {!selectedAccount.payment_terms?.discount_pct && (
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', alignSelf: 'center' }}>No early payment discount configured</div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Net Days *</label>
+                      <select value={ptForm.net_days} onChange={e => setPtForm(f => ({ ...f, net_days: e.target.value }))} style={{ ...inp, padding: '8px 10px' }}>
+                        {['15', '30', '45', '60', '90'].map(d => <option key={d} value={d}>{d} days</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Early Discount %</label>
+                      <input type="number" min="0" max="100" step="0.1" value={ptForm.discount_pct} onChange={e => setPtForm(f => ({ ...f, discount_pct: e.target.value }))} style={{ ...inp, padding: '8px 10px' }} placeholder="e.g. 2" />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Discount Days</label>
+                      <input type="number" min="0" value={ptForm.discount_days} onChange={e => setPtForm(f => ({ ...f, discount_days: e.target.value }))} style={{ ...inp, padding: '8px 10px' }} placeholder="e.g. 10" />
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button onClick={handleSavePaymentTerms} disabled={savingPt} style={{ ...btnPrimary, padding: '7px 14px' }}>
+                      {savingPt ? <Loader2 size={13} className="animate-spin" /> : 'Save'}
+                    </button>
+                    <button onClick={() => setEditingPaymentTerms(false)} style={{ ...btnSecondary, padding: '7px 14px' }}>Cancel</button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </Modal>
@@ -621,7 +804,7 @@ const QuotesTab = () => {
             <tr>{['Quote #', 'Buyer Company', 'Created', 'Total', 'Status', 'Approval', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && quotes.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No quotes yet</td></tr>}
             {!loading && quotes.map(q => {
               const approvalCheck = checkNeedsApproval(q);
@@ -711,7 +894,7 @@ const QuotesTab = () => {
                 </table>
               </div>
               <div style={{ textAlign: 'right', fontSize: '13px', fontWeight: 700, marginTop: '10px', padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
-                Quote Total (B2B): <span style={{ fontFamily: 'var(--mono)', color: 'var(--orange)', fontSize: '16px' }}>{fmt(quoteTotal / 100)}</span>
+                Quote Total (B2B): <span style={{ fontFamily: 'var(--mono)', color: 'var(--purple)', fontSize: '16px' }}>{fmt(quoteTotal / 100)}</span>
               </div>
               {needsApprovalNow && (
                 <div style={{ padding: '8px 14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '8px', fontSize: '12px', color: 'var(--amber)', fontWeight: 600, marginTop: '8px' }}>
@@ -747,7 +930,7 @@ const QuotesTab = () => {
               </div>
               <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Total (B2B)</div>
-                <div style={{ fontSize: '16px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--orange)' }}>{fmt((selectedQuote.total_paise || selectedQuote.total_amount || 0) / 100)}</div>
+                <div style={{ fontSize: '16px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--purple)' }}>{fmt((selectedQuote.total_paise || selectedQuote.total_amount || 0) / 100)}</div>
               </div>
               <div style={{ padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Status</div>
@@ -790,7 +973,7 @@ const QuotesTab = () => {
                 </button>
               )}
               {selectedQuote.status === 'ACCEPTED' && (
-                <button onClick={() => { handleConvert(selectedQuote.id); setSelectedQuote(null); }} style={{ ...btnPrimary, background: 'var(--purple)' }}>
+                <button onClick={() => { handleConvert(selectedQuote.id); setSelectedQuote(null); }} style={{ ...btnPrimary, background: 'var(--grad-sun-veggie)', color: '#fff' }}>
                   Convert to Order
                 </button>
               )}
@@ -903,7 +1086,7 @@ const ApprovalsTab = () => {
         {(['ALL', 'TIER_1', 'TIER_2'] as const).map(tier => (
           <button key={tier} onClick={() => setTierFilter(tier)} style={{
             padding: '6px 12px', borderRadius: '6px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-            background: tierFilter === tier ? 'var(--orange)' : 'var(--cream2)',
+            background: tierFilter === tier ? 'var(--purple)' : 'var(--cream2)',
             color: tierFilter === tier ? '#fff' : 'var(--text-secondary)',
           }}>
             {tier === 'ALL' ? 'All' : tier.replace('_', ' ')}
@@ -918,7 +1101,7 @@ const ApprovalsTab = () => {
             <tr>{['Order/Quote #', 'Account', 'Amount', 'Approver Level', 'Status', 'Age', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && filteredApprovals.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No approvals</td></tr>}
             {!loading && filteredApprovals.map(a => {
               const { label: ageLabel, overdue } = getAge(a.created_at);
@@ -1118,7 +1301,7 @@ const InvoicesTab = () => {
       {/* KPI Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
         <KPICard label="Total Invoices" value={invoices.length} color="var(--blue)" />
-        <KPICard label="Outstanding" value={fmt(totalOutstanding / 100)} color={overdueCount > 0 ? 'var(--red)' : 'var(--orange)'} />
+        <KPICard label="Outstanding" value={fmt(totalOutstanding / 100)} color={overdueCount > 0 ? 'var(--red)' : 'var(--purple)'} />
         <KPICard label="Overdue" value={overdueCount} color="var(--red)" />
       </div>
 
@@ -1128,7 +1311,7 @@ const InvoicesTab = () => {
           {(['ALL', 'OVERDUE', 'PAID', 'PENDING'] as InvoiceFilter[]).map(f => (
             <button key={f} onClick={() => setInvoiceFilter(f)} style={{
               padding: '6px 14px', borderRadius: '6px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-              background: invoiceFilter === f ? 'var(--orange)' : 'var(--cream2)',
+              background: invoiceFilter === f ? 'var(--purple)' : 'var(--cream2)',
               color: invoiceFilter === f ? '#fff' : 'var(--text-secondary)',
             }}>
               {f} {f === 'OVERDUE' && overdueCount > 0 ? `(${overdueCount})` : ''}
@@ -1158,13 +1341,13 @@ const InvoicesTab = () => {
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && filteredInvoices.length === 0 && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No invoices</td></tr>}
             {!loading && filteredInvoices.map(inv => {
               const daysOD = getDaysOverdue(inv.due_date, inv.status);
               const isSelected = selectedInvoices.has(inv.id);
               return (
-                <tr key={inv.id} style={{ background: isSelected ? 'rgba(255,107,53,0.03)' : 'transparent' }}>
+                <tr key={inv.id} style={{ background: isSelected ? 'rgba(124,58,237,0.03)' : 'transparent' }}>
                   <td style={{ ...td, textAlign: 'center' }}>
                     {!inv.is_consolidated && <input type="checkbox" checked={isSelected} onChange={() => toggleInvoice(inv.id)} />}
                   </td>
@@ -1355,7 +1538,7 @@ const PriceTiersTab = () => {
             <tr>{['Tier Name', 'Description', 'Discount %', 'Applied to Accounts', 'SKU Overrides', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && filteredTiers.length === 0 && (
               <tr><td colSpan={6} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
                 No price tiers yet. Create tiers to apply custom pricing to B2B accounts.
@@ -1490,7 +1673,7 @@ export default function B2B() {
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
             display: 'flex', alignItems: 'center', gap: '6px',
             padding: '10px 18px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-            background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
+            background: activeTab === tab.id ? 'var(--purple)' : 'transparent',
             color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
           }}>
             {tab.icon} {tab.label}

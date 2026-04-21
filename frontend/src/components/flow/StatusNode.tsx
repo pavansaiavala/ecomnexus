@@ -26,7 +26,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 function StatusNode({ data, selected }: { data: StatusNodeData; selected?: boolean }) {
-  const borderColor = selected ? 'var(--orange)' : data.color;
+  const borderColor = selected ? 'var(--purple)' : data.color;
   const isTerminal = data.status_type === 'TERMINAL_SUCCESS' || data.status_type === 'TERMINAL_FAIL';
 
   return (
@@ -37,7 +37,7 @@ function StatusNode({ data, selected }: { data: StatusNodeData; selected?: boole
         border: `2px solid ${borderColor}`,
         borderRadius: '12px',
         padding: '12px 14px',
-        boxShadow: selected ? '0 4px 20px rgba(255,107,53,0.25)' : '0 2px 8px rgba(0,0,0,0.08)',
+        boxShadow: selected ? '0 4px 20px rgba(124,58,237,0.25)' : '0 2px 8px rgba(0,0,0,0.08)',
         fontFamily: 'var(--font)',
       }}
     >

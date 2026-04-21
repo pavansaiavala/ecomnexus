@@ -140,7 +140,7 @@ export default function AuditTab() {
             style={{ ...filterInputStyle(), flex: 1, minWidth: '200px' }}
           />
           <button onClick={exportCsv} disabled={exporting}
-            style={{ padding: '8px 14px', background: 'var(--orange)', color: '#fff',
+            style={{ padding: '8px 14px', background: 'var(--purple)', color: '#fff',
               border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
               cursor: exporting ? 'not-allowed' : 'pointer', opacity: exporting ? 0.6 : 1 }}
           >{exporting ? 'Exporting...' : '↓ Export CSV'}</button>

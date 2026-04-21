@@ -20,8 +20,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
   }, ref) => {
     const inputBaseStyles = `
       w-full
-      bg-[var(--cream-2)]
-      border border-[var(--cream-3)]
+      bg-[var(--cream2)]
+      border border-[var(--cream3)]
       rounded-lg
       px-4 py-2.5
       text-sm
@@ -30,8 +30,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       transition-all duration-150
       focus:outline-none
       focus:bg-white
-      focus:border-[var(--orange)]
-      focus:ring-2 focus:ring-[var(--orange)]/10
+      focus:border-[var(--purple)]
+      focus:ring-2 focus:ring-[var(--purple)]/10
       disabled:opacity-50 disabled:cursor-not-allowed
     `;
 

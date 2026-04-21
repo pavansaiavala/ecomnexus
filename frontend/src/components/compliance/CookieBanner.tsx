@@ -78,7 +78,7 @@ const bannerStyle: React.CSSProperties = {
 
 const btnPrimary: React.CSSProperties = {
   padding: '9px 16px',
-  background: 'var(--purple)',
+  background: 'var(--grad-sun-veggie)',
   color: '#fff',
   border: 'none',
   borderRadius: '8px',

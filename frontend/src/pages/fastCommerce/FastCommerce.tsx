@@ -863,7 +863,7 @@ export default function FastCommerce() {
                         )}
                       </td>
                       <td style={{ ...tdStyle, fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>
-                        {item.updated_at ? new Date(item.updated_at).toLocaleString() : '—'}
+                        {item.updated_at ? new Date(item.updated_at).toLocaleString('en-IN') : '—'}
                       </td>
                     </tr>
                   ))}
@@ -902,7 +902,7 @@ const modalOverlay: React.CSSProperties = {
   display: 'flex', alignItems: 'center', justifyContent: 'center',
 };
 const modalBox: React.CSSProperties = {
-  background: 'var(--bg-primary)', borderRadius: '14px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
+  background: 'var(--bg)', borderRadius: '14px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
   width: '100%', maxWidth: '480px', margin: '16px', display: 'flex', flexDirection: 'column',
 };
 const modalHead: React.CSSProperties = {

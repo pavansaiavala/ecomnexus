@@ -185,7 +185,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
         justifyContent: 'center',
         alignItems: 'center'
       }}>
-        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }
@@ -231,7 +231,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
           <span style={{
             fontSize: '14px',
             fontWeight: 700,
-            color: percentage === 100 ? 'var(--green)' : 'var(--orange)'
+            color: percentage === 100 ? 'var(--green)' : 'var(--purple)'
           }}>
             {percentage}%
           </span>
@@ -259,7 +259,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
       {/* Progress Bar */}
       <div style={{
         height: '6px',
-        background: 'var(--cream-2)',
+        background: 'var(--cream2)',
         borderRadius: '3px',
         marginBottom: '20px',
         overflow: 'hidden'
@@ -267,7 +267,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
         <div style={{
           width: `${percentage}%`,
           height: '100%',
-          background: percentage === 100 ? 'var(--green)' : 'var(--orange)',
+          background: percentage === 100 ? 'var(--green)' : 'var(--purple)',
           borderRadius: '3px',
           transition: 'width 0.3s ease'
         }} />
@@ -346,7 +346,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
                     <span style={{
                       fontSize: '10px',
                       padding: '2px 6px',
-                      background: 'var(--cream-2)',
+                      background: 'var(--cream2)',
                       borderRadius: '4px',
                       color: 'var(--text-muted)'
                     }}>
@@ -414,13 +414,13 @@ export function OnboardingProgressMini() {
   return (
     <div style={{
       padding: '16px',
-      background: 'linear-gradient(135deg, rgba(255,107,53,0.1), rgba(139,92,246,0.1))',
+      background: 'linear-gradient(135deg, rgba(124,58,237,0.1), rgba(139,92,246,0.1))',
       borderRadius: '10px',
       marginBottom: '16px'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
         <span style={{ fontSize: '13px', fontWeight: 600 }}>Setup Progress</span>
-        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--orange)' }}>{percentage}%</span>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--purple)' }}>{percentage}%</span>
       </div>
       <div style={{
         height: '4px',
@@ -431,7 +431,7 @@ export function OnboardingProgressMini() {
         <div style={{
           width: `${percentage}%`,
           height: '100%',
-          background: 'var(--orange)',
+          background: 'var(--purple)',
           borderRadius: '2px',
           transition: 'width 0.3s ease'
         }} />
@@ -442,7 +442,7 @@ export function OnboardingProgressMini() {
           display: 'inline-block',
           marginTop: '8px',
           fontSize: '12px',
-          color: 'var(--orange)',
+          color: 'var(--purple)',
           textDecoration: 'none',
           fontWeight: 600
         }}

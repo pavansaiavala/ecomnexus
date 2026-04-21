@@ -24,7 +24,7 @@ const th = {
 };
 const td = { padding: '12px 16px', fontSize: '13px', borderBottom: '1px solid rgba(0,0,0,0.04)' };
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -93,7 +93,7 @@ function SyncConfigPanel({ channel, onClose }: { channel: any; onClose: () => vo
     <Modal title={`Sync Config — ${channelKey}`} onClose={onClose}>
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}>
-          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -108,7 +108,7 @@ function SyncConfigPanel({ channel, onClose }: { channel: any; onClose: () => vo
                 style={{ opacity: 0, width: 0, height: 0 }}
               />
               <span style={{
-                position: 'absolute', inset: 0, borderRadius: '24px', background: config.inventory_sync_enabled ? 'var(--orange)' : '#ccc',
+                position: 'absolute', inset: 0, borderRadius: '24px', background: config.inventory_sync_enabled ? 'var(--purple)' : '#ccc',
                 transition: 'background 0.2s',
               }} />
               <span style={{
@@ -197,7 +197,7 @@ const ChannelHealthTab = () => {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
-      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
 
@@ -367,7 +367,7 @@ const SKUMappingTab = () => {
           <tbody>
             {loading && (
               <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px' }}>
-                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
               </td></tr>
             )}
             {!loading && filtered.length === 0 && (
@@ -457,7 +457,7 @@ const SKUMappingTab = () => {
             <button
               onClick={handleSave}
               disabled={saving || !form.internal_sku || !form.marketplace_sku || !form.channel}
-              style={{ padding: '10px 20px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', opacity: (!form.internal_sku || !form.marketplace_sku || !form.channel) ? 0.5 : 1 }}
+              style={{ padding: '10px 20px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', opacity: (!form.internal_sku || !form.marketplace_sku || !form.channel) ? 0.5 : 1 }}
             >
               {saving ? 'Saving...' : 'Add Mapping'}
             </button>
@@ -554,7 +554,7 @@ const PnlTab = () => {
           <tbody>
             {loading && (
               <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}>
-                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
               </td></tr>
             )}
             {!loading && pnl.length === 0 && (
@@ -785,7 +785,7 @@ const PricingRulesTab = () => {
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : rules.length === 0 ? (
         <div style={{ ...cardStyle, textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
@@ -892,7 +892,7 @@ export default function Marketplace() {
         {TABS.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
             padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-            background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
+            background: activeTab === tab.id ? 'var(--purple)' : 'transparent',
             color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
             display: 'flex', alignItems: 'center', gap: '6px',
           }}>

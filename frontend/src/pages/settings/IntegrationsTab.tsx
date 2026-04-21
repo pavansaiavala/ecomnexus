@@ -967,7 +967,7 @@ export const WhatsAppIntegration = ({ config, onSave }: { config: any; onSave: (
                 <span style={{ fontWeight: 600, fontSize: '13px' }}>{t.name}</span>
                 <div style={{ display: 'flex', gap: '4px', marginTop: '2px' }}>
                   {t.variables?.map((v: string) => (
-                    <span key={v} style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream-2)', borderRadius: '4px' }}>{`{{${v}}}`}</span>
+                    <span key={v} style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream2)', borderRadius: '4px' }}>{`{{${v}}}`}</span>
                   ))}
                 </div>
               </div>

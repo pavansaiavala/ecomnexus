@@ -149,6 +149,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
           className="nx-rail-collapsed-btn primary"
           onClick={onToggle}
           title="Open Zeron AI panel"
+          aria-label="Open Zeron AI panel"
         >
           <Sparkles size={16} />
         </button>
@@ -156,6 +157,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
           className="nx-rail-collapsed-btn"
           onClick={onToggle}
           title="AI suggestions"
+          aria-label="AI suggestions"
         >
           <Zap size={16} />
         </button>
@@ -163,6 +165,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
           className="nx-rail-collapsed-btn"
           onClick={onToggle}
           title="Zeron chat"
+          aria-label="Zeron chat"
         >
           <MessageCircle size={16} />
         </button>
@@ -206,6 +209,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
           className="nx-rail-collapsed-btn"
           onClick={onToggle}
           title="Collapse panel"
+          aria-label="Collapse panel"
           style={{ width: 28, height: 28, borderRadius: 8 }}
         >
           <ChevronRight size={14} />
@@ -306,6 +310,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
               className="nx-rail-chat-send"
               disabled={!input.trim() || loading}
               title="Send"
+              aria-label="Send message"
             >
               {loading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
             </button>

@@ -19,7 +19,7 @@ interface BadgeProps {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  default: 'bg-[var(--cream-2)] text-[var(--text-secondary)]',
+  default: 'bg-[var(--cream2)] text-[var(--text-secondary)]',
   primary: 'bg-[var(--blue-bg)] text-blue-700',
   success: 'bg-[var(--green-bg)] text-green-700',
   warning: 'bg-[var(--amber-bg)] text-amber-700',
@@ -38,7 +38,7 @@ const dotColors: Record<BadgeVariant, string> = {
   danger: 'bg-[var(--red)]',
   info: 'bg-[var(--blue)]',
   purple: 'bg-[var(--purple)]',
-  orange: 'bg-[var(--orange)]',
+  orange: 'bg-[var(--purple)]',
   teal: 'bg-[var(--teal)]',
 };
 

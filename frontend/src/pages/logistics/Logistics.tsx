@@ -281,7 +281,7 @@ const ShipmentsTab = () => {
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
               <tr>
                 <th style={{ padding: '12px 8px', width: '32px' }}></th>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>AWB</th>
@@ -301,7 +301,7 @@ const ShipmentsTab = () => {
                 const latestEvent = tracking?.data?.events?.[0];
                 return (
                   <React.Fragment key={s.id}>
-                    <tr style={{ borderBottom: isExpanded ? 'none' : '1px solid var(--cream-2)', background: isExpanded ? 'var(--bg-secondary)' : undefined }}>
+                    <tr style={{ borderBottom: isExpanded ? 'none' : '1px solid var(--cream2)', background: isExpanded ? 'var(--bg-secondary)' : undefined }}>
                       <td style={{ padding: '12px 8px', textAlign: 'center' }}>
                         <button
                           onClick={() => toggleExpand(s)}
@@ -343,7 +343,7 @@ const ShipmentsTab = () => {
                     {/* Inline Tracking Timeline */}
                     {isExpanded && (
                       <tr>
-                        <td colSpan={8} style={{ padding: 0, borderBottom: '1px solid var(--cream-2)', background: 'var(--bg-secondary)' }}>
+                        <td colSpan={8} style={{ padding: 0, borderBottom: '1px solid var(--cream2)', background: 'var(--bg-secondary)' }}>
                           <div style={{ padding: '16px 24px 20px 56px' }}>
                             {tracking?.loading && (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px' }}>
@@ -454,7 +454,7 @@ const CarriersTab = () => {
             <div key={c.id} style={{ ...cardStyle, padding: '20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'var(--cream-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Truck size={20} style={{ color: 'var(--purple)' }} />
                   </div>
                   <div>
@@ -583,7 +583,7 @@ const NdrTab = () => {
                   <td style={{ ...td, fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600 }}>{n.awb}</td>
                   <td style={td}>{n.carrier_code || '—'}</td>
                   <td style={{ ...td, color: 'var(--text-secondary)', fontSize: '12px' }}>{n.ndr_reason || 'N/A'}</td>
-                  <td style={{ ...td, textAlign: 'center' }}><span style={{ fontSize: '11px', background: 'var(--cream-2)', padding: '2px 8px', borderRadius: '10px' }}>{n.attempt_number}</span></td>
+                  <td style={{ ...td, textAlign: 'center' }}><span style={{ fontSize: '11px', background: 'var(--cream2)', padding: '2px 8px', borderRadius: '10px' }}>{n.attempt_number}</span></td>
                   <td style={td}><StatusBadge status={n.action} /></td>
                   <td style={{ ...td, textAlign: 'center' }}>
                     {n.action === 'PENDING' && (

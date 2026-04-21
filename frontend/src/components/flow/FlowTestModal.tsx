@@ -108,9 +108,9 @@ export default function FlowTestModal({ flowId, flowName, onClose }: FlowTestMod
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '8px',
-              background: 'rgba(255,107,53,0.1)',
+              background: 'rgba(124,58,237,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--orange)',
+              color: 'var(--purple)',
             }}>
               <GitBranch size={18} />
             </div>
@@ -250,7 +250,7 @@ export default function FlowTestModal({ flowId, flowName, onClose }: FlowTestMod
                       onClick={() => simulateTransition(t)}
                       style={{
                         padding: '10px 16px',
-                        background: t.target.color ?? 'var(--orange)',
+                        background: t.target.color ?? 'var(--purple)',
                         color: '#fff', border: 'none', borderRadius: '8px',
                         fontSize: '12px', fontWeight: 600, cursor: 'pointer',
                         display: 'flex', alignItems: 'center', gap: '6px',

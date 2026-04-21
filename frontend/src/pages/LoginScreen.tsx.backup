@@ -61,7 +61,7 @@ export default function LoginScreen() {
               style={{ 
                 width: '40px', 
                 height: '40px', 
-                background: 'var(--orange)', 
+                background: 'var(--purple)', 
                 borderRadius: '8px' 
               }}
             >
@@ -76,7 +76,7 @@ export default function LoginScreen() {
           </div>
           <h2 style={{ fontSize: '40px', fontWeight: 700, color: 'white', lineHeight: 1.2, marginBottom: '16px' }}>
             Unified Commerce<br />
-            <span style={{ color: 'var(--orange)' }}>Operations Platform</span>
+            <span style={{ color: 'var(--purple)' }}>Operations Platform</span>
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '18px', maxWidth: '400px' }}>
             Streamline orders, inventory, logistics, and customer engagement from a single dashboard.
@@ -130,7 +130,7 @@ export default function LoginScreen() {
                 width: '56px', 
                 height: '56px', 
                 borderRadius: '12px', 
-                background: 'var(--orange)', 
+                background: 'var(--purple)', 
                 marginBottom: '16px' 
               }}
             >
@@ -217,7 +217,7 @@ export default function LoginScreen() {
                       transition: 'all 0.15s'
                     }}
                     onFocus={(e) => {
-                      e.target.style.borderColor = 'var(--orange)';
+                      e.target.style.borderColor = 'var(--purple)';
                       e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
                     }}
                     onBlur={(e) => {
@@ -276,7 +276,7 @@ export default function LoginScreen() {
                       transition: 'all 0.15s'
                     }}
                     onFocus={(e) => {
-                      e.target.style.borderColor = 'var(--orange)';
+                      e.target.style.borderColor = 'var(--purple)';
                       e.target.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
                     }}
                     onBlur={(e) => {
@@ -296,7 +296,7 @@ export default function LoginScreen() {
                       height: '16px', 
                       borderRadius: '4px',
                       border: '1px solid var(--cream3)',
-                      accentColor: 'var(--orange)'
+                      accentColor: 'var(--purple)'
                     }} 
                   />
                   <span style={{ color: 'var(--text-secondary)' }}>Remember me</span>
@@ -304,7 +304,7 @@ export default function LoginScreen() {
                 <button
                   type="button"
                   onClick={() => setShowForgotPassword(true)}
-                  style={{ background: 'none', border: 'none', color: 'var(--orange)', cursor: 'pointer', fontSize: '13px', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--purple)', cursor: 'pointer', fontSize: '13px', padding: 0 }}
                 >Forgot password?</button>
               </div>
 
@@ -313,7 +313,7 @@ export default function LoginScreen() {
                 disabled={loading}
                 style={{
                   width: '100%',
-                  background: 'var(--orange)',
+                  background: 'var(--purple)',
                   color: 'white',
                   fontWeight: 600,
                   padding: '12px',
@@ -328,7 +328,7 @@ export default function LoginScreen() {
                   if (!loading) e.currentTarget.style.background = '#ff5a1f';
                 }}
                 onMouseLeave={(e) => {
-                  if (!loading) e.currentTarget.style.background = 'var(--orange)';
+                  if (!loading) e.currentTarget.style.background = 'var(--purple)';
                 }}
               >
                 {loading ? (

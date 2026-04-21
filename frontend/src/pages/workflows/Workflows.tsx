@@ -21,7 +21,7 @@ const cardStyle: React.CSSProperties = {
 const thStyle: React.CSSProperties = {
   padding: '10px 16px', textAlign: 'left', fontSize: '11px',
   fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-  color: 'var(--text-muted)', background: 'var(--cream-2)',
+  color: 'var(--text-muted)', background: 'var(--cream2)',
   whiteSpace: 'nowrap',
 };
 
@@ -30,7 +30,7 @@ const tdStyle: React.CSSProperties = {
 };
 
 const btnPrimary: React.CSSProperties = {
-  padding: '9px 16px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '9px 16px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -86,7 +86,7 @@ function ExecutionHistory({ ruleId }: { ruleId: string }) {
   if (loading) {
     return (
       <div style={{ padding: '20px', textAlign: 'center' }}>
-        <Loader2 size={18} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={18} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }
@@ -109,7 +109,7 @@ function ExecutionHistory({ ruleId }: { ruleId: string }) {
             key={ex.id || i}
             style={{
               padding: '10px 20px 10px 56px',
-              borderBottom: i < executions.length - 1 ? '1px solid var(--cream-2)' : 'none',
+              borderBottom: i < executions.length - 1 ? '1px solid var(--cream2)' : 'none',
               display: 'flex', alignItems: 'flex-start', gap: '10px',
             }}
           >
@@ -143,7 +143,7 @@ function ExecutionHistory({ ruleId }: { ruleId: string }) {
                 <details style={{ marginTop: '4px' }}>
                   <summary style={{ fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer' }}>Trigger data</summary>
                   <pre style={{
-                    fontSize: '11px', fontFamily: 'var(--mono)', background: 'var(--cream-2)',
+                    fontSize: '11px', fontFamily: 'var(--mono)', background: 'var(--cream2)',
                     padding: '8px', borderRadius: '6px', marginTop: '4px',
                     overflowX: 'auto', maxHeight: '120px',
                   }}>
@@ -296,9 +296,9 @@ export default function Workflows() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(255,107,53,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              <Zap size={18} style={{ color: 'var(--orange)' }} />
+              <Zap size={18} style={{ color: 'var(--purple)' }} />
             </div>
             <h1 style={{ fontSize: '20px', fontWeight: 800, margin: 0 }}>Workflow Rules</h1>
           </div>
@@ -339,16 +339,16 @@ export default function Workflows() {
       {/* Table / Empty */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '64px 0' }}>
-          <Loader2 size={28} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={28} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : rules.length === 0 ? (
         <div style={{ ...cardStyle, padding: '64px 32px', textAlign: 'center' }}>
           <div style={{
             width: '64px', height: '64px', borderRadius: '16px',
-            background: 'rgba(255,107,53,0.1)', display: 'flex', alignItems: 'center',
+            background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center',
             justifyContent: 'center', margin: '0 auto 16px',
           }}>
-            <Activity size={32} style={{ color: 'var(--orange)', opacity: 0.6 }} />
+            <Activity size={32} style={{ color: 'var(--purple)', opacity: 0.6 }} />
           </div>
           <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>No workflow rules yet</h3>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', maxWidth: '360px', margin: '0 auto 24px' }}>
@@ -384,8 +384,8 @@ export default function Workflows() {
                   <React.Fragment key={rule.id}>
                     <tr
                       style={{
-                        borderTop: idx > 0 ? '1px solid var(--cream-2)' : 'none',
-                        background: histOpen ? 'rgba(255,107,53,0.02)' : 'transparent',
+                        borderTop: idx > 0 ? '1px solid var(--cream2)' : 'none',
+                        background: histOpen ? 'rgba(124,58,237,0.02)' : 'transparent',
                         transition: 'background 0.15s',
                       }}
                     >
@@ -394,10 +394,10 @@ export default function Workflows() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div style={{
                             width: '32px', height: '32px', borderRadius: '8px', flexShrink: 0,
-                            background: isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
+                            background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                           }}>
-                            <Activity size={15} style={{ color: isActive ? 'var(--orange)' : 'var(--text-muted)' }} />
+                            <Activity size={15} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
                           </div>
                           <div>
                             <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</div>
@@ -414,7 +414,7 @@ export default function Workflows() {
                       <td style={tdStyle}>
                         <span style={{
                           fontSize: '11px', padding: '3px 8px', borderRadius: '4px',
-                          background: 'var(--cream-2)', color: 'var(--text-secondary)', fontWeight: 600,
+                          background: 'var(--cream2)', color: 'var(--text-secondary)', fontWeight: 600,
                         }}>
                           {getTriggerLabel(rule.trigger_event ?? rule.trigger ?? '')}
                         </span>
@@ -436,7 +436,7 @@ export default function Workflows() {
                           {actions.length > 0 ? actions.slice(0, 2).map((a: any, i: number) => (
                             <span key={i} style={{
                               fontSize: '11px', padding: '2px 8px', borderRadius: '4px',
-                              background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', fontWeight: 600,
+                              background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', fontWeight: 600,
                             }}>
                               {getActionLabel(a.type ?? a.action_type ?? a)}
                             </span>
@@ -479,8 +479,8 @@ export default function Workflows() {
                             title="View execution history"
                             style={{
                               ...btnSecondary,
-                              color: histOpen ? 'var(--orange)' : 'var(--text-secondary)',
-                              borderColor: histOpen ? 'var(--orange)' : 'var(--card-border)',
+                              color: histOpen ? 'var(--purple)' : 'var(--text-secondary)',
+                              borderColor: histOpen ? 'var(--purple)' : 'var(--card-border)',
                             }}
                           >
                             {histOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -510,11 +510,11 @@ export default function Workflows() {
 
                     {/* Execution History (expandable) */}
                     {histOpen && (
-                      <tr style={{ borderTop: '1px solid var(--cream-2)' }}>
+                      <tr style={{ borderTop: '1px solid var(--cream2)' }}>
                         <td colSpan={7} style={{ padding: 0, background: 'var(--cream)' }}>
-                          <div style={{ borderLeft: '3px solid var(--orange)', marginLeft: '20px' }}>
+                          <div style={{ borderLeft: '3px solid var(--purple)', marginLeft: '20px' }}>
                             <div style={{ padding: '8px 20px 4px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <Clock size={13} style={{ color: 'var(--orange)' }} />
+                              <Clock size={13} style={{ color: 'var(--purple)' }} />
                               <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                                 Last 5 Executions
                               </span>

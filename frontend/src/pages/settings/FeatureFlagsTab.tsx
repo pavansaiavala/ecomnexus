@@ -9,7 +9,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -141,7 +141,7 @@ const FeatureFlagsTab = () => {
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : flags.length === 0 ? (
         <div style={{ ...cardStyle, textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
@@ -183,7 +183,7 @@ const FeatureFlagsTab = () => {
                         disabled={isToggling}
                         style={{
                           width: '44px', height: '24px', borderRadius: '12px', padding: '2px',
-                          background: flag.enabled ? 'var(--orange)' : 'var(--text-muted)',
+                          background: flag.enabled ? 'var(--purple)' : 'var(--text-muted)',
                           border: 'none', cursor: isToggling ? 'wait' : 'pointer',
                           opacity: isToggling ? 0.6 : 1, transition: 'background 0.2s',
                         }}

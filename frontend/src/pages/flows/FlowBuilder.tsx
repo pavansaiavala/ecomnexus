@@ -336,7 +336,7 @@ export default function FlowBuilder({ flowId, onBack }: { flowId: string; onBack
         >Test</button>
 
         <button onClick={publish}
-          style={{ padding: '8px 14px', background: 'var(--orange)', color: '#fff',
+          style={{ padding: '8px 14px', background: 'var(--purple)', color: '#fff',
             border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
         >{flow.is_active ? 'Republish' : 'Publish'}</button>
       </div>

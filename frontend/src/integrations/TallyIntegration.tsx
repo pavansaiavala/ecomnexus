@@ -182,7 +182,7 @@ export default function TallyIntegration() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }
@@ -196,7 +196,7 @@ export default function TallyIntegration() {
             width: '40px',
             height: '40px',
             borderRadius: '10px',
-            background: testResult?.success ? 'rgba(34,197,94,0.1)' : 'var(--cream-2)',
+            background: testResult?.success ? 'rgba(34,197,94,0.1)' : 'var(--cream2)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center'
@@ -340,7 +340,7 @@ export default function TallyIntegration() {
             disabled={saving}
             style={{
               padding: '10px 20px',
-              background: 'var(--orange)',
+              background: 'var(--purple)',
               color: '#fff',
               border: 'none',
               borderRadius: '8px',
@@ -362,7 +362,7 @@ export default function TallyIntegration() {
       {/* Export Controls */}
       <div style={{ ...cardStyle }}>
         <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FileText size={18} style={{ color: 'var(--orange)' }} />
+          <FileText size={18} style={{ color: 'var(--purple)' }} />
           Manual Export
         </h3>
 
@@ -440,7 +440,7 @@ export default function TallyIntegration() {
       {/* Sync History */}
       <div style={{ ...cardStyle }}>
         <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Calendar size={18} style={{ color: 'var(--orange)' }} />
+          <Calendar size={18} style={{ color: 'var(--purple)' }} />
           Sync History
         </h3>
 
@@ -460,7 +460,7 @@ export default function TallyIntegration() {
             </thead>
             <tbody>
               {syncLogs.map(log => (
-                <tr key={log.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                <tr key={log.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
                   <td style={{ padding: '10px' }}>
                     {new Date(log.timestamp).toLocaleString()}
                   </td>

@@ -544,7 +544,7 @@ export default function WorkflowsTab() {
                     </button>
                     <div style={{
                       width: '40px', height: '40px', borderRadius: '10px',
-                      background: isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
+                      background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -552,7 +552,7 @@ export default function WorkflowsTab() {
                     <div>
                       <h4 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</h4>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream-2)', borderRadius: '4px' }}>
+                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream2)', borderRadius: '4px' }}>
                           {TRIGGER_EVENTS.find(t => t.value === rule.trigger_event)?.label || rule.trigger_event}
                         </span>
                         <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>

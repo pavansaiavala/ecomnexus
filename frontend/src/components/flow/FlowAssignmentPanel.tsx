@@ -209,7 +209,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
       case 'product': return { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' };
       case 'category': return { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' };
       case 'channel': return { bg: 'rgba(20,184,166,0.1)', color: 'var(--teal)' };
-      case 'default': return { bg: 'rgba(255,107,53,0.1)', color: 'var(--orange)' };
+      case 'default': return { bg: 'rgba(124,58,237,0.1)', color: 'var(--purple)' };
     }
   };
 
@@ -223,7 +223,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
         borderRadius: 'var(--radius)',
         border: '1px solid var(--card-border)'
       }}>
-        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }
@@ -253,7 +253,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
           onClick={() => setShowAddModal(true)}
           style={{
             padding: '8px 14px',
-            background: 'var(--orange)',
+            background: 'var(--purple)',
             color: '#fff',
             border: 'none',
             borderRadius: '8px',
@@ -367,7 +367,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
         <div style={{
           padding: '12px 20px',
           borderTop: '1px solid var(--card-border)',
-          background: 'rgba(255,107,53,0.03)',
+          background: 'rgba(124,58,237,0.03)',
           fontSize: '11px',
           color: 'var(--text-muted)'
         }}>
@@ -432,8 +432,8 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                       }}
                       style={{
                         padding: '12px',
-                        background: selectedType === option.type ? 'rgba(255,107,53,0.1)' : 'var(--cream)',
-                        border: `2px solid ${selectedType === option.type ? 'var(--orange)' : 'var(--card-border)'}`,
+                        background: selectedType === option.type ? 'rgba(124,58,237,0.1)' : 'var(--cream)',
+                        border: `2px solid ${selectedType === option.type ? 'var(--purple)' : 'var(--card-border)'}`,
                         borderRadius: '8px',
                         cursor: 'pointer',
                         textAlign: 'left',
@@ -443,7 +443,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                       }}
                     >
                       <span style={{ 
-                        color: selectedType === option.type ? 'var(--orange)' : 'var(--text-secondary)',
+                        color: selectedType === option.type ? 'var(--purple)' : 'var(--text-secondary)',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
@@ -483,8 +483,8 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                             alignItems: 'center',
                             gap: '10px',
                             padding: '10px 12px',
-                            background: targetId === channel.id ? 'rgba(255,107,53,0.1)' : 'var(--cream)',
-                            border: `1px solid ${targetId === channel.id ? 'var(--orange)' : 'var(--card-border)'}`,
+                            background: targetId === channel.id ? 'rgba(124,58,237,0.1)' : 'var(--cream)',
+                            border: `1px solid ${targetId === channel.id ? 'var(--purple)' : 'var(--card-border)'}`,
                             borderRadius: '8px',
                             cursor: 'pointer'
                           }}
@@ -631,7 +631,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                 disabled={saving || (selectedType !== 'default' && !targetId)}
                 style={{
                   padding: '10px 18px',
-                  background: 'var(--orange)',
+                  background: 'var(--purple)',
                   color: '#fff',
                   border: 'none',
                   borderRadius: '8px',

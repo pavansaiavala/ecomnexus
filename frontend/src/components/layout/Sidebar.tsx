@@ -6,7 +6,7 @@ import {
   Users,
   Truck,
   RotateCcw,
-  IndianRupee,
+  Landmark,
   TicketCheck,
   Brain,
   BarChart3,
@@ -55,7 +55,7 @@ const sections: NavSection[] = [
     items: [
       { id: 'logistics', label: 'Logistics', icon: <Truck className={iconClass} />, module: 'logistics' },
       { id: 'returns', label: 'Returns', icon: <RotateCcw className={iconClass} />, module: 'returns' },
-      { id: 'finance', label: 'Finance', icon: <IndianRupee className={iconClass} />, module: 'finance' },
+      { id: 'finance', label: 'Finance', icon: <Landmark className={iconClass} />, module: 'finance' },
       { id: 'tickets', label: 'Tickets', icon: <TicketCheck className={iconClass} />, module: 'tickets' },
     ],
   },

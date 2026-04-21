@@ -460,7 +460,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
           <div style={sectionCard}>
             <h3 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{
-                width: '20px', height: '20px', borderRadius: '50%', background: 'var(--purple)',
+                width: '20px', height: '20px', borderRadius: '50%', background: 'var(--grad-sun-veggie)',
                 color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex',
                 alignItems: 'center', justifyContent: 'center', flexShrink: 0
               }}>1</span>
@@ -495,7 +495,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                 <span style={{
-                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--purple)',
+                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--grad-sun-veggie)',
                   color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex',
                   alignItems: 'center', justifyContent: 'center', flexShrink: 0
                 }}>2</span>
@@ -538,7 +538,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
                     {idx === 0 && (
                       <span style={{
                         fontSize: '10px', fontWeight: 700, padding: '3px 8px',
-                        background: 'var(--cream-2)', color: 'var(--text-muted)',
+                        background: 'var(--cream2)', color: 'var(--text-muted)',
                         borderRadius: '4px', flexShrink: 0
                       }}>IF</span>
                     )}
@@ -580,7 +580,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                 <span style={{
-                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--purple)',
+                  width: '20px', height: '20px', borderRadius: '50%', background: 'var(--grad-sun-veggie)',
                   color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex',
                   alignItems: 'center', justifyContent: 'center', flexShrink: 0
                 }}>3</span>
@@ -616,11 +616,11 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
                     <div style={{
                       display: 'flex', alignItems: 'center', gap: '10px',
                       padding: '12px 16px', borderBottom: action.type ? '1px solid var(--card-border)' : 'none',
-                      background: 'var(--cream-2)',
+                      background: 'var(--cream2)',
                     }}>
                       <span style={{
                         width: '24px', height: '24px', borderRadius: '50%',
-                        background: action.type ? 'var(--orange)' : 'var(--text-muted)',
+                        background: action.type ? 'var(--purple)' : 'var(--text-muted)',
                         color: '#fff', fontSize: '11px', fontWeight: 700,
                         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                       }}>
@@ -707,7 +707,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
               onClick={handleSubmit}
               disabled={!canSave || saving}
               style={{
-                padding: '10px 20px', background: 'var(--purple)', color: '#fff', border: 'none',
+                padding: '10px 20px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
                 borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: '8px',
                 opacity: canSave ? 1 : 0.5,

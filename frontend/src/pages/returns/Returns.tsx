@@ -59,7 +59,7 @@ const DashboardTab = () => {
           { label: 'Active Returns', value: stats.active, icon: RotateCcw, color: 'var(--blue)' },
           { label: 'Pending QC', value: stats.qcPending, icon: ClipboardCheck, color: 'var(--amber)' },
           { label: 'Refunded (MTD)', value: fmt(stats.refundedValue), icon: IndianRupee, color: 'var(--green)' },
-          { label: 'Pending Approval', value: stats.pendingApproval, icon: AlertTriangle, color: 'var(--orange)' },
+          { label: 'Pending Approval', value: stats.pendingApproval, icon: AlertTriangle, color: 'var(--purple)' },
         ].map((s, i) => (
           <div key={i} style={{ ...cardStyle, padding: '16px 20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: `${s.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -77,7 +77,7 @@ const DashboardTab = () => {
         <div style={{ ...cardStyle, padding: '20px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '16px' }}>Recent Returns</h3>
           {returns.slice(0, 5).map((r: any) => (
-            <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--cream-2)' }}>
+            <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--cream2)' }}>
               <div>
                 <p style={{ fontWeight: 600 }}>{r.rma_number || r.id.slice(0, 8)}</p>
                 <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{r.customer_name || r.customer?.name || 'Unknown'}</p>
@@ -183,7 +183,7 @@ const RequestsTab = () => {
         {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div> : (
           <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
             <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-              <thead style={{ background: 'var(--cream-2)' }}>
+              <thead style={{ background: 'var(--cream2)' }}>
                 <tr>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>RMA ID</th>
                   <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Customer</th>
@@ -196,7 +196,7 @@ const RequestsTab = () => {
               <tbody>
                 {filtered.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>No return requests</td></tr>}
                 {filtered.map((r: any) => (
-                  <tr key={r.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                  <tr key={r.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
                     <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600 }}>{r.rma_number || r.id.slice(0, 8)}</td>
                     <td style={{ padding: '12px 16px', color: 'var(--text-primary)' }}>{r.customer_name || r.customer?.name || '—'}</td>
                     <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>{r.order_number || '—'}</td>
@@ -267,12 +267,12 @@ const QCGradeModal = ({ record, onClose, onSuccess }: { record: any; onClose: ()
 
   const conditionColors: Record<QCCondition, string> = {
     LIKE_NEW: 'var(--green)', GOOD: 'var(--teal)', FAIR: 'var(--amber)',
-    DAMAGED: 'var(--orange)', UNSELLABLE: 'var(--red)',
+    DAMAGED: 'var(--purple)', UNSELLABLE: 'var(--red)',
   };
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ ...cardStyle, padding: '24px', width: '440px', maxWidth: '90vw' }}>
+      <div role="dialog" aria-modal={true} style={{ ...cardStyle, padding: '24px', width: '440px', maxWidth: '90vw' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Grade QC — {record.rma_number || record.id?.slice(0, 8)}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '20px', lineHeight: 1 }}>×</button>
@@ -356,7 +356,7 @@ const RefundModal = ({ record, onClose, onSuccess }: { record: any; onClose: () 
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div style={{ ...cardStyle, padding: '24px', width: '420px', maxWidth: '90vw' }}>
+      <div role="dialog" aria-modal={true} style={{ ...cardStyle, padding: '24px', width: '420px', maxWidth: '90vw' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Process Refund — {record.rma_number || record.id?.slice(0, 8)}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '20px', lineHeight: 1 }}>×</button>
@@ -670,7 +670,7 @@ const RefundsTab = () => {
       {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div> : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
               <tr>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>RMA ID</th>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Customer</th>
@@ -682,7 +682,7 @@ const RefundsTab = () => {
             <tbody>
               {pendingRefunds.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px 0', color: 'var(--text-muted)' }}>No refunds pending</td></tr>}
               {pendingRefunds.map((r: any) => (
-                <tr key={r.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                <tr key={r.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600 }}>{r.rma_number || r.id.slice(0, 8)}</td>
                   <td style={{ padding: '12px 16px', color: 'var(--text-primary)' }}>{r.customer_name || r.customer?.name || '—'}</td>
                   <td style={{ padding: '12px 16px' }}><StatusBadge status={r.status} /></td>
@@ -718,7 +718,7 @@ const PoliciesTab = () => {
           </tr>
         </thead>
         <tbody>
-          {loading && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px' }}><div style={{ width: '20px', height: '20px', border: '2px solid var(--orange)', borderTopColor: 'transparent', borderRadius: '50%' }} className="animate-spin mx-auto" /></td></tr>}
+          {loading && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px' }}><div style={{ width: '20px', height: '20px', border: '2px solid var(--purple)', borderTopColor: 'transparent', borderRadius: '50%' }} className="animate-spin mx-auto" /></td></tr>}
           {!loading && policies.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No return policies configured</td></tr>}
           {!loading && policies.map(p => (
             <tr key={p.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.04)' }}>

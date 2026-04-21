@@ -32,7 +32,7 @@ const inp = {
   border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' as const,
 };
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -75,7 +75,7 @@ const matchStatusColors: Record<MatchStatus, { bg: string; color: string }> = {
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '640px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '640px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -250,7 +250,7 @@ const VendorsTab = () => {
             <tr>{['Vendor', 'KYC Status', 'Category', 'Contact', 'GSTIN', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && filteredVendors.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No vendors found</td></tr>}
             {!loading && filteredVendors.map(v => {
               const kyc = (v.kyc_status || 'PENDING_KYC') as KycStatus;
@@ -537,7 +537,7 @@ const PurchaseOrdersTab = () => {
               onClick={() => setStatusFilter(status)}
               style={{
                 padding: '6px 12px', borderRadius: '6px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-                background: statusFilter === status ? 'var(--orange)' : 'var(--cream2)',
+                background: statusFilter === status ? 'var(--purple)' : 'var(--cream2)',
                 color: statusFilter === status ? '#fff' : 'var(--text-secondary)',
               }}
             >
@@ -557,7 +557,7 @@ const PurchaseOrdersTab = () => {
             <tr>{['PO #', 'Vendor', 'Items', 'Total Amount', 'Status', 'Expected By', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && filteredPOs.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No purchase orders found</td></tr>}
             {!loading && filteredPOs.map(po => {
               const canGrn = ['CONFIRMED', 'PARTIALLY_RECEIVED'].includes(po.status);
@@ -600,7 +600,7 @@ const PurchaseOrdersTab = () => {
                         </>
                       )}
                       {canGrn && (
-                        <button onClick={() => openGrn(po)} style={{ padding: '5px 10px', background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', border: '1px solid rgba(255,107,53,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <button onClick={() => openGrn(po)} style={{ padding: '5px 10px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', border: '1px solid rgba(124,58,237,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Package size={12} /> GRN
                         </button>
                       )}
@@ -755,7 +755,7 @@ const PurchaseOrdersTab = () => {
                 ))}
               </div>
               <div style={{ textAlign: 'right', fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', marginTop: '10px' }}>
-                PO Total: <span style={{ fontFamily: 'var(--mono)', color: 'var(--orange)' }}>{fmt(poTotal)}</span>
+                PO Total: <span style={{ fontFamily: 'var(--mono)', color: 'var(--purple)' }}>{fmt(poTotal)}</span>
               </div>
             </div>
 
@@ -836,7 +836,7 @@ const VendorInvoicesTab = () => {
             onClick={() => setStatusFilter(status)}
             style={{
               padding: '6px 12px', borderRadius: '6px', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-              background: statusFilter === status ? 'var(--orange)' : 'var(--cream2)',
+              background: statusFilter === status ? 'var(--purple)' : 'var(--cream2)',
               color: statusFilter === status ? '#fff' : 'var(--text-secondary)',
             }}
           >
@@ -857,7 +857,7 @@ const VendorInvoicesTab = () => {
             <tr>{['Invoice #', 'Vendor', 'PO #', 'Amount', 'Match Status', 'Discrepancy', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && filteredInvoices.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No vendor invoices found</td></tr>}
             {!loading && filteredInvoices.map(inv => {
               const ms = (inv.match_status || 'PENDING') as MatchStatus;
@@ -986,7 +986,7 @@ const GRNsTab = () => {
             <tr>{['GRN #', 'PO #', 'Vendor', 'Total Items', 'Date', 'Status', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && grns.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>No GRNs recorded</td></tr>}
             {!loading && grns.map(g => (
               <tr key={g.id}>
@@ -1109,7 +1109,7 @@ const ScorecardTab = () => {
     <>
       {/* Vendor Selector */}
       <div style={{ ...cardStyle, padding: '16px 20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-        <BarChart2 size={18} style={{ color: 'var(--orange)', flexShrink: 0 }} />
+        <BarChart2 size={18} style={{ color: 'var(--purple)', flexShrink: 0 }} />
         <div style={{ flex: 1, maxWidth: '360px' }}>
           <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Select Vendor</label>
           {loadingVendors ? (
@@ -1136,7 +1136,7 @@ const ScorecardTab = () => {
 
       {selectedVendorId && loadingScorecard && (
         <div style={{ textAlign: 'center', padding: '48px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       )}
 
@@ -1216,7 +1216,7 @@ export default function Vendors() {
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
             display: 'flex', alignItems: 'center', gap: '6px',
             padding: '10px 18px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-            background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
+            background: activeTab === tab.id ? 'var(--purple)' : 'transparent',
             color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
           }}>
             <span>{tab.icon}</span> {tab.label}

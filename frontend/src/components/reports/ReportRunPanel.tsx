@@ -178,7 +178,7 @@ export default function ReportRunPanel({
               disabled={isRunning}
               style={{
                 padding: '8px 14px',
-                background: isRunning ? 'var(--cream2)' : 'var(--orange)',
+                background: isRunning ? 'var(--cream2)' : 'var(--purple)',
                 color: isRunning ? 'var(--text-muted)' : '#fff',
                 border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
                 cursor: isRunning ? 'not-allowed' : 'pointer',
@@ -195,7 +195,7 @@ export default function ReportRunPanel({
         {(isRunning || status === 'COMPLETED') && (
           <div style={{ height: '4px', background: 'var(--cream2)' }}>
             <div style={{
-              height: '100%', background: status === 'COMPLETED' ? 'var(--green)' : 'var(--orange)',
+              height: '100%', background: status === 'COMPLETED' ? 'var(--green)' : 'var(--purple)',
               width: `${progress}%`,
               transition: 'width 0.4s ease, background 0.3s ease',
             }} />
@@ -217,7 +217,7 @@ export default function ReportRunPanel({
               <button
                 onClick={startRun}
                 style={{
-                  marginTop: '8px', padding: '10px 24px', background: 'var(--orange)',
+                  marginTop: '8px', padding: '10px 24px', background: 'var(--purple)',
                   color: '#fff', border: 'none', borderRadius: '8px',
                   fontSize: '14px', fontWeight: 600, cursor: 'pointer',
                 }}

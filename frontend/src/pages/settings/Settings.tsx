@@ -206,7 +206,7 @@ const WorkflowsTab = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
                       width: '40px', height: '40px', borderRadius: '10px',
-                      background: isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
+                      background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream-2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -596,6 +596,7 @@ const DevelopersTab = () => {
                     </span>
                     <button
                       onClick={() => handleDeleteKey(k.id)}
+                      aria-label="Delete API key"
                       style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
                     >
                       <Trash2 size={16} />
@@ -655,6 +656,7 @@ const DevelopersTab = () => {
                     </button>
                     <button
                       onClick={() => handleDeleteWebhook(w.id)}
+                      aria-label="Delete webhook endpoint"
                       style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
                     >
                       <Trash2 size={16} />
@@ -775,7 +777,7 @@ const ModulesTab = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '600px' }}>
-      <div style={{ ...cardStyle, background: 'rgba(255,107,53,0.05)', borderColor: 'rgba(255,107,53,0.2)' }}>
+      <div style={{ ...cardStyle, background: 'rgba(124,58,237,0.05)', borderColor: 'rgba(124,58,237,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Puzzle size={20} style={{ color: 'var(--purple)' }} />
           <p style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
@@ -806,7 +808,7 @@ const ModulesTab = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
                       width: '36px', height: '36px', borderRadius: '8px',
-                      background: isOn ? 'rgba(255,107,53,0.1)' : 'var(--cream-3)',
+                      background: isOn ? 'rgba(124,58,237,0.1)' : 'var(--cream-3)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Icon size={18} style={{ color: isOn ? 'var(--purple)' : 'var(--text-muted)' }} />

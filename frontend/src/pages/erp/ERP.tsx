@@ -202,7 +202,7 @@ function ERPConnectWizard({ onClose, onConnected }: WizardProps) {
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div style={{
-        background: 'var(--bg-primary)', borderRadius: '14px', width: '520px',
+        background: 'var(--bg)', borderRadius: '14px', width: '520px',
         maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
         border: '1px solid var(--border-light)',
       }}>
@@ -440,8 +440,8 @@ function MappingEditor({ onClose }: MappingEditorProps) {
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div style={{ background: 'var(--bg-primary)', borderRadius: '14px', width: '860px', maxHeight: '88vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', border: '1px solid var(--border-light)' }}>
-        <div style={{ padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', position: 'sticky', top: 0, background: 'var(--bg-primary)', zIndex: 1 }}>
+      <div style={{ background: 'var(--bg)', borderRadius: '14px', width: '860px', maxHeight: '88vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', border: '1px solid var(--border-light)' }}>
+        <div style={{ padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1 }}>
           <div>
             <div style={{ fontSize: '16px', fontWeight: 700 }}>Field Mapping Editor</div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>Changes save automatically on blur</div>

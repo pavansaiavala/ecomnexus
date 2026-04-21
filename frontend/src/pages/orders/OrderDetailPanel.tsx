@@ -19,7 +19,7 @@ interface OrderDetailPanelProps {
 const CHANNEL_COLORS: Record<string, { bg: string; color: string }> = {
   AMAZON:   { bg: 'rgba(245,158,11,0.12)',  color: 'var(--amber)' },
   SHOPIFY:  { bg: 'rgba(34,197,94,0.12)',   color: 'var(--green)' },
-  FLIPKART: { bg: 'rgba(255,107,53,0.12)',  color: 'var(--orange)' },
+  FLIPKART: { bg: 'rgba(124,58,237,0.12)',  color: 'var(--purple)' },
   WEBSITE:  { bg: 'rgba(59,130,246,0.12)',  color: 'var(--blue)' },
   MANUAL:   { bg: 'rgba(148,163,184,0.15)', color: 'var(--text-muted)' },
 };
@@ -29,7 +29,7 @@ const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   PENDING:          { bg: 'rgba(245,158,11,0.1)',  color: 'var(--amber)' },
   PENDING_PAYMENT:  { bg: 'rgba(245,158,11,0.1)',  color: 'var(--amber)' },
   CONFIRMED:        { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
-  PROCESSING:       { bg: 'rgba(255,107,53,0.1)',  color: 'var(--orange)' },
+  PROCESSING:       { bg: 'rgba(124,58,237,0.1)',  color: 'var(--purple)' },
   PACKED:           { bg: 'rgba(20,184,166,0.1)',  color: 'var(--teal)' },
   READY_FOR_PICKUP: { bg: 'rgba(20,184,166,0.1)',  color: 'var(--teal)' },
   IN_LOGISTICS:     { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
@@ -361,7 +361,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
-              <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, fontSize: '15px', color: 'var(--orange)' }}>
+              <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, fontSize: '15px', color: 'var(--purple)' }}>
                 {order.order_number}
               </span>
               {/* Channel badge */}
@@ -416,8 +416,8 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
                       <div style={{
                         width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0,
-                        background: done ? 'var(--green)' : active ? 'var(--orange)' : 'var(--cream2)',
-                        border: `2px solid ${done ? 'var(--green)' : active ? 'var(--orange)' : 'var(--cream3)'}`,
+                        background: done ? 'var(--green)' : active ? 'var(--purple)' : 'var(--cream2)',
+                        border: `2px solid ${done ? 'var(--green)' : active ? 'var(--purple)' : 'var(--cream3)'}`,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                       }}>
                         {done && (
@@ -428,7 +428,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                       </div>
                       <span style={{
                         fontSize: '8px', fontWeight: active ? 700 : 500,
-                        color: active ? 'var(--orange)' : done ? 'var(--green)' : 'var(--text-muted)',
+                        color: active ? 'var(--purple)' : done ? 'var(--green)' : 'var(--text-muted)',
                         whiteSpace: 'nowrap', textAlign: 'center', maxWidth: '50px', lineHeight: 1.2,
                       }}>
                         {step.replace(/_/g, ' ')}
@@ -540,7 +540,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                       disabled={!selectedNewFlow || reassigning}
                       style={{
                         flex: 1, padding: '9px',
-                        background: 'var(--orange)', color: '#fff',
+                        background: 'var(--purple)', color: '#fff',
                         border: 'none', borderRadius: '7px',
                         fontWeight: 600, fontSize: '12px',
                         cursor: selectedNewFlow && !reassigning ? 'pointer' : 'not-allowed',
@@ -691,7 +691,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
               ))}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '15px', borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '8px', marginTop: '2px' }}>
                 <span>Grand Total</span>
-                <span style={{ color: 'var(--orange)' }}>{formatCurrency(order.grand_total || 0)}</span>
+                <span style={{ color: 'var(--purple)' }}>{formatCurrency(order.grand_total || 0)}</span>
               </div>
             </div>
           </div>
@@ -871,7 +871,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                 onClick={handleAddNote}
                 disabled={!note.trim() || addingNote}
                 style={{
-                  padding: '8px 18px', background: 'var(--orange)', color: '#fff',
+                  padding: '8px 18px', background: 'var(--purple)', color: '#fff',
                   border: 'none', borderRadius: '7px', fontSize: '12px', fontWeight: 600,
                   cursor: note.trim() ? 'pointer' : 'not-allowed', opacity: note.trim() ? 1 : 0.5,
                   display: 'flex', alignItems: 'center', gap: '6px',

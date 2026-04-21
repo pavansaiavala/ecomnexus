@@ -233,7 +233,7 @@ export default function WhatsAppIntegration() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }
@@ -268,7 +268,7 @@ export default function WhatsAppIntegration() {
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                 {provider.features.slice(0, 2).map(f => (
-                  <span key={f} style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream-2)', borderRadius: '4px' }}>
+                  <span key={f} style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--cream2)', borderRadius: '4px' }}>
                     {f}
                   </span>
                 ))}
@@ -281,7 +281,7 @@ export default function WhatsAppIntegration() {
       {/* Configuration */}
       <div style={{ ...cardStyle }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-          <Key size={20} style={{ color: 'var(--orange)' }} />
+          <Key size={20} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>API Configuration</h3>
         </div>
 
@@ -422,7 +422,7 @@ export default function WhatsAppIntegration() {
           </code>
           <button
             onClick={copyWebhookUrl}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--orange)' }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--purple)' }}
           >
             <Copy size={16} />
           </button>
@@ -491,7 +491,7 @@ export default function WhatsAppIntegration() {
                         fontSize: '10px',
                         padding: '2px 6px',
                         borderRadius: '4px',
-                        background: template.status === 'APPROVED' ? 'rgba(34,197,94,0.1)' : 'var(--cream-2)',
+                        background: template.status === 'APPROVED' ? 'rgba(34,197,94,0.1)' : 'var(--cream2)',
                         color: template.status === 'APPROVED' ? 'var(--green)' : 'var(--text-muted)'
                       }}>
                         {template.status}
@@ -500,7 +500,7 @@ export default function WhatsAppIntegration() {
                         fontSize: '10px',
                         padding: '2px 6px',
                         borderRadius: '4px',
-                        background: 'var(--cream-2)',
+                        background: 'var(--cream2)',
                         color: 'var(--text-muted)'
                       }}>
                         {template.category}
@@ -559,7 +559,7 @@ export default function WhatsAppIntegration() {
                         <span key={v} style={{
                           fontSize: '11px',
                           padding: '3px 8px',
-                          background: 'var(--cream-2)',
+                          background: 'var(--cream2)',
                           borderRadius: '4px',
                           fontFamily: 'var(--mono)'
                         }}>

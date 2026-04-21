@@ -51,7 +51,7 @@ export default function PasswordChange({
             style={{ padding: '10px 16px', background: '#fff', border: '1px solid var(--cream3)',
               borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
           <button onClick={submit} disabled={saving}
-            style={{ padding: '10px 18px', background: 'var(--orange)', color: '#fff',
+            style={{ padding: '10px 18px', background: 'var(--purple)', color: '#fff',
               border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600,
               cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1 }}
           >{saving ? 'Saving...' : 'Change Password'}</button>

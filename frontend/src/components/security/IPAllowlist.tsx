@@ -97,7 +97,7 @@ export default function IPAllowlist() {
         </div>
         <button onClick={toggleEnabled}
           style={{ padding: '8px 14px',
-            background: config.enabled ? '#fff' : 'var(--orange)',
+            background: config.enabled ? '#fff' : 'var(--purple)',
             color: config.enabled ? 'var(--red)' : '#fff',
             border: config.enabled ? '1px solid var(--red)' : 'none',
             borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
@@ -126,7 +126,7 @@ export default function IPAllowlist() {
             fontSize: '12px', outline: 'none' }}
         />
         <button onClick={addEntry}
-          style={{ padding: '8px 16px', background: 'var(--orange)', color: '#fff',
+          style={{ padding: '8px 16px', background: 'var(--purple)', color: '#fff',
             border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
         >+ Add</button>
       </div>

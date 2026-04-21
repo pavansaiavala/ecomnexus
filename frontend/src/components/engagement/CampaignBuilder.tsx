@@ -129,7 +129,7 @@ const label12: React.CSSProperties = {
 
 const stepDot = (active: boolean, done: boolean): React.CSSProperties => ({
   width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0,
-  background: done ? 'var(--green)' : active ? 'var(--orange)' : 'var(--cream2)',
+  background: done ? 'var(--green)' : active ? 'var(--purple)' : 'var(--cream2)',
   color: done || active ? '#fff' : 'var(--text-muted)',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
   fontSize: '12px', fontWeight: 700,
@@ -144,6 +144,14 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
   const [name, setName]       = useState('');
   const [channel, setChannel] = useState<Channel>('EMAIL');
   const [subject, setSubject] = useState('');
+
+  // A/B Test
+  const [abEnabled, setAbEnabled]           = useState(false);
+  const [abSubjectA, setAbSubjectA]         = useState('');
+  const [abSubjectB, setAbSubjectB]         = useState('');
+  const [abSplitPct, setAbSplitPct]         = useState(20);
+  const [abWinnerMetric, setAbWinnerMetric] = useState<'OPEN_RATE' | 'CLICK_RATE' | 'CONVERSION'>('OPEN_RATE');
+  const [abSendAfter, setAbSendAfter]       = useState(24);
 
   // Step 2
   const [segmentId, setSegmentId]         = useState<SegmentId>('all_customers');
@@ -206,6 +214,15 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
         segment: segmentId,
         segment_params: segmentParams,
         scheduled_at: scheduleMode === 'later' && scheduledAt ? scheduledAt : null,
+        ...(abEnabled ? {
+          ab_test: {
+            subject_a: abSubjectA,
+            subject_b: abSubjectB,
+            split_percent: abSplitPct,
+            winner_metric: abWinnerMetric,
+            send_winner_after_hours: abSendAfter,
+          },
+        } : {}),
       });
       success(scheduleMode === 'later' ? 'Campaign scheduled!' : 'Campaign sent!');
       onCreated();
@@ -388,6 +405,114 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                   />
                 </div>
               )}
+
+              {/* A/B Test Section */}
+              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: '16px' }}>
+                {/* Toggle row */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: abEnabled ? '16px' : 0 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '13px' }}>Enable A/B Test</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      Split your audience and auto-send the winning variant
+                    </div>
+                  </div>
+                  <label style={{ position: 'relative', display: 'inline-block', width: '40px', height: '22px', cursor: 'pointer', flexShrink: 0 }}>
+                    <input
+                      type="checkbox"
+                      checked={abEnabled}
+                      onChange={e => setAbEnabled(e.target.checked)}
+                      style={{ opacity: 0, width: 0, height: 0, position: 'absolute' }}
+                    />
+                    <span style={{
+                      position: 'absolute', inset: 0, borderRadius: '11px',
+                      background: abEnabled ? 'var(--purple)' : 'var(--cream3, #d1d5db)',
+                      transition: 'background 0.2s',
+                    }}>
+                      <span style={{
+                        position: 'absolute', top: '3px',
+                        left: abEnabled ? '20px' : '3px',
+                        width: '16px', height: '16px', borderRadius: '50%',
+                        background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                        transition: 'left 0.2s',
+                      }} />
+                    </span>
+                  </label>
+                </div>
+
+                {abEnabled && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '14px', background: 'rgba(124,58,237,0.04)', borderRadius: '10px', border: '1px solid rgba(124,58,237,0.15)' }}>
+                    {/* Subject A & B — only for EMAIL */}
+                    {channel === 'EMAIL' && (
+                      <>
+                        <div>
+                          <label style={label12}>Variant A Subject</label>
+                          <input
+                            type="text"
+                            value={abSubjectA}
+                            onChange={e => setAbSubjectA(e.target.value)}
+                            style={inp}
+                            placeholder="Don't miss our exclusive offer!"
+                          />
+                        </div>
+                        <div>
+                          <label style={label12}>Variant B Subject</label>
+                          <input
+                            type="text"
+                            value={abSubjectB}
+                            onChange={e => setAbSubjectB(e.target.value)}
+                            style={inp}
+                            placeholder="Your special deal is waiting 🎁"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                      {/* Split % */}
+                      <div>
+                        <label style={label12}>Split % (Variant B)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={abSplitPct}
+                          onChange={e => setAbSplitPct(Math.min(50, Math.max(1, Number(e.target.value))))}
+                          style={inp}
+                        />
+                        <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                          1–50% of audience gets Variant B
+                        </p>
+                      </div>
+
+                      {/* Auto-send after */}
+                      <div>
+                        <label style={label12}>Auto-send Winner After (hrs)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={abSendAfter}
+                          onChange={e => setAbSendAfter(Math.max(1, Number(e.target.value)))}
+                          style={inp}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Winner metric */}
+                    <div>
+                      <label style={label12}>Winner Metric</label>
+                      <select
+                        value={abWinnerMetric}
+                        onChange={e => setAbWinnerMetric(e.target.value as typeof abWinnerMetric)}
+                        style={inp}
+                      >
+                        <option value="OPEN_RATE">Open Rate</option>
+                        <option value="CLICK_RATE">Click Rate</option>
+                        <option value="CONVERSION">Conversion</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -400,9 +525,9 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
                   <Users size={12} style={{ color: 'var(--text-muted)' }} />
                   {loadingReach ? (
-                    <Loader2 size={12} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                    <Loader2 size={12} className="animate-spin" style={{ color: 'var(--purple)' }} />
                   ) : reachCount != null ? (
-                    <span style={{ fontWeight: 700, color: 'var(--orange)' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--purple)' }}>
                       ~{reachCount.toLocaleString('en-IN')} recipients
                     </span>
                   ) : (
@@ -428,19 +553,19 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                       style={{
                         display: 'flex', alignItems: 'center', gap: '12px',
                         padding: '10px 12px', borderRadius: '8px', textAlign: 'left', cursor: 'pointer',
-                        border: `2px solid ${selected ? 'var(--orange)' : 'var(--card-border)'}`,
-                        background: selected ? 'rgba(255,107,53,0.05)' : 'var(--card-bg)',
+                        border: `2px solid ${selected ? 'var(--purple)' : 'var(--card-border)'}`,
+                        background: selected ? 'rgba(124,58,237,0.05)' : 'var(--card-bg)',
                         transition: 'all 0.15s',
                       }}
                     >
-                      <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: selected ? 'var(--orange)' : 'var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: selected ? 'var(--purple)' : 'var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <Icon size={16} style={{ color: selected ? '#fff' : 'var(--text-muted)' }} />
                       </div>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 600, fontSize: '13px' }}>{seg.label}</div>
                         <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{seg.description}</div>
                       </div>
-                      {selected && <Check size={14} style={{ color: 'var(--orange)', flexShrink: 0 }} />}
+                      {selected && <Check size={14} style={{ color: 'var(--purple)', flexShrink: 0 }} />}
                     </button>
                   );
                 })}
@@ -470,13 +595,13 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                         style={{
                           display: 'flex', alignItems: 'center', gap: '8px',
                           padding: '9px 12px', borderRadius: '7px', textAlign: 'left', cursor: 'pointer',
-                          border: `2px solid ${sel ? 'var(--orange)' : 'var(--card-border)'}`,
-                          background: sel ? 'rgba(255,107,53,0.05)' : 'var(--card-bg)',
+                          border: `2px solid ${sel ? 'var(--purple)' : 'var(--card-border)'}`,
+                          background: sel ? 'rgba(124,58,237,0.05)' : 'var(--card-bg)',
                         }}
                       >
-                        <FileText size={13} style={{ color: sel ? 'var(--orange)' : 'var(--text-muted)', flexShrink: 0 }} />
-                        <span style={{ fontWeight: 600, fontSize: '12px', color: sel ? 'var(--orange)' : 'var(--text-primary)' }}>{tpl.name}</span>
-                        {sel && <Check size={12} style={{ color: 'var(--orange)', marginLeft: 'auto' }} />}
+                        <FileText size={13} style={{ color: sel ? 'var(--purple)' : 'var(--text-muted)', flexShrink: 0 }} />
+                        <span style={{ fontWeight: 600, fontSize: '12px', color: sel ? 'var(--purple)' : 'var(--text-primary)' }}>{tpl.name}</span>
+                        {sel && <Check size={12} style={{ color: 'var(--purple)', marginLeft: 'auto' }} />}
                       </button>
                     );
                   })}
@@ -532,9 +657,9 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                       onClick={() => setScheduleMode(mode)}
                       style={{
                         flex: 1, padding: '9px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '13px',
-                        border: `2px solid ${scheduleMode === mode ? 'var(--orange)' : 'var(--card-border)'}`,
-                        background: scheduleMode === mode ? 'rgba(255,107,53,0.07)' : 'var(--card-bg)',
-                        color: scheduleMode === mode ? 'var(--orange)' : 'var(--text-secondary)',
+                        border: `2px solid ${scheduleMode === mode ? 'var(--purple)' : 'var(--card-border)'}`,
+                        background: scheduleMode === mode ? 'rgba(124,58,237,0.07)' : 'var(--card-bg)',
+                        color: scheduleMode === mode ? 'var(--purple)' : 'var(--text-secondary)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
                       }}
                     >
@@ -576,7 +701,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
               disabled={step === 1 && !name.trim()}
               style={{
                 padding: '10px 20px', borderRadius: '8px', border: 'none',
-                background: 'var(--orange)', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+                background: 'var(--purple)', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
                 opacity: step === 1 && !name.trim() ? 0.5 : 1,
                 display: 'flex', alignItems: 'center', gap: '6px',
               }}
@@ -589,7 +714,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
               disabled={saving || !name.trim() || (scheduleMode === 'later' && !scheduledAt)}
               style={{
                 padding: '10px 20px', borderRadius: '8px', border: 'none',
-                background: 'var(--orange)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer',
+                background: 'var(--purple)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer',
                 opacity: saving || !name.trim() ? 0.5 : 1,
                 display: 'flex', alignItems: 'center', gap: '7px',
               }}

@@ -23,9 +23,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const baseStyles = 'inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
     
     const variants = {
-      primary: 'bg-[var(--orange)] text-white hover:bg-[var(--orange-hover)] focus:ring-[var(--orange)] shadow-sm',
-      secondary: 'bg-white text-[var(--text-primary)] border border-[var(--cream-3)] hover:border-[var(--text-muted)] hover:bg-[var(--cream)] focus:ring-[var(--orange)]',
-      ghost: 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--cream-2)] hover:text-[var(--text-primary)] focus:ring-[var(--orange)]',
+      primary: 'bg-[var(--purple)] text-white hover:bg-[var(--orange-hover)] focus:ring-[var(--purple)] shadow-sm',
+      secondary: 'bg-white text-[var(--text-primary)] border border-[var(--cream3)] hover:border-[var(--text-muted)] hover:bg-[var(--cream)] focus:ring-[var(--purple)]',
+      ghost: 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--cream2)] hover:text-[var(--text-primary)] focus:ring-[var(--purple)]',
       danger: 'bg-[var(--red)] text-white hover:bg-red-600 focus:ring-[var(--red)] shadow-sm',
     };
     

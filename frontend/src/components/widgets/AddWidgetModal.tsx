@@ -119,7 +119,7 @@ export default function AddWidgetModal({
             <div>
               <button 
                 onClick={() => setSelectedType(null)}
-                style={{ fontSize: '12px', color: 'var(--orange)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '16px' }}
+                style={{ fontSize: '12px', color: 'var(--purple)', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '16px' }}
               >← Back to widget types</button>
 
               {(selectedType === 'kpi' || selectedType === 'chart') && (
@@ -182,7 +182,7 @@ export default function AddWidgetModal({
           }}>Cancel</button>
           {selectedType && (
             <button onClick={handleAdd} style={{
-              padding: '9px 20px', background: 'var(--orange)', color: '#fff',
+              padding: '9px 20px', background: 'var(--purple)', color: '#fff',
               border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer'
             }}>Add Widget</button>
           )}

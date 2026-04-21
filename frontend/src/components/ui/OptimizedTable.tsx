@@ -144,7 +144,7 @@ export function OptimizedTable({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                   {col.title}
                   {col.sortable && sortColumn === col.key && (
-                    <span style={{ color: 'var(--orange)' }}>
+                    <span style={{ color: 'var(--purple)' }}>
                       {sortDirection === 'asc' ? '↑' : '↓'}
                     </span>
                   )}

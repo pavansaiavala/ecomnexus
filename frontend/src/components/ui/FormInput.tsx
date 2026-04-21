@@ -72,8 +72,8 @@ export const FormInput: React.FC<FormInputProps> = ({
           }}
           onFocus={(e) => {
             if (!hasError && !showValid) {
-              e.currentTarget.style.borderColor = 'var(--orange)';
-              e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
+              e.currentTarget.style.borderColor = 'var(--purple)';
+              e.currentTarget.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)';
             }
             props.onFocus?.(e);
           }}
@@ -267,8 +267,8 @@ export const FormTextarea: React.FC<FormTextareaProps> = ({
         }}
         onFocus={(e) => {
           if (!hasError) {
-            e.currentTarget.style.borderColor = 'var(--orange)';
-            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
+            e.currentTarget.style.borderColor = 'var(--purple)';
+            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)';
           }
           props.onFocus?.(e);
         }}
@@ -356,8 +356,8 @@ export const FormSelect: React.FC<FormSelectProps> = ({
         }}
         onFocus={(e) => {
           if (!hasError) {
-            e.currentTarget.style.borderColor = 'var(--orange)';
-            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(255,107,53,0.1)';
+            e.currentTarget.style.borderColor = 'var(--purple)';
+            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)';
           }
           props.onFocus?.(e);
         }}

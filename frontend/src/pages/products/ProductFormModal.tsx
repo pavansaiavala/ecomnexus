@@ -395,8 +395,8 @@ export default function ProductFormModal({
                 fontWeight: 600,
                 border: 'none',
                 background: activeTab === tab.id ? '#fff' : 'transparent',
-                color: activeTab === tab.id ? 'var(--orange)' : 'var(--text-secondary)',
-                borderBottom: activeTab === tab.id ? '2px solid var(--orange)' : '2px solid transparent',
+                color: activeTab === tab.id ? 'var(--purple)' : 'var(--text-secondary)',
+                borderBottom: activeTab === tab.id ? '2px solid var(--purple)' : '2px solid transparent',
                 cursor: 'pointer',
               }}
             >
@@ -468,7 +468,7 @@ export default function ProductFormModal({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <label style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>Product Variants</label>
-                <button type="button" onClick={addVariant} style={{ padding: '6px 12px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button type="button" onClick={addVariant} style={{ padding: '6px 12px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <Plus size={14} /> Add Variant
                 </button>
               </div>
@@ -516,7 +516,7 @@ export default function ProductFormModal({
                       <button type="button" onClick={addAttribute} style={{ padding: '6px 12px', background: 'var(--cream2)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <Plus size={12} /> Add Attribute
                       </button>
-                      <button type="button" onClick={generateCombinations} style={{ padding: '6px 14px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <button type="button" onClick={generateCombinations} style={{ padding: '6px 14px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <RefreshCw size={12} /> Generate Combinations
                       </button>
                     </div>
@@ -662,7 +662,7 @@ export default function ProductFormModal({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                 <label style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>Product Images</label>
-                <label style={{ padding: '6px 12px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <label style={{ padding: '6px 12px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <Upload size={14} /> Upload
                   <input type="file" accept="image/*" onChange={handleProductImageUpload} style={{ display: 'none' }} />
                 </label>
@@ -670,7 +670,7 @@ export default function ProductFormModal({
 
               {imagesLoading ? (
                 <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-                  <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                  <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
                 </div>
               ) : productImages.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
@@ -679,10 +679,10 @@ export default function ProductFormModal({
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
                   {productImages.map((img) => (
-                    <div key={img.id} style={{ position: 'relative', borderRadius: '8px', overflow: 'hidden', border: img.is_primary ? '2px solid var(--orange)' : '1px solid var(--card-border)' }}>
+                    <div key={img.id} style={{ position: 'relative', borderRadius: '8px', overflow: 'hidden', border: img.is_primary ? '2px solid var(--purple)' : '1px solid var(--card-border)' }}>
                       <img src={img.image_url || img.url} alt="" style={{ width: '100%', height: '120px', objectFit: 'cover' }} />
                       {img.is_primary && (
-                        <span style={{ position: 'absolute', top: '4px', left: '4px', background: 'var(--orange)', color: '#fff', fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px' }}>
+                        <span style={{ position: 'absolute', top: '4px', left: '4px', background: 'var(--purple)', color: '#fff', fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px' }}>
                           PRIMARY
                         </span>
                       )}
@@ -717,7 +717,7 @@ export default function ProductFormModal({
           <button
             onClick={handleSubmit}
             disabled={saving}
-            style={{ flex: 1, padding: '11px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '14px', cursor: saving ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+            style={{ flex: 1, padding: '11px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '14px', cursor: saving ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
             {saving ? 'Saving…' : product ? 'Update Product' : 'Create Product'}

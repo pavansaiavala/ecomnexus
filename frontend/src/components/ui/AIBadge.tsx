@@ -29,7 +29,7 @@ export default function AIBadge({
   const getColorForScore = (s: number): { bg: string; color: string; border: string } => {
     if (s >= 80) return { bg: 'rgba(34,197,94,0.12)', color: 'var(--green)', border: 'rgba(34,197,94,0.3)' };
     if (s >= 60) return { bg: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: 'rgba(245,158,11,0.3)' };
-    if (s >= 40) return { bg: 'rgba(255,107,53,0.12)', color: 'var(--orange)', border: 'rgba(255,107,53,0.3)' };
+    if (s >= 40) return { bg: 'rgba(124,58,237,0.12)', color: 'var(--purple)', border: 'rgba(124,58,237,0.3)' };
     return { bg: 'rgba(239,68,68,0.12)', color: 'var(--red)', border: 'rgba(239,68,68,0.3)' };
   };
 
@@ -38,7 +38,7 @@ export default function AIBadge({
       case 'A': return { bg: 'rgba(34,197,94,0.12)', color: 'var(--green)', border: 'rgba(34,197,94,0.3)' };
       case 'B': return { bg: 'rgba(59,130,246,0.12)', color: 'var(--blue)', border: 'rgba(59,130,246,0.3)' };
       case 'C': return { bg: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: 'rgba(245,158,11,0.3)' };
-      case 'D': return { bg: 'rgba(255,107,53,0.12)', color: 'var(--orange)', border: 'rgba(255,107,53,0.3)' };
+      case 'D': return { bg: 'rgba(124,58,237,0.12)', color: 'var(--purple)', border: 'rgba(124,58,237,0.3)' };
       case 'F': return { bg: 'rgba(239,68,68,0.12)', color: 'var(--red)', border: 'rgba(239,68,68,0.3)' };
       default: return { bg: 'var(--cream2)', color: 'var(--text-muted)', border: 'var(--cream3)' };
     }

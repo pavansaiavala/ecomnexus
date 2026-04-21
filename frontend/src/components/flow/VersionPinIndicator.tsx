@@ -43,14 +43,14 @@ export default function VersionPinIndicator({
           gap: '6px',
           padding: '4px 10px',
           background: isPinned 
-            ? 'rgba(255,107,53,0.1)' 
+            ? 'rgba(124,58,237,0.1)' 
             : 'var(--cream2)',
-          border: `1px solid ${isPinned ? 'var(--orange)' : 'var(--cream3)'}`,
+          border: `1px solid ${isPinned ? 'var(--purple)' : 'var(--cream3)'}`,
           borderRadius: '6px',
           cursor: 'pointer',
           fontSize: '11px',
           fontFamily: 'var(--mono)',
-          color: isPinned ? 'var(--orange)' : 'var(--text-muted)'
+          color: isPinned ? 'var(--purple)' : 'var(--text-muted)'
         }}
       >
         <Pin size={12} fill={isPinned ? 'currentColor' : 'none'} />
@@ -92,7 +92,7 @@ export default function VersionPinIndicator({
                 gap: '8px',
                 marginBottom: '4px'
               }}>
-                <History size={16} style={{ color: 'var(--orange)' }} />
+                <History size={16} style={{ color: 'var(--purple)' }} />
                 <span style={{ fontSize: '14px', fontWeight: 600 }}>{flowName}</span>
               </div>
               <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>
@@ -128,7 +128,7 @@ export default function VersionPinIndicator({
                         padding: '14px 20px',
                         borderBottom: '1px solid var(--card-border)',
                         cursor: 'pointer',
-                        background: isSelected ? 'rgba(255,107,53,0.05)' : 'transparent'
+                        background: isSelected ? 'rgba(124,58,237,0.05)' : 'transparent'
                       }}
                     >
                       <div style={{
@@ -142,7 +142,7 @@ export default function VersionPinIndicator({
                             fontFamily: 'var(--mono)', 
                             fontSize: '13px',
                             fontWeight: 600,
-                            color: isPinnedTo ? 'var(--orange)' : 'var(--text-primary)'
+                            color: isPinnedTo ? 'var(--purple)' : 'var(--text-primary)'
                           }}>
                             v{version.version}
                           </span>
@@ -162,7 +162,7 @@ export default function VersionPinIndicator({
                             <span style={{
                               fontSize: '9px',
                               padding: '2px 6px',
-                              background: 'var(--orange)',
+                              background: 'var(--purple)',
                               color: '#fff',
                               borderRadius: '4px',
                               fontWeight: 600
@@ -237,7 +237,7 @@ export default function VersionPinIndicator({
                   style={{
                     flex: 1,
                     padding: '10px',
-                    background: selectedVersion === currentVersion ? 'var(--cream2)' : 'var(--orange)',
+                    background: selectedVersion === currentVersion ? 'var(--cream2)' : 'var(--purple)',
                     color: selectedVersion === currentVersion ? 'var(--text-muted)' : '#fff',
                     border: 'none',
                     borderRadius: '8px',
@@ -291,11 +291,11 @@ export function CompactVersionPin({ version, isPinned, flowName }: CompactVersio
         alignItems: 'center',
         gap: '4px',
         padding: '2px 8px',
-        background: isPinned ? 'rgba(255,107,53,0.1)' : 'var(--cream2)',
+        background: isPinned ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
         borderRadius: '4px',
         fontSize: '10px',
         fontFamily: 'var(--mono)',
-        color: isPinned ? 'var(--orange)' : 'var(--text-muted)'
+        color: isPinned ? 'var(--purple)' : 'var(--text-muted)'
       }}
     >
       {isPinned && <Pin size={10} fill="currentColor" />}

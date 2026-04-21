@@ -59,7 +59,7 @@ const INPUT: React.CSSProperties = {
   border: '1px solid var(--border-light)',
   borderRadius: '8px',
   fontSize: '14px',
-  background: 'var(--bg-primary)',
+  background: 'var(--bg)',
   color: 'var(--text-primary)',
   boxSizing: 'border-box',
 };

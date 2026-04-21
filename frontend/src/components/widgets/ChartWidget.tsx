@@ -60,7 +60,7 @@ export default function ChartWidget({ config }: { config: any }) {
                 formatter={(value: any) => [formatValue(Number(value)), 'Value']}
                 contentStyle={{ fontSize: '12px', borderRadius: '6px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}
               />
-              <Bar dataKey="value" fill="var(--orange)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="value" fill="var(--purple)" radius={[4, 4, 0, 0]} />
             </BarChart>
           ) : (
             <LineChart data={data}>
@@ -74,9 +74,9 @@ export default function ChartWidget({ config }: { config: any }) {
               <Line 
                 type="monotone" 
                 dataKey="value" 
-                stroke="var(--orange)" 
+                stroke="var(--purple)" 
                 strokeWidth={2}
-                dot={{ fill: 'var(--orange)', strokeWidth: 0, r: 3 }}
+                dot={{ fill: 'var(--purple)', strokeWidth: 0, r: 3 }}
                 activeDot={{ r: 5 }}
               />
             </LineChart>

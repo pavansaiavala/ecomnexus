@@ -21,7 +21,7 @@ export const PageLoader: React.FC<PageLoaderProps> = ({
         width: '48px',
         height: '48px',
         border: '3px solid var(--cream3)',
-        borderTopColor: 'var(--orange)',
+        borderTopColor: 'var(--purple)',
         borderRadius: '50%',
         animation: 'spin 1s linear infinite',
       }} />
@@ -78,7 +78,7 @@ export const SectionLoader: React.FC = () => (
       width: '32px',
       height: '32px',
       border: '2px solid var(--cream3)',
-      borderTopColor: 'var(--orange)',
+      borderTopColor: 'var(--purple)',
       borderRadius: '50%',
       animation: 'spin 1s linear infinite',
     }} />

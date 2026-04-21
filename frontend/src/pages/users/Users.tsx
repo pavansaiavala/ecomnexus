@@ -190,7 +190,7 @@ export default function UserManagement() {
         ].map((s, i) => (
           <div key={i} style={{ ...cardStyle, padding: '16px 20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(255,107,53,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <s.icon size={18} style={{ color: 'var(--purple)' }} />
               </div>
               <div>
@@ -219,7 +219,7 @@ export default function UserManagement() {
             onClick={() => setRoleFilter('ALL')} 
             style={{
               padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
-              background: roleFilter === 'ALL' ? 'var(--grad-sun-veggie)' : 'var(--cream-2)',
+              background: roleFilter === 'ALL' ? 'var(--grad-sun-veggie)' : 'var(--cream2)',
               color: roleFilter === 'ALL' ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}
           >All</button>
@@ -229,7 +229,7 @@ export default function UserManagement() {
               onClick={() => setRoleFilter(roleFilter === r.value ? 'ALL' : r.value)}
               style={{
                 padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
-                background: roleFilter === r.value ? r.color : 'var(--cream-2)',
+                background: roleFilter === r.value ? r.color : 'var(--cream2)',
                 color: roleFilter === r.value ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
               }}
             >{r.label}</button>
@@ -257,7 +257,7 @@ export default function UserManagement() {
           </div>
         ) : (
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
-            <thead style={{ background: 'var(--cream-2)' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
               <tr>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>User</th>
                 <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Role</th>
@@ -272,12 +272,12 @@ export default function UserManagement() {
                 const roleMeta = getRoleMeta(u.role);
                 const initials = ((u.first_name?.[0] || '') + (u.last_name?.[0] || u.email[0])).toUpperCase();
                 return (
-                  <tr key={u.id} style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                  <tr key={u.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
                     <td style={{ padding: '12px 16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <div style={{ 
                           width: '36px', height: '36px', borderRadius: '50%', 
-                          background: u.isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
+                          background: u.isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           fontSize: '13px', fontWeight: 700, color: u.isActive ? 'var(--purple)' : 'var(--text-muted)'
                         }}>{initials}</div>
@@ -298,7 +298,7 @@ export default function UserManagement() {
                     <td style={{ padding: '12px 16px', textAlign: 'center' }}>
                       <span style={{ 
                         fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
-                        background: u.isActive ? 'rgba(34,197,94,0.1)' : 'var(--cream-2)', 
+                        background: u.isActive ? 'rgba(34,197,94,0.1)' : 'var(--cream2)', 
                         color: u.isActive ? 'var(--green)' : 'var(--text-muted)',
                         display: 'inline-flex', alignItems: 'center', gap: '4px'
                       }}>
@@ -307,7 +307,7 @@ export default function UserManagement() {
                       </span>
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                      {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : <span style={{ color: 'var(--cream-3)' }}>Never</span>}
+                      {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : <span style={{ color: 'var(--cream3)' }}>Never</span>}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>
                       {u.created_at ? new Date(u.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
@@ -338,14 +338,14 @@ export default function UserManagement() {
 
       {/* Role Permissions Matrix */}
       <div style={cardStyle}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--cream-2)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--cream2)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Shield size={18} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Role Permissions Overview</h3>
         </div>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: 'var(--cream-2)' }}>
+              <tr style={{ background: 'var(--cream2)' }}>
                 <th style={{ padding: '10px 16px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)' }}>Role</th>
                 {['Products', 'Inventory', 'Orders', 'Customers', 'Payments', 'Reports', 'Users', 'Settings'].map(perm => (
                   <th key={perm} style={{ padding: '10px', textAlign: 'center', fontWeight: 600, color: 'var(--text-muted)' }}>{perm}</th>
@@ -365,13 +365,13 @@ export default function UserManagement() {
               ].map(row => {
                 const meta = getRoleMeta(row.role);
                 return (
-                  <tr key={row.role} style={{ borderBottom: '1px solid var(--cream-2)' }}>
+                  <tr key={row.role} style={{ borderBottom: '1px solid var(--cream2)' }}>
                     <td style={{ padding: '10px 16px' }}>
                       <span style={{ fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px', background: `${meta.color}15`, color: meta.color }}>{meta.label}</span>
                     </td>
                     {row.perms.map((has, i) => (
                       <td key={i} style={{ padding: '10px', textAlign: 'center' }}>
-                        {has ? <Check size={14} style={{ color: 'var(--green)', margin: '0 auto' }} /> : <X size={14} style={{ color: 'var(--cream-3)', margin: '0 auto' }} />}
+                        {has ? <Check size={14} style={{ color: 'var(--green)', margin: '0 auto' }} /> : <X size={14} style={{ color: 'var(--cream3)', margin: '0 auto' }} />}
                       </td>
                     ))}
                   </tr>
@@ -385,8 +385,8 @@ export default function UserManagement() {
       {/* Add/Edit Modal */}
       {showModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 100 }}>
-          <div style={{ background: 'var(--card-bg)', borderRadius: '16px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflow: 'auto' }}>
-            <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--cream-2)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--card-bg)', borderRadius: '16px', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflow: 'auto' }}>
+            <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 700 }}>{editUser ? 'Edit User' : 'Invite New User'}</h2>
               <button onClick={() => setShowModal(false)} style={{ padding: '8px', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer' }}>
                 <X size={20} style={{ color: 'var(--text-muted)' }} />
@@ -434,7 +434,7 @@ export default function UserManagement() {
                 </div>
               </div>
             </div>
-            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream-2)', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream2)', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
               <button onClick={() => setShowModal(false)} style={{ ...btnSecondary }}>Cancel</button>
               <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.7 : 1 }}>
                 {saving ? <><Loader2 size={14} className="animate-spin" /> Saving...</> : <><Check size={14} /> {editUser ? 'Save Changes' : 'Create User'}</>}
@@ -447,8 +447,8 @@ export default function UserManagement() {
       {/* Reset Password Modal */}
       {resetPass && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 100 }}>
-          <div style={{ background: 'var(--card-bg)', borderRadius: '16px', width: '100%', maxWidth: '360px' }}>
-            <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--cream-2)' }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--card-bg)', borderRadius: '16px', width: '100%', maxWidth: '360px' }}>
+            <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--cream2)' }}>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Reset Password</h3>
             </div>
             <div style={{ padding: '24px' }}>
@@ -465,7 +465,7 @@ export default function UserManagement() {
                 />
               </div>
             </div>
-            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream-2)', display: 'flex', gap: '12px' }}>
+            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream2)', display: 'flex', gap: '12px' }}>
               <button onClick={() => setResetPass(null)} style={{ ...btnSecondary, flex: 1 }}>Cancel</button>
               <button 
                 onClick={handleResetPassword} 
@@ -482,7 +482,7 @@ export default function UserManagement() {
       {/* Delete Confirm Modal */}
       {deleteConfirm && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 100 }}>
-          <div style={{ background: 'var(--card-bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--card-bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239,68,68,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
               <Trash2 size={24} style={{ color: 'var(--red)' }} />
             </div>

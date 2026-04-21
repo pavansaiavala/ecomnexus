@@ -40,9 +40,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         borderColor: 'var(--border)',
       },
       purple: {
-        background: 'var(--purple)',
+        background: 'var(--grad-sun-veggie)',
         color: '#fff',
-        borderColor: 'var(--purple)',
+        borderColor: 'transparent',
       },
       danger: {
         background: 'var(--red)',
@@ -59,7 +59,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const hoverStyles: Record<string, React.CSSProperties> = {
       primary: { background: '#333', borderColor: '#333' },
       secondary: { background: 'var(--bg-secondary)', borderColor: '#d4d0ca' },
-      purple: { background: 'var(--purple-dark)', borderColor: 'var(--purple-dark)' },
+      purple: { background: 'var(--teal)', borderColor: 'transparent' },
       danger: { background: 'var(--red-dark)', borderColor: 'var(--red-dark)' },
       ghost: { background: 'var(--bg-secondary)', color: 'var(--text-primary)' },
     };

@@ -147,7 +147,7 @@ export default function ONDCIntegration() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }
@@ -442,7 +442,7 @@ export default function ONDCIntegration() {
       {/* Beckn API Endpoints */}
       <div style={{ ...cardStyle }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-          <FileText size={20} style={{ color: 'var(--orange)' }} />
+          <FileText size={20} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Beckn Protocol Endpoints</h3>
         </div>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
@@ -479,7 +479,7 @@ export default function ONDCIntegration() {
                 </code>
                 <button
                   onClick={() => copyToClipboard(fullUrl, 'Endpoint URL')}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--orange)' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--purple)' }}
                 >
                   <Copy size={14} />
                 </button>

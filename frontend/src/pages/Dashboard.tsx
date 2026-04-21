@@ -89,7 +89,7 @@ function timeAgo(iso?: string): string {
 }
 
 function todayLabel(): string {
-  return new Date().toLocaleDateString(undefined, {
+  return new Date().toLocaleDateString('en-IN', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
 }

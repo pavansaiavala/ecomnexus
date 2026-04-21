@@ -72,7 +72,7 @@ const modalStyle: React.CSSProperties = {
 
 const btnPrimary: React.CSSProperties = {
   padding: '10px 18px',
-  background: 'var(--purple)',
+  background: 'var(--grad-sun-veggie)',
   color: '#fff',
   border: 'none',
   borderRadius: '8px',

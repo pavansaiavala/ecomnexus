@@ -215,7 +215,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
         }}
         onMouseEnter={e => {
           e.currentTarget.style.transform = 'scale(1.05)';
-          e.currentTarget.style.boxShadow = '0 6px 24px rgba(255,107,53,0.5)';
+          e.currentTarget.style.boxShadow = '0 6px 24px rgba(124,58,237,0.5)';
         }}
         onMouseLeave={e => {
           e.currentTarget.style.transform = 'scale(1)';
@@ -420,7 +420,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                   maxWidth: '75%',
                   padding: '10px 14px',
                   borderRadius: msg.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                  background: msg.role === 'user' ? 'var(--orange)' : 'var(--cream)',
+                  background: msg.role === 'user' ? 'var(--purple)' : 'var(--cream)',
                   color: msg.role === 'user' ? '#fff' : 'var(--text-primary)',
                   fontSize: '13px',
                   lineHeight: 1.5
@@ -446,7 +446,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                             borderRadius: '12px',
                             fontSize: '11px',
                             cursor: 'pointer',
-                            color: msg.role === 'user' ? '#fff' : 'var(--orange)'
+                            color: msg.role === 'user' ? '#fff' : 'var(--purple)'
                           }}
                         >
                           {reply}
@@ -563,7 +563,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
                 width: '40px',
                 height: '40px',
                 borderRadius: '50%',
-                background: input.trim() && !loading ? 'var(--orange)' : 'var(--cream2)',
+                background: input.trim() && !loading ? 'var(--purple)' : 'var(--cream2)',
                 border: 'none',
                 cursor: input.trim() && !loading ? 'pointer' : 'not-allowed',
                 display: 'flex',
@@ -593,7 +593,7 @@ export default function ZeronDrawer({ initialContext }: ZeronDrawerProps) {
             alignItems: 'center',
             gap: '10px',
             cursor: 'pointer',
-            boxShadow: '0 4px 16px rgba(255,107,53,0.3)'
+            boxShadow: '0 4px 16px rgba(124,58,237,0.3)'
           }}
         >
           <Sparkles size={18} color="#fff" />

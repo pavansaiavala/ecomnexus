@@ -49,7 +49,7 @@ function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--bg-primary)', borderRadius: '16px', padding: '28px', width: '380px', maxWidth: '95vw' }}>
+      <div style={{ background: 'var(--bg)', borderRadius: '16px', padding: '28px', width: '380px', maxWidth: '95vw' }}>
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <Receipt size={32} style={{ color: 'var(--green-dark)', margin: '0 auto 8px' }} />
           <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>Sale Complete</div>
@@ -249,7 +249,7 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
 
   const INPUT_STYLE: React.CSSProperties = {
     width: '100%', padding: '9px 12px 9px 36px', border: '1px solid var(--border-light)',
-    borderRadius: '8px', fontSize: '13px', background: 'var(--bg-primary)',
+    borderRadius: '8px', fontSize: '13px', background: 'var(--bg)',
     color: 'var(--text-primary)', boxSizing: 'border-box',
   };
 
@@ -337,11 +337,11 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>₹{(item.unit_price_paise / 100).toFixed(2)} each</div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <button onClick={() => updateQty(item.variant_id, -1)} style={{ width: '22px', height: '22px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>
+                      <button onClick={() => updateQty(item.variant_id, -1)} style={{ width: '22px', height: '22px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>
                         <Minus size={11} />
                       </button>
                       <span style={{ fontSize: '13px', fontWeight: 700, minWidth: '18px', textAlign: 'center' }}>{item.quantity}</span>
-                      <button onClick={() => updateQty(item.variant_id, 1)} style={{ width: '22px', height: '22px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>
+                      <button onClick={() => updateQty(item.variant_id, 1)} style={{ width: '22px', height: '22px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>
                         <Plus size={11} />
                       </button>
                     </div>
@@ -392,7 +392,7 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
                 <div style={{ marginBottom: '10px' }}>
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '5px' }}>Amount Tendered (₹)</label>
                   <input type="number" value={amountTendered} onChange={e => setAmountTendered(e.target.value)} placeholder="0.00"
-                    style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg-primary)', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
+                    style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg)', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
                   {amountTendered && tenderedPaise >= totalPaise && (
                     <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--green-dark)' }}>
                       Change Due: ₹{(changeDuePaise / 100).toFixed(2)}
@@ -422,7 +422,7 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
                       style={{ ...INPUT_STYLE, paddingLeft: '30px' }} />
                     {customerSearching && <Loader2 size={13} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />}
                     {customerResults.length > 0 && (
-                      <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', zIndex: 50, marginTop: '4px' }}>
+                      <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', zIndex: 50, marginTop: '4px' }}>
                         {customerResults.map(c => (
                           <button key={c.id} onClick={() => { setSelectedCustomer(c); setCustomerQuery(''); setCustomerResults([]); }}
                             style={{ width: '100%', textAlign: 'left', padding: '9px 12px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-light)' }}>

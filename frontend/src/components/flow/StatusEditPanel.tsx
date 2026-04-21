@@ -239,7 +239,7 @@ export default function StatusEditPanel({ flowId, statusId, onUpdate, onDelete }
         disabled={saving}
         style={{
           width: '100%', marginTop: '16px', padding: '10px',
-          background: 'var(--orange)', color: '#fff', border: 'none',
+          background: 'var(--purple)', color: '#fff', border: 'none',
           borderRadius: '8px', fontSize: '13px', fontWeight: 600,
           cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
         }}

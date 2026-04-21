@@ -149,7 +149,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             onClick={onAction}
             style={{
               padding: '8px 16px',
-              background: 'var(--orange)',
+              background: 'var(--purple)',
               color: '#fff',
               border: 'none',
               borderRadius: '6px',
@@ -215,7 +215,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           onClick={onAction}
           style={{
             padding: '12px 24px',
-            background: 'var(--orange)',
+            background: 'var(--purple)',
             color: '#fff',
             border: 'none',
             borderRadius: '8px',
@@ -229,7 +229,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 4px 12px rgba(255,107,53,0.3)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(124,58,237,0.3)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.transform = 'translateY(0)';

@@ -181,7 +181,7 @@ function CouponFormModal({ coupon, onClose, onSaved }: CouponFormModalProps) {
   };
   const inputStyle: React.CSSProperties = {
     width: '100%', padding: '8px 12px', borderRadius: '8px',
-    border: '1px solid var(--border-light)', background: 'var(--bg-primary)',
+    border: '1px solid var(--border-light)', background: 'var(--bg)',
     color: 'var(--text-primary)', fontSize: '13px', boxSizing: 'border-box',
   };
   const errStyle: React.CSSProperties = {
@@ -196,7 +196,7 @@ function CouponFormModal({ coupon, onClose, onSaved }: CouponFormModalProps) {
       alignItems: 'center', justifyContent: 'center', padding: '20px',
     }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div style={{
-        background: 'var(--bg-primary)', borderRadius: '16px',
+        background: 'var(--bg)', borderRadius: '16px',
         width: '100%', maxWidth: '560px', maxHeight: '90vh',
         overflow: 'hidden', display: 'flex', flexDirection: 'column',
         boxShadow: '0 20px 60px rgba(0,0,0,0.3)',

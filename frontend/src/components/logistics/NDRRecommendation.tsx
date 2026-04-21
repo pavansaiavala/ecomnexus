@@ -162,7 +162,7 @@ export default function NDRRecommendation({
         alignItems: 'center',
         gap: '10px'
       }}>
-        <Loader2 size={16} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={16} className="animate-spin" style={{ color: 'var(--purple)' }} />
         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
           AI analyzing NDR data...
         </span>
@@ -184,7 +184,7 @@ export default function NDRRecommendation({
       {/* Header */}
       <div style={{
         padding: '14px 16px',
-        background: 'linear-gradient(135deg, rgba(255,107,53,0.08), rgba(245,158,11,0.08))',
+        background: 'linear-gradient(135deg, rgba(124,58,237,0.08), rgba(245,158,11,0.08))',
         borderBottom: '1px solid var(--card-border)',
         display: 'flex',
         alignItems: 'center',
@@ -195,11 +195,11 @@ export default function NDRRecommendation({
             width: '32px',
             height: '32px',
             borderRadius: '8px',
-            background: 'rgba(255,107,53,0.15)',
+            background: 'rgba(124,58,237,0.15)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'var(--orange)'
+            color: 'var(--purple)'
           }}>
             <AlertCircle size={16} />
           </div>

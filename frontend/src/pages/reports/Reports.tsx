@@ -735,7 +735,7 @@ function ScheduledTab() {
                     {r.recipients?.join(', ') || '—'}
                   </td>
                   <td style={{ ...tdStyle, color: 'var(--text-muted)', fontSize: 12 }}>
-                    {r.last_run_at ? new Date(r.last_run_at).toLocaleDateString() : 'Never'}
+                    {r.last_run_at ? new Date(r.last_run_at).toLocaleDateString('en-IN') : 'Never'}
                   </td>
                   <td style={tdStyle}>
                     <span style={{
@@ -800,7 +800,7 @@ function ScheduledTab() {
                         </span>
                       </td>
                       <td style={{ ...tdStyle, color: 'var(--text-muted)', fontSize: 12 }}>
-                        {run.completed_at ? new Date(run.completed_at).toLocaleString() : '—'}
+                        {run.completed_at ? new Date(run.completed_at).toLocaleString('en-IN') : '—'}
                       </td>
                       <td style={tdStyle}>
                         {isCompleted && (

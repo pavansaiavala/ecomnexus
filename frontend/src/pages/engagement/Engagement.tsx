@@ -25,7 +25,7 @@ const th = {
 const td = { padding: '12px 16px', fontSize: '13px', borderBottom: '1px solid rgba(0,0,0,0.04)' };
 const fmt = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -82,7 +82,7 @@ function Modal({ title, onClose, children, width = '440px' }: {
 }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -185,7 +185,7 @@ const LoyaltyTab = () => {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
-      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
 
@@ -199,7 +199,7 @@ const LoyaltyTab = () => {
           </div>
         )}
         {programs.map(prog => (
-          <div key={prog.id} style={{ ...cardStyle, borderLeft: '3px solid var(--orange)', position: 'relative' }}>
+          <div key={prog.id} style={{ ...cardStyle, borderLeft: '3px solid var(--purple)', position: 'relative' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '14px' }}>
               <div>
                 <h4 style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>{prog.name}</h4>
@@ -218,9 +218,9 @@ const LoyaltyTab = () => {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px', fontSize: '12px' }}>
-              <div style={{ padding: '8px', background: 'rgba(255,107,53,0.06)', borderRadius: '6px' }}>
+              <div style={{ padding: '8px', background: 'rgba(124,58,237,0.06)', borderRadius: '6px' }}>
                 <div style={{ color: 'var(--text-muted)', marginBottom: '2px' }}>Earn Rate</div>
-                <div style={{ fontWeight: 700, color: 'var(--orange)' }}>{prog.points_per_currency || prog.earn_rate || '—'} pts/₹100</div>
+                <div style={{ fontWeight: 700, color: 'var(--purple)' }}>{prog.points_per_currency || prog.earn_rate || '—'} pts/₹100</div>
               </div>
               <div style={{ padding: '8px', background: 'rgba(59,130,246,0.06)', borderRadius: '6px' }}>
                 <div style={{ color: 'var(--text-muted)', marginBottom: '2px' }}>Redeem Rate</div>
@@ -456,7 +456,7 @@ function CampaignAnalyticsPanel({ campaignId }: { campaignId: string }) {
 
   if (loading) return (
     <div style={{ padding: '24px', display: 'flex', justifyContent: 'center' }}>
-      <Loader2 size={18} className="animate-spin" style={{ color: 'var(--orange)' }} />
+      <Loader2 size={18} className="animate-spin" style={{ color: 'var(--purple)' }} />
     </div>
   );
 
@@ -476,7 +476,7 @@ function CampaignAnalyticsPanel({ campaignId }: { campaignId: string }) {
   const stages = [
     { label: 'Sent',      count: sent,      pct: 100,         color: 'var(--blue)' },
     { label: 'Delivered', count: delivered,  pct: pct(delivered), color: '#14b8a6' },
-    { label: 'Opened',    count: opened,     pct: pct(opened),    color: 'var(--orange)' },
+    { label: 'Opened',    count: opened,     pct: pct(opened),    color: 'var(--purple)' },
     { label: 'Clicked',   count: clicked,    pct: pct(clicked),   color: 'var(--purple)' },
     { label: 'Converted', count: converted,  pct: pct(converted), color: 'var(--green)' },
   ];
@@ -519,7 +519,7 @@ function CampaignAnalyticsPanel({ campaignId }: { campaignId: string }) {
       {/* Rate summary + revenue */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
         {[
-          { label: 'Open Rate',       value: `${openRate}%`,  color: 'var(--orange)' },
+          { label: 'Open Rate',       value: `${openRate}%`,  color: 'var(--purple)' },
           { label: 'Click Rate',      value: `${clickRate}%`, color: 'var(--purple)' },
           { label: 'Conversion Rate', value: `${convRate}%`,  color: 'var(--green)' },
           { label: 'Revenue Attributed', value: revenue,      color: 'var(--blue)' },
@@ -604,7 +604,7 @@ const CampaignsTab = () => {
             <tr>{['', 'Name', 'Type', 'Status', 'Segment', 'Audience', 'Sent', 'Open Rate', 'Click Rate', 'Action'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={COL_COUNT} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={COL_COUNT} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && campaigns.length === 0 && <tr><td colSpan={COL_COUNT} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No campaigns yet. Create your first campaign.</td></tr>}
             {!loading && campaigns.map(c => {
               const sCfg = statusCfg[c.status] || statusCfg.DRAFT;
@@ -613,7 +613,7 @@ const CampaignsTab = () => {
               const isExpanded = expandedId === c.id;
               return (
                 <>
-                  <tr key={c.id} style={{ background: isExpanded ? 'rgba(255,107,53,0.02)' : undefined }}>
+                  <tr key={c.id} style={{ background: isExpanded ? 'rgba(124,58,237,0.02)' : undefined }}>
                     <td style={{ ...td, width: '36px', paddingRight: 0 }}>
                       <button
                         onClick={() => setExpandedId(isExpanded ? null : c.id)}
@@ -764,7 +764,7 @@ const AutomationTab = () => {
             ))}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && flows.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No automation flows configured</td></tr>}
             {!loading && flows.map(flow => (
               <tr key={flow.id}>
@@ -812,8 +812,8 @@ const AutomationTab = () => {
                     onClick={() => setCreateForm(f => ({ ...f, trigger: opt.value }))}
                     style={{
                       display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
-                      padding: '10px 12px', borderRadius: '8px', border: `2px solid ${createForm.trigger === opt.value ? 'var(--orange)' : 'var(--card-border)'}`,
-                      background: createForm.trigger === opt.value ? 'rgba(255,107,53,0.05)' : 'var(--card-bg)',
+                      padding: '10px 12px', borderRadius: '8px', border: `2px solid ${createForm.trigger === opt.value ? 'var(--purple)' : 'var(--card-border)'}`,
+                      background: createForm.trigger === opt.value ? 'rgba(124,58,237,0.05)' : 'var(--card-bg)',
                       cursor: 'pointer', textAlign: 'left',
                     }}
                   >
@@ -901,7 +901,7 @@ const ReferralsTab = () => {
             <tr>{['Code', 'Discount %', 'Usage Count', 'Expires At', 'Referrer Reward', 'Referred Reward', 'Status'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
             {!loading && codes.length === 0 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No referral codes yet</td></tr>}
             {!loading && codes.map(r => {
               const expired = isExpired(r.expires_at);
@@ -913,7 +913,7 @@ const ReferralsTab = () => {
                       {r.code}
                     </span>
                   </td>
-                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--orange)' }}>
+                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple)' }}>
                     {r.discount_percent ?? '—'}%
                   </td>
                   <td style={{ ...td, textAlign: 'center', fontFamily: 'var(--mono)', fontWeight: 600 }}>
@@ -1230,7 +1230,7 @@ const TemplatesTab = () => {
           <tbody>
             {loading && (
               <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px' }}>
-                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
               </td></tr>
             )}
             {!loading && templates.length === 0 && (
@@ -1321,7 +1321,7 @@ export default function Engagement() {
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
             display: 'flex', alignItems: 'center', gap: '6px',
             padding: '10px 18px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-            background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
+            background: activeTab === tab.id ? 'var(--purple)' : 'transparent',
             color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
           }}>
             {tab.icon} {tab.label}
