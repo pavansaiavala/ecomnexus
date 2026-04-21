@@ -1,10 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, Search, X, Plus, AlertCircle, Users } from 'lucide-react';
+import { Loader2, Search, X, Plus, AlertCircle, Users, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import api from '../../services/api';
-import type { Customer, Order } from '../../types';
+import type { Customer } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import { useToast } from '../../contexts/ToastContext';
 import { ChurnPredictionBadge } from '../../components/ui/AIBadge';
+import CustomerDetailPanel from './CustomerDetailPanel';
+import CreateCustomerModal from './CreateCustomerModal';
+
+// ─── Constants ─────────────────────────────────────────────────────────────────
 
 const RFM_CLASS: Record<string, string> = {
   CHAMPION: 'badge-pending',
@@ -14,76 +18,308 @@ const RFM_CLASS: Record<string, string> = {
   DORMANT:  'badge-processing',
 };
 
-const SEGMENT_TABS = [
-  { value: 'all',       label: 'All' },
-  { value: 'CHAMPION',  label: 'Champions' },
-  { value: 'LOYAL',     label: 'Loyal' },
-  { value: 'NEW',       label: 'New' },
-  { value: 'AT_RISK',   label: 'At Risk' },
-  { value: 'DORMANT',   label: 'Dormant' },
+const RFM_FILTER_TABS = [
+  { value: 'all',      label: 'All' },
+  { value: 'CHAMPION', label: 'Champions' },
+  { value: 'LOYAL',    label: 'Loyal' },
+  { value: 'NEW',      label: 'New' },
+  { value: 'AT_RISK',  label: 'At Risk' },
+  { value: 'DORMANT',  label: 'Dormant' },
 ];
 
-// ─── Create Customer Modal ─────────────────────────────────────────────────────
-function CreateCustomerModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ first_name: '', last_name: '', email: '', phone: '' });
-  const { success, error: toastError } = useToast();
-  const setF = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+const PAGE_TABS = [
+  { value: 'list',     label: 'Customers' },
+  { value: 'segments', label: 'Segments' },
+] as const;
 
-  const handleSubmit = async () => {
-    if (!form.first_name.trim()) { toastError('First name is required'); return; }
+type PageTab = typeof PAGE_TABS[number]['value'];
+
+const SEGMENT_FIELDS = [
+  { value: 'order_count',             label: 'Order Count' },
+  { value: 'last_order_days',         label: 'Days Since Last Order' },
+  { value: 'lifetime_value_paise',    label: 'Lifetime Value (paise)' },
+  { value: 'city',                    label: 'City' },
+  { value: 'tag',                     label: 'Tag' },
+];
+
+const SEGMENT_OPERATORS = [
+  { value: 'gt',  label: '>' },
+  { value: 'lt',  label: '<' },
+  { value: 'eq',  label: '=' },
+  { value: 'in',  label: 'in (comma-sep)' },
+];
+
+interface ConditionRow {
+  id: number;
+  field: string;
+  operator: string;
+  value: string;
+}
+
+// ─── Segments Tab ──────────────────────────────────────────────────────────────
+
+function SegmentsTab() {
+  const [segments, setSegments] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [segmentName, setSegmentName] = useState('');
+  const [conditions, setConditions] = useState<ConditionRow[]>([
+    { id: 1, field: 'order_count', operator: 'gt', value: '' },
+  ]);
+  const [logic, setLogic] = useState<'AND' | 'OR'>('AND');
+  const [previewCount, setPreviewCount] = useState<number | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const loadSegments = useCallback(() => {
+    setLoading(true);
+    api.customers.listSegments()
+      .then((d: any) => setSegments(d.results || d || []))
+      .catch(() => setSegments([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { loadSegments(); }, [loadSegments]);
+
+  const addCondition = () => {
+    setConditions(prev => [...prev, { id: Date.now(), field: 'order_count', operator: 'gt', value: '' }]);
+  };
+
+  const removeCondition = (id: number) => {
+    setConditions(prev => prev.filter(c => c.id !== id));
+  };
+
+  const updateCondition = (id: number, key: keyof Omit<ConditionRow, 'id'>, val: string) => {
+    setConditions(prev => prev.map(c => c.id === id ? { ...c, [key]: val } : c));
+  };
+
+  const buildPayload = () => ({
+    name: segmentName.trim(),
+    logic,
+    conditions: conditions.map(c => ({
+      field: c.field,
+      operator: c.operator,
+      value: c.value.trim(),
+    })),
+  });
+
+  const handlePreview = async () => {
+    setPreviewing(true);
+    setPreviewCount(null);
+    try {
+      const res: any = await api.customers.previewSegment(buildPayload());
+      setPreviewCount(res.count ?? res.member_count ?? 0);
+    } catch {
+      toastError('Preview failed');
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!segmentName.trim()) { toastError('Segment name is required'); return; }
+    if (conditions.some(c => !c.value.trim())) { toastError('All condition values are required'); return; }
     setSaving(true);
     try {
-      await api.customers.create(form);
-      success('Customer created');
-      onSaved();
-      onClose();
-    } catch { toastError('Failed to create customer'); }
-    finally { setSaving(false); }
+      await api.customers.createSegment(buildPayload());
+      success('Segment saved');
+      setShowBuilder(false);
+      setSegmentName('');
+      setConditions([{ id: 1, field: 'order_count', operator: 'gt', value: '' }]);
+      setPreviewCount(null);
+      loadSegments();
+    } catch {
+      toastError('Failed to save segment');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: 24, width: 420, boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700 }}>Create Customer</h3>
-          <button onClick={onClose} className="icon-btn"><X size={14} /></button>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div>
-              <label className="nx-label">First Name *</label>
-              <input value={form.first_name} onChange={e => setF('first_name', e.target.value)} className="nx-input" placeholder="Rahul" />
-            </div>
-            <div>
-              <label className="nx-label">Last Name</label>
-              <input value={form.last_name} onChange={e => setF('last_name', e.target.value)} className="nx-input" placeholder="Sharma" />
-            </div>
-          </div>
-          <div>
-            <label className="nx-label">Email</label>
-            <input type="email" value={form.email} onChange={e => setF('email', e.target.value)} className="nx-input" placeholder="rahul@example.com" />
-          </div>
-          <div>
-            <label className="nx-label">Phone</label>
-            <input value={form.phone} onChange={e => setF('phone', e.target.value)} className="nx-input" placeholder="+91 98765 43210" />
-          </div>
-          <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-            <button onClick={handleSubmit} disabled={saving}
-              className="nx-btn nx-btn-primary nx-btn-block"
-              style={{ opacity: saving ? 0.6 : 1 }}>
-              {saving && <Loader2 size={14} className="animate-spin" />}
-              {saving ? 'Saving…' : 'Create Customer'}
-            </button>
-            <button onClick={onClose} className="nx-btn nx-btn-block">Cancel</button>
-          </div>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Header row */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>Customer Segments</div>
+        <button
+          onClick={() => setShowBuilder(prev => !prev)}
+          className="nx-btn nx-btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+        >
+          <Plus size={13} />
+          New Segment
+          {showBuilder ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
       </div>
+
+      {/* Segment builder */}
+      {showBuilder && (
+        <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-light)', borderRadius: 12, padding: 20 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>Build Segment</div>
+
+          {/* Name */}
+          <div style={{ marginBottom: 14 }}>
+            <label className="nx-label">Segment Name *</label>
+            <input
+              value={segmentName}
+              onChange={e => setSegmentName(e.target.value)}
+              className="nx-input"
+              placeholder="e.g. High-value at-risk customers"
+              style={{ maxWidth: 400 }}
+            />
+          </div>
+
+          {/* AND / OR toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Match</span>
+            {(['AND', 'OR'] as const).map(l => (
+              <button
+                key={l}
+                onClick={() => setLogic(l)}
+                className={`pill ${logic === l ? 'active' : ''}`}
+              >
+                {l}
+              </button>
+            ))}
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>conditions</span>
+          </div>
+
+          {/* Conditions */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+            {conditions.map((cond, idx) => (
+              <div key={cond.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)', minWidth: 20 }}>
+                  {idx === 0 ? 'IF' : logic}
+                </span>
+                <select
+                  value={cond.field}
+                  onChange={e => updateCondition(cond.id, 'field', e.target.value)}
+                  className="nx-input"
+                  style={{ width: 'auto', flex: '1 1 150px' }}
+                >
+                  {SEGMENT_FIELDS.map(f => (
+                    <option key={f.value} value={f.value}>{f.label}</option>
+                  ))}
+                </select>
+                <select
+                  value={cond.operator}
+                  onChange={e => updateCondition(cond.id, 'operator', e.target.value)}
+                  className="nx-input"
+                  style={{ width: 'auto', flex: '0 0 120px' }}
+                >
+                  {SEGMENT_OPERATORS.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <input
+                  value={cond.value}
+                  onChange={e => updateCondition(cond.id, 'value', e.target.value)}
+                  className="nx-input"
+                  placeholder="value"
+                  style={{ flex: '1 1 100px' }}
+                />
+                {conditions.length > 1 && (
+                  <button onClick={() => removeCondition(cond.id)} className="icon-btn" style={{ color: 'var(--red)' }}>
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <button onClick={addCondition} className="nx-btn" style={{ marginBottom: 16, fontSize: 12 }}>
+            + Add Condition
+          </button>
+
+          {/* Preview count */}
+          {previewCount !== null && (
+            <div style={{
+              background: 'var(--purple-soft)',
+              borderRadius: 8,
+              padding: '10px 14px',
+              marginBottom: 14,
+              fontSize: 13,
+              fontWeight: 600,
+              color: 'var(--purple-dark)',
+            }}>
+              Preview: {previewCount.toLocaleString('en-IN')} matching customer{previewCount !== 1 ? 's' : ''}
+            </div>
+          )}
+
+          {/* Actions */}
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              onClick={handlePreview}
+              disabled={previewing}
+              className="nx-btn"
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              {previewing ? <Loader2 size={13} className="animate-spin" /> : <Eye size={13} />}
+              Preview Count
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="nx-btn nx-btn-primary"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: saving ? 0.7 : 1 }}
+            >
+              {saving && <Loader2 size={13} className="animate-spin" />}
+              Save Segment
+            </button>
+            <button onClick={() => setShowBuilder(false)} className="nx-btn">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {/* Segments list */}
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+        </div>
+      ) : segments.length === 0 ? (
+        <div className="nx-table-state">
+          <Users size={28} style={{ color: 'var(--text-muted)', marginBottom: 8 }} />
+          <div style={{ fontWeight: 600 }}>No segments yet</div>
+          <div style={{ fontSize: 12, marginTop: 4 }}>Create a segment to group customers by behaviour</div>
+        </div>
+      ) : (
+        <div className="nx-table-card">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Conditions</th>
+                <th>Members</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {segments.map((seg: any) => (
+                <tr key={seg.id}>
+                  <td style={{ fontWeight: 600 }}>{seg.name}</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                    {seg.condition_count ?? seg.conditions?.length ?? '—'}
+                  </td>
+                  <td style={{ fontWeight: 700 }}>
+                    {(seg.member_count ?? seg.members_count ?? '—').toLocaleString
+                      ? (seg.member_count ?? seg.members_count ?? 0).toLocaleString('en-IN')
+                      : '—'}
+                  </td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                    {seg.created_at ? new Date(seg.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
 
-// ─── Churn Score Panel ────────────────────────────────────────────────────────
+// ─── Churn Score Panel (inline — used inside customer list rows) ───────────────
+
 function ChurnScorePanel({ customerId }: { customerId: string | number }) {
   const [data, setData] = useState<any>(null);
 
@@ -144,229 +380,15 @@ function ChurnScorePanel({ customerId }: { customerId: string | number }) {
   );
 }
 
-// ─── Customer Detail Panel ─────────────────────────────────────────────────────
-function CustomerDetailPanel({ customer, onClose }: { customer: Customer; onClose: () => void }) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'addresses' | 'loyalty'>('overview');
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
-  const [addresses, setAddresses] = useState<any[]>([]);
-  const [addressesLoading, setAddressesLoading] = useState(false);
-  const [loyalty, setLoyalty] = useState<any>(null);
-  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
-  const [loyaltyTxns, setLoyaltyTxns] = useState<any[]>([]);
-
-  useEffect(() => {
-    if (activeTab === 'orders') {
-      setOrdersLoading(true);
-      api.customers.getOrders(String(customer.id), { page_size: 10 })
-        .then((d: any) => setOrders(d.results || []))
-        .catch(() => {})
-        .finally(() => setOrdersLoading(false));
-    }
-    if (activeTab === 'addresses') {
-      setAddressesLoading(true);
-      api.customers.listAddresses(String(customer.id))
-        .then((d: any) => setAddresses(d.results || d || []))
-        .catch(() => setAddresses((customer as any).addresses || []))
-        .finally(() => setAddressesLoading(false));
-    }
-    if (activeTab === 'loyalty') {
-      setLoyaltyLoading(true);
-      Promise.all([
-        api.engagement.getCustomerLoyalty({ customer: String(customer.id) } as any).catch(() => ({ results: [] })),
-        api.customers.getLoyaltyBalance(String(customer.id)).catch(() => ({ transactions: [] })),
-      ]).then(([loyaltyData, txnData]: any[]) => {
-        const results = loyaltyData?.results || [];
-        setLoyalty(results[0] || null);
-        setLoyaltyTxns((txnData?.transactions || txnData?.results || []).slice(0, 10));
-      }).finally(() => setLoyaltyLoading(false));
-    }
-  }, [activeTab, customer.id, customer]);
-
-  const c = customer as any;
-  const fullName = `${c.first_name || ''} ${c.last_name || ''}`.trim() || 'Customer';
-  const initials = fullName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
-  const rfmClass = RFM_CLASS[c.rfm_segment] || 'badge-pending';
-
-  const TAB_LABELS: Record<string, string> = { overview: 'Overview', orders: 'Orders', addresses: 'Addresses', loyalty: 'Loyalty' };
-
-  return (
-    <>
-      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 49 }} onClick={onClose} />
-      <div style={{ position: 'fixed', top: 0, right: 0, width: 480, height: '100vh', background: '#fff', zIndex: 50, overflowY: 'auto', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 15, color: '#fff', flexShrink: 0 }}>
-            {initials}
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-              <span style={{ fontWeight: 700, fontSize: 15 }}>{fullName}</span>
-              {c.rfm_segment && <span className={`badge ${rfmClass}`}><span className="badge-dot" />{c.rfm_segment.replace(/_/g, ' ')}</span>}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{c.phone}{c.email ? ` · ${c.email}` : ''}</div>
-          </div>
-          <button onClick={onClose} className="icon-btn"><X size={16} /></button>
-        </div>
-
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-light)', padding: '0 24px' }}>
-          {(['overview', 'orders', 'addresses', 'loyalty'] as const).map(t => (
-            <button key={t} onClick={() => setActiveTab(t)}
-              style={{ padding: '12px 14px', border: 'none', background: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                color: activeTab === t ? 'var(--purple-dark)' : 'var(--text-secondary)',
-                borderBottom: `2px solid ${activeTab === t ? 'var(--purple)' : 'transparent'}` }}>
-              {TAB_LABELS[t]}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
-          {activeTab === 'overview' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <ChurnScorePanel customerId={customer.id} />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                {[
-                  { label: 'Total Orders', value: c.total_orders || 0 },
-                  { label: 'Total Spent', value: formatCurrency(c.total_spent || 0) },
-                  { label: 'Avg Order Value', value: formatCurrency(c.total_orders ? (c.total_spent / c.total_orders) : 0) },
-                  { label: 'Loyalty Points', value: `${(c.loyalty_points || 0).toLocaleString('en-IN')} pts` },
-                  { label: 'Member Since', value: c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '—' },
-                  { label: 'Last Order', value: c.last_order_at ? new Date(c.last_order_at).toLocaleDateString('en-IN') : '—' },
-                ].map((s, i) => (
-                  <div key={i} style={{ background: 'var(--bg-secondary)', borderRadius: 10, padding: 14 }}>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>{s.label}</div>
-                    <div style={{ fontSize: 16, fontWeight: 700 }}>{s.value}</div>
-                  </div>
-                ))}
-              </div>
-              {c.tags?.length > 0 && (
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8 }}>Tags</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {c.tags.map((tag: string) => (
-                      <span key={tag} className="pill">{tag}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'orders' && (
-            <div>
-              {ordersLoading ? (
-                <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
-              ) : orders.length === 0 ? (
-                <div className="nx-table-state">No orders yet</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {orders.map(o => (
-                    <div key={o.id} style={{ background: 'var(--bg-secondary)', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ fontWeight: 700, fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--purple-dark)' }}>{o.order_number}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{(o as any).placed_at ? new Date((o as any).placed_at).toLocaleDateString('en-IN') : '—'}</div>
-                      </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontWeight: 700, fontSize: 13 }}>{formatCurrency(o.grand_total || 0)}</div>
-                        <span className={`badge ${o.status === 'DELIVERED' ? 'badge-delivered' : 'badge-confirmed'}`}>
-                          <span className="badge-dot" />{o.status}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'addresses' && (
-            <div>
-              {addressesLoading ? (
-                <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
-              ) : addresses.length === 0 ? (
-                <div className="nx-table-state">No addresses saved</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {addresses.map((addr: any, i: number) => (
-                    <div key={addr.id || i} style={{ background: 'var(--bg-secondary)', borderRadius: 10, padding: 14 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                        <span style={{ fontWeight: 700, fontSize: 13 }}>{addr.label || 'Address'}</span>
-                        {addr.is_default && <span className="badge badge-delivered"><span className="badge-dot" />DEFAULT</span>}
-                      </div>
-                      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                        {addr.name && <div style={{ fontWeight: 600 }}>{addr.name}</div>}
-                        <div>{[addr.address_line_1 || addr.line1, addr.address_line_2 || addr.line2, addr.city, addr.state, addr.pincode].filter(Boolean).join(', ')}</div>
-                        {addr.phone && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{addr.phone}</div>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'loyalty' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {loyaltyLoading ? (
-                <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
-              ) : (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                    <div style={{ background: 'var(--purple-soft)', borderRadius: 10, padding: 14 }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Points Balance</div>
-                      <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--purple-dark)' }}>{((loyalty?.points_balance ?? c.loyalty_points) || 0).toLocaleString('en-IN')}</div>
-                    </div>
-                    <div style={{ background: 'var(--bg-secondary)', borderRadius: 10, padding: 14 }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Current Tier</div>
-                      <div style={{ fontSize: 16, fontWeight: 700 }}>{loyalty?.tier_name || c.loyalty_tier || '—'}</div>
-                    </div>
-                  </div>
-                  {(loyalty?.next_tier_threshold || loyalty?.points_to_next_tier !== undefined) && (
-                    <div style={{ background: 'var(--bg-secondary)', borderRadius: 10, padding: 14 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                        <span style={{ fontSize: 12, fontWeight: 600 }}>Progress to {loyalty?.next_tier_name || 'Next Tier'}</span>
-                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{loyalty?.points_to_next_tier || 0} pts needed</span>
-                      </div>
-                      <div className="progress-bar">
-                        <div className="progress-fill" style={{
-                          background: 'var(--grad-sun-veggie)',
-                          width: `${Math.min(100, loyalty?.tier_progress_pct || 0)}%`,
-                        }} />
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>{loyalty?.tier_progress_pct || 0}% complete</div>
-                    </div>
-                  )}
-                  <div>
-                    <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10 }}>Recent Transactions</div>
-                    {loyaltyTxns.length === 0 ? (
-                      <div className="nx-table-state">No point transactions yet</div>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {loyaltyTxns.map((txn: any, i: number) => (
-                          <div key={txn.id || i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'var(--bg-secondary)', borderRadius: 8 }}>
-                            <div>
-                              <div style={{ fontSize: 12, fontWeight: 600 }}>{txn.description || txn.transaction_type || 'Points'}</div>
-                              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{txn.created_at ? new Date(txn.created_at).toLocaleDateString('en-IN') : '—'}</div>
-                            </div>
-                            <span style={{ fontWeight: 700, fontSize: 13, color: (txn.points || 0) > 0 ? 'var(--green-dark)' : 'var(--red-dark)' }}>
-                              {(txn.points || 0) > 0 ? '+' : ''}{txn.points || 0}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </>
-  );
-}
+// Suppress unused-var warning — ChurnScorePanel is kept for future use in detail panel
+void ChurnScorePanel;
 
 // ─── Main Customers Page ───────────────────────────────────────────────────────
+
 export default function Customers() {
+  const [pageTab, setPageTab] = useState<PageTab>('list');
+
+  // List state
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -375,10 +397,14 @@ export default function Customers() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [segmentFilter, setSegmentFilter] = useState('all');
+
+  // Panel / modal state
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+
   const pageSize = 25;
 
+  // Debounce search
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(searchQuery), 350);
     return () => clearTimeout(t);
@@ -396,13 +422,25 @@ export default function Customers() {
       setTotalCount(res.count || 0);
     } catch (err: any) {
       setError(err?.message || 'Failed to load customers.');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }, [debouncedQuery, segmentFilter, page]);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
   useEffect(() => { setPage(1); }, [debouncedQuery, segmentFilter]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  const handleCustomerCreated = (created: any) => {
+    fetchCustomers();
+    setSelectedCustomer(created);
+  };
+
+  const handleCustomerUpdated = (updated: any) => {
+    setCustomers(prev => prev.map(c => String(c.id) === String(updated.id) ? updated : c));
+    setSelectedCustomer(updated);
+  };
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -419,100 +457,162 @@ export default function Customers() {
         </div>
       </div>
 
-      {error && (
-        <div className="nx-error-banner">
-          <AlertCircle size={16} />
-          <span>{error}</span>
-          <button onClick={fetchCustomers} className="nx-pagination-btn" style={{ marginLeft: 'auto' }}>Retry</button>
-        </div>
-      )}
-
-      {/* Segment pills + search */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div className="filter-pills" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {SEGMENT_TABS.map(s => (
-            <button key={s.value} onClick={() => setSegmentFilter(s.value)}
-              className={`pill ${segmentFilter === s.value ? 'active' : ''}`}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <div style={{ position: 'relative', width: 280 }}>
-          <Search size={14} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search name, email, phone…" className="input" />
-        </div>
+      {/* Page-level tab bar (Customers | Segments) */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border-light)', gap: 0 }}>
+        {PAGE_TABS.map(t => (
+          <button
+            key={t.value}
+            onClick={() => setPageTab(t.value)}
+            style={{
+              padding: '10px 18px',
+              border: 'none',
+              background: 'none',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+              color: pageTab === t.value ? 'var(--purple-dark)' : 'var(--text-secondary)',
+              borderBottom: `2px solid ${pageTab === t.value ? 'var(--purple)' : 'transparent'}`,
+              marginBottom: -1,
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Customer table */}
-      <div className="nx-table-card">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {['Customer', 'Contact', 'Orders', 'Total Spent', 'Loyalty', 'Segment'].map(h => <th key={h}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {loading && Array.from({ length: 6 }).map((_, i) => (
-              <tr key={`sk-${i}`}><td colSpan={6} style={{ padding: 0 }}>
-                <div className="nx-skeleton" style={{ height: 44, margin: '6px 16px' }} />
-              </td></tr>
-            ))}
-            {!loading && !error && customers.length === 0 && (
-              <tr><td colSpan={6} className="nx-table-state">
-                <Users size={28} style={{ color: 'var(--text-muted)', marginBottom: 8 }} />
-                <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>No customers found</div>
-                <div style={{ fontSize: 12, marginTop: 4 }}>Try a different search or segment</div>
-              </td></tr>
-            )}
-            {!loading && customers.map(c => {
-              const cc = c as any;
-              const fullName = `${cc.first_name || ''} ${cc.last_name || ''}`.trim() || 'Customer';
-              const initials = fullName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
-              const rfmClass = RFM_CLASS[cc.rfm_segment] || 'badge-pending';
-              return (
-                <tr key={c.id} onClick={() => setSelectedCustomer(c)} style={{ cursor: 'pointer' }}>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--grad-sun-veggie)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 11, color: '#fff', flexShrink: 0 }}>
-                        {initials}
-                      </div>
-                      <span style={{ fontWeight: 600 }}>{fullName}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ fontSize: 13 }}>{cc.phone || '—'}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{cc.email || ''}</div>
-                  </td>
-                  <td style={{ fontWeight: 700 }}>{cc.total_orders || 0}</td>
-                  <td className="amount">{formatCurrency(cc.total_spent || 0)}</td>
-                  <td style={{ fontFamily: 'var(--mono)' }}>{(cc.loyalty_points || 0).toLocaleString('en-IN')}</td>
-                  <td>
-                    {cc.rfm_segment && (
-                      <span className={`badge ${rfmClass}`}>
-                        <span className="badge-dot" />{cc.rfm_segment.replace(/_/g, ' ')}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {totalCount > 0 && (
-          <div className="nx-pagination">
-            <span>{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalCount)} of {totalCount.toLocaleString()}</span>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <button className="nx-pagination-btn" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>← Prev</button>
-              <span style={{ padding: '0 10px', fontSize: 12 }}>{page} / {totalPages}</span>
-              <button className="nx-pagination-btn" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Next →</button>
+      {/* ── Segments tab ── */}
+      {pageTab === 'segments' && <SegmentsTab />}
+
+      {/* ── Customer list tab ── */}
+      {pageTab === 'list' && (
+        <>
+          {error && (
+            <div className="nx-error-banner">
+              <AlertCircle size={16} />
+              <span>{error}</span>
+              <button onClick={fetchCustomers} className="nx-pagination-btn" style={{ marginLeft: 'auto' }}>Retry</button>
+            </div>
+          )}
+
+          {/* RFM filter pills + search */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div className="filter-pills" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {RFM_FILTER_TABS.map(s => (
+                <button key={s.value} onClick={() => setSegmentFilter(s.value)}
+                  className={`pill ${segmentFilter === s.value ? 'active' : ''}`}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ position: 'relative', width: 280 }}>
+              <Search size={14} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Search name, email, phone…"
+                className="input"
+                style={{ paddingLeft: 36 }}
+              />
             </div>
           </div>
-        )}
-      </div>
 
-      {selectedCustomer && <CustomerDetailPanel customer={selectedCustomer} onClose={() => setSelectedCustomer(null)} />}
-      {showCreateModal && <CreateCustomerModal onClose={() => setShowCreateModal(false)} onSaved={fetchCustomers} />}
+          {/* Customer table */}
+          <div className="nx-table-card">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  {['Customer', 'Contact', 'Orders', 'Total Spent', 'Loyalty', 'Segment'].map(h => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {loading && Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={`sk-${i}`}>
+                    <td colSpan={6} style={{ padding: 0 }}>
+                      <div className="nx-skeleton" style={{ height: 44, margin: '6px 16px' }} />
+                    </td>
+                  </tr>
+                ))}
+                {!loading && !error && customers.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="nx-table-state">
+                      <Users size={28} style={{ color: 'var(--text-muted)', marginBottom: 8 }} />
+                      <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>No customers found</div>
+                      <div style={{ fontSize: 12, marginTop: 4 }}>Try a different search or segment</div>
+                    </td>
+                  </tr>
+                )}
+                {!loading && customers.map(c => {
+                  const cc = c as any;
+                  const fullName = `${cc.first_name || ''} ${cc.last_name || ''}`.trim() || 'Customer';
+                  const initials = fullName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
+                  const rfmClass = RFM_CLASS[cc.rfm_segment] || 'badge-pending';
+                  return (
+                    <tr key={c.id} onClick={() => setSelectedCustomer(c)} style={{ cursor: 'pointer' }}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{
+                            width: 32, height: 32, borderRadius: '50%',
+                            background: 'var(--grad-sun-veggie)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontWeight: 700, fontSize: 11, color: '#fff', flexShrink: 0,
+                          }}>
+                            {initials}
+                          </div>
+                          <span style={{ fontWeight: 600 }}>{fullName}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ fontSize: 13 }}>{cc.phone || '—'}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{cc.email || ''}</div>
+                      </td>
+                      <td style={{ fontWeight: 700 }}>{cc.total_orders || 0}</td>
+                      <td className="amount">{formatCurrency(cc.total_spent || 0)}</td>
+                      <td style={{ fontFamily: 'var(--mono)' }}>{(cc.loyalty_points || 0).toLocaleString('en-IN')}</td>
+                      <td>
+                        {cc.rfm_segment && (
+                          <span className={`badge ${rfmClass}`}>
+                            <span className="badge-dot" />{cc.rfm_segment.replace(/_/g, ' ')}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {totalCount > 0 && (
+              <div className="nx-pagination">
+                <span>{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalCount)} of {totalCount.toLocaleString()}</span>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <button className="nx-pagination-btn" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>← Prev</button>
+                  <span style={{ padding: '0 10px', fontSize: 12 }}>{page} / {totalPages}</span>
+                  <button className="nx-pagination-btn" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Next →</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Customer detail panel */}
+      {selectedCustomer && (
+        <CustomerDetailPanel
+          customer={selectedCustomer}
+          onClose={() => setSelectedCustomer(null)}
+          onUpdate={handleCustomerUpdated}
+        />
+      )}
+
+      {/* Create customer modal */}
+      {showCreateModal && (
+        <CreateCustomerModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={handleCustomerCreated}
+        />
+      )}
     </div>
   );
 }

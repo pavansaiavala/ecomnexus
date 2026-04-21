@@ -106,7 +106,7 @@ function kpiIcon(kind: KPI['icon']) {
   };
   switch (kind) {
     case 'revenue':
-      return (<svg {...props}><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>);
+      return (<svg {...props}><path d="M6 3h12M6 8h12M6 13h8a4 4 0 0 0 0-8M6 21l7-8"/></svg>);
     case 'orders':
       return (<svg {...props}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/></svg>);
     case 'alert':
@@ -158,9 +158,7 @@ export default function Dashboard() {
       p.then((v) => v).catch(() => null);
 
     Promise.all([
-      safe((api as any).metrics?.get?.('revenue_today_paise', rangeParams) as Promise<MetricResp>),
-      safe((api as any).metrics?.get?.('orders_today', rangeParams) as Promise<MetricResp>),
-      safe((api as any).metrics?.get?.('orders_sla_warning', rangeParams) as Promise<MetricResp>),
+      safe(api.finance.getDashboardStats()),
       safe(api.returns.list({ page_size: 1, ...rangeParams })),
       safe(api.orders.list({ page_size: 1, ...rangeParams })),
       safe(api.settings.getTenant()),
@@ -171,20 +169,17 @@ export default function Dashboard() {
     ]).then((results) => {
       if (cancelled) return;
       const [
-        revResp, ordResp, slaResp, retResp, ordCountResp,
+        statsResp, retResp, ordCountResp,
         tenantResp, chanResp, ordersList, slaAlerts, auditResp,
       ] = results as any[];
 
       // Tenant
       setTenantName(tenantResp?.name || tenantResp?.tenant_name || '');
 
-      // KPIs 1-3 from metrics endpoint
-      const revVal = revResp?.value ?? null;
-      const revPrev = revResp?.previous ?? null;
-      const ordVal = ordResp?.value ?? null;
-      const ordPrev = ordResp?.previous ?? null;
-      const slaVal = slaResp?.value ?? (Array.isArray(slaAlerts?.results) ? slaAlerts.results.length : slaAlerts?.count ?? null);
-      const slaPrev = slaResp?.previous ?? null;
+      // KPIs 1-3 from finance dashboard-stats endpoint
+      const revVal = statsResp?.revenue_today_paise ?? null;
+      const ordVal = statsResp?.orders_today ?? null;
+      const slaVal = (Array.isArray(slaAlerts?.alerts) ? slaAlerts.alerts.length : 0) || statsResp?.pending_orders || null;
 
       // KPI 4 — Return rate: returns count / orders count
       const totalReturns = NUM(retResp?.count);
@@ -196,7 +191,7 @@ export default function Dashboard() {
           label: "Today's revenue",
           value: revVal !== null ? formatCurrencyCompact(revVal) : '—',
           raw: revVal,
-          delta: deltaPct(revVal, revPrev),
+          delta: null,
           icon: 'revenue',
           tint: 'green',
           mono: true,
@@ -206,7 +201,7 @@ export default function Dashboard() {
           label: 'Orders today',
           value: ordVal !== null ? NUM(ordVal).toLocaleString() : '—',
           raw: ordVal,
-          delta: deltaPct(ordVal, ordPrev),
+          delta: null,
           icon: 'orders',
           tint: 'blue',
           mono: true,
@@ -216,7 +211,7 @@ export default function Dashboard() {
           label: 'SLA at risk',
           value: slaVal !== null ? NUM(slaVal).toLocaleString() : '—',
           raw: slaVal,
-          delta: deltaPct(slaVal, slaPrev),
+          delta: null,
           icon: 'alert',
           tint: 'teal',
           mono: true,
@@ -318,8 +313,8 @@ export default function Dashboard() {
     }));
   };
 
-  const navigateTo = (path: string) => {
-    window.dispatchEvent(new CustomEvent('navigate', { detail: { path } }));
+  const navigateTo = (view: string) => {
+    window.dispatchEvent(new CustomEvent('navigate', { detail: { view } }));
   };
 
   if (error) {

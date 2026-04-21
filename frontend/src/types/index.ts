@@ -543,34 +543,6 @@ export interface VendorInvoice {
   match_status: string | null;
   created_at: string;
 }
-export type OrderStatus =
-  | 'PENDING_PAYMENT'
-  | 'CONFIRMED'
-  | 'PROCESSING'
-  | 'PACKED'
-  | 'READY_FOR_PICKUP'
-  | 'SHIPPED'
-  | 'IN_LOGISTICS'
-  | 'OUT_FOR_DELIVERY'
-  | 'DELIVERED'
-  | 'ON_HOLD'
-  | 'UNDER_REVIEW'
-  | 'CANCELLED'
-  | 'RTO_INITIATED'
-  | 'RTO_IN_TRANSIT'
-  | 'RTO_DELIVERED'
-  | 'LOST_IN_TRANSIT';
-
-export type UserRole =
-  | 'OWNER'
-  | 'SUPER_ADMIN'
-  | 'OPS_MANAGER'
-  | 'WAREHOUSE_OPERATOR'
-  | 'CSR'
-  | 'FINANCE_MANAGER'
-  | 'MARKETING'
-  | 'IT_ADMIN'
-  | 'READ_ONLY';
 
 export interface User {
   id: number;

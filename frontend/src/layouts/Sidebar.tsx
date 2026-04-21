@@ -6,6 +6,8 @@ import api from '../services/api';
 interface SidebarProps {
   currentView: string;
   onNavigate: (view: string) => void;
+  isOpen?: boolean;
+  onOverlayClick?: () => void;
 }
 
 // Icon Components — clean stroke style, inherit currentColor
@@ -148,6 +150,41 @@ const WorkflowsIcon = () => (
   </svg>
 );
 
+const POSIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="14" height="10" rx="2" />
+    <path d="M7 17h6M10 13v4" />
+    <path d="M6 7h8M6 10h4" />
+  </svg>
+);
+
+const PromotionsIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 3l1.8 3.6L16 7.3l-3 2.9.7 4.1L10 12.4l-3.7 1.9.7-4.1L4 7.3l4.2-.7z" />
+  </svg>
+);
+
+const WarrantyIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 2l6 2.5v5c0 4-6 8-6 8s-6-4-6-8v-5L10 2z" />
+    <path d="M7 10l2 2 4-4" />
+  </svg>
+);
+
+const FastCommerceIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M11 3L3 11h6l-1 6 8-8h-6l1-6z" />
+  </svg>
+);
+
+const ERPIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="6" width="16" height="11" rx="2" />
+    <path d="M13 17V5a1.5 1.5 0 00-1.5-1.5h-3A1.5 1.5 0 007 5v12" />
+    <path d="M2 10h16" />
+  </svg>
+);
+
 const iconMap: Record<string, React.FC> = {
   dashboard: DashboardIcon,
   orders: OrdersIcon,
@@ -169,6 +206,11 @@ const iconMap: Record<string, React.FC> = {
   tickets: TicketsIcon,
   flows: FlowsIcon,
   workflows: WorkflowsIcon,
+  pos: POSIcon,
+  promotions: PromotionsIcon,
+  warranty: WarrantyIcon,
+  fastCommerce: FastCommerceIcon,
+  erp: ERPIcon,
 };
 
 const allSections: { title: string; items: { id: string; label: string }[] }[] = [
@@ -177,6 +219,7 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
     items: [
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'orders', label: 'Orders' },
+      { id: 'pos', label: 'Point of Sale' },
     ],
   },
   {
@@ -185,6 +228,7 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
       { id: 'products', label: 'Products' },
       { id: 'inventory', label: 'Inventory' },
       { id: 'customers', label: 'Customers' },
+      { id: 'fastCommerce', label: 'FastCommerce' },
     ],
   },
   {
@@ -193,6 +237,7 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
       { id: 'warehouse', label: 'Warehouse' },
       { id: 'logistics', label: 'Logistics' },
       { id: 'returns', label: 'Returns' },
+      { id: 'warranty', label: 'Warranty' },
     ],
   },
   {
@@ -202,6 +247,7 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
       { id: 'marketplace', label: 'Marketplace' },
       { id: 'b2b', label: 'B2B Portal' },
       { id: 'engagement', label: 'Engagement' },
+      { id: 'promotions', label: 'Promotions' },
     ],
   },
   {
@@ -228,11 +274,12 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
     items: [
       { id: 'users', label: 'Team & Roles' },
       { id: 'settings', label: 'Settings' },
+      { id: 'erp', label: 'ERP Integration' },
     ],
   },
 ];
 
-export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
+export default function Sidebar({ currentView, onNavigate, isOpen, onOverlayClick }: SidebarProps) {
   const { user, logout } = useAuth();
   const userRole = user?.role as UserRole | undefined;
 
@@ -273,7 +320,15 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
   const roleLabel = user?.role?.replace(/_/g, ' ') || 'Owner';
 
   return (
-    <aside className="nx-sidebar">
+    <>
+      {isOpen && (
+        <div
+          className="nx-sidebar-overlay"
+          onClick={onOverlayClick}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`nx-sidebar${isOpen ? ' mobile-open' : ''}`}>
       {/* Brand */}
       <div className="nx-sidebar-brand">
         <div className="nx-brand-mark">N</div>
@@ -387,6 +442,7 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
           <path d="M12 5l-5 5 5 5" />
         </svg>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

@@ -3,7 +3,7 @@ import {
   BookOpen, CreditCard, MessageCircle, Globe, Link2,
   CheckCircle2, XCircle, ExternalLink, Settings, ChevronRight,
   RefreshCw, Copy, Check, AlertTriangle, Loader2, Plus,
-  Trash2, Key, Webhook
+  Trash2, Key, Webhook, Eye, EyeOff, ShoppingCart, BookOpen as ZohoIcon,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -12,6 +12,7 @@ import { useToast } from '../../contexts/ToastContext';
 const INTEGRATIONS = [
   { id: 'tally', name: 'Tally', icon: '📒', category: 'Accounting', minPlan: 'GROWTH', description: 'Export invoices and sync with Tally ERP' },
   { id: 'zoho', name: 'Zoho Books', icon: '📒', category: 'Accounting', minPlan: 'GROWTH', description: 'Sync with Zoho Books accounting' },
+  { id: 'woocommerce', name: 'WooCommerce', icon: '🛒', category: 'Ecommerce', minPlan: 'STARTER', description: 'Sync orders and inventory with WooCommerce' },
   { id: 'razorpay', name: 'Razorpay', icon: '💳', category: 'Payments', minPlan: 'STARTER', description: 'Accept payments via Razorpay' },
   { id: 'payu', name: 'PayU', icon: '💳', category: 'Payments', minPlan: 'STARTER', description: 'Accept payments via PayU' },
   { id: 'phonepe', name: 'PhonePe', icon: '💳', category: 'Payments', minPlan: 'STARTER', description: 'UPI payments via PhonePe' },
@@ -29,13 +30,14 @@ const cardStyle = {
   padding: '20px'
 };
 
-const inp = {
+const inp: React.CSSProperties = {
   width: '100%',
   padding: '10px 12px',
   borderRadius: '8px',
   border: '1px solid var(--card-border)',
   fontSize: '13px',
-  background: 'var(--card-bg)'
+  background: 'var(--card-bg)',
+  boxSizing: 'border-box',
 };
 
 // Plan badge component
@@ -61,6 +63,377 @@ const PlanBadge = ({ plan }: { plan: string }) => {
   );
 };
 
+// ─── P17-A: WooCommerce Integration ──────────────────────────────
+export const WooCommerceIntegration = ({ config, onSave }: { config: any; onSave: (c: any) => void }) => {
+  const [form, setForm] = useState({
+    store_url: '',
+    consumer_key: '',
+    consumer_secret: '',
+    webhook_secret: '',
+    ...config,
+  });
+  const [showConsumerSecret, setShowConsumerSecret] = useState(false);
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [connected, setConnected] = useState<{ connected: boolean; last_sync?: string } | null>(null);
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    api.bridges.getWooCommerceStatus().then((res: any) => {
+      if (res?.connected) setConnected(res);
+    }).catch(() => {});
+  }, []);
+
+  const handleTest = async () => {
+    if (!form.store_url || !form.consumer_key || !form.consumer_secret) {
+      toastError('Fill in Store URL, Consumer Key, and Consumer Secret first');
+      return;
+    }
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res: any = await api.bridges.testWooCommerce();
+      setTestResult({ success: true, message: res?.message || 'Connection successful! WooCommerce store responded.' });
+    } catch (e: any) {
+      setTestResult({ success: false, message: e.message || 'Connection failed. Check your credentials.' });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleConnect = async () => {
+    if (!form.store_url || !form.consumer_key || !form.consumer_secret) {
+      toastError('Store URL, Consumer Key and Consumer Secret are required');
+      return;
+    }
+    setConnecting(true);
+    try {
+      const res: any = await api.bridges.connectWooCommerce({
+        store_url: form.store_url,
+        consumer_key: form.consumer_key,
+        consumer_secret: form.consumer_secret,
+        webhook_secret: form.webhook_secret,
+      });
+      setConnected({ connected: true, last_sync: res?.last_sync || new Date().toISOString() });
+      success('WooCommerce connected successfully');
+      onSave(form);
+    } catch (e: any) {
+      toastError('Connection failed', e.message);
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {connected?.connected && (
+        <div style={{
+          padding: '12px 16px', borderRadius: '8px',
+          background: 'rgba(34,197,94,0.08)', border: '1px solid var(--green)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} color="var(--green)" />
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--green)' }}>Connected</span>
+            {connected.last_sync && (
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                · Last sync: {new Date(connected.last_sync).toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
+          <span style={{
+            fontSize: '11px', padding: '3px 10px', background: 'rgba(34,197,94,0.15)',
+            color: 'var(--green)', borderRadius: '20px', fontWeight: 700,
+          }}>Active</span>
+        </div>
+      )}
+
+      <div>
+        <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Store URL</label>
+        <input
+          value={form.store_url}
+          onChange={e => setForm({ ...form, store_url: e.target.value })}
+          placeholder="https://mystore.com"
+          style={inp}
+        />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Consumer Key</label>
+          <input
+            value={form.consumer_key}
+            onChange={e => setForm({ ...form, consumer_key: e.target.value })}
+            placeholder="ck_xxxxxxxxxxxxxxxxxxxxxxxx"
+            style={inp}
+          />
+        </div>
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Consumer Secret</label>
+          <div style={{ position: 'relative' }}>
+            <input
+              type={showConsumerSecret ? 'text' : 'password'}
+              value={form.consumer_secret}
+              onChange={e => setForm({ ...form, consumer_secret: e.target.value })}
+              placeholder="cs_xxxxxxxxxxxxxxxxxxxxxxxx"
+              style={{ ...inp, paddingRight: '40px' }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConsumerSecret(v => !v)}
+              style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+            >
+              {showConsumerSecret ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>
+          Webhook Secret
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: '8px', fontWeight: 400 }}>(Optional — for verifying incoming webhooks)</span>
+        </label>
+        <div style={{ position: 'relative' }}>
+          <input
+            type={showWebhookSecret ? 'text' : 'password'}
+            value={form.webhook_secret}
+            onChange={e => setForm({ ...form, webhook_secret: e.target.value })}
+            placeholder="whsec_xxxxxxxxxxxxxxxx"
+            style={{ ...inp, paddingRight: '40px' }}
+          />
+          <button
+            type="button"
+            onClick={() => setShowWebhookSecret(v => !v)}
+            style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+          >
+            {showWebhookSecret ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </div>
+      </div>
+
+      {testResult && (
+        <div style={{
+          padding: '12px', borderRadius: '8px',
+          background: testResult.success ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+          border: `1px solid ${testResult.success ? 'var(--green)' : 'var(--red)'}`,
+          display: 'flex', alignItems: 'center', gap: '8px',
+        }}>
+          {testResult.success
+            ? <CheckCircle2 size={16} color="var(--green)" />
+            : <XCircle size={16} color="var(--red)" />}
+          <span style={{ fontSize: '13px' }}>{testResult.message}</span>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <button
+          onClick={handleTest}
+          disabled={testing}
+          style={{
+            padding: '10px 16px', background: 'var(--card-bg)',
+            border: '1px solid var(--card-border)', borderRadius: '8px',
+            fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: '6px',
+          }}
+        >
+          {testing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          Test Connection
+        </button>
+        <button
+          onClick={handleConnect}
+          disabled={connecting}
+          style={{
+            padding: '10px 20px', background: 'var(--grad-sun-veggie)', color: '#fff',
+            border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
+            cursor: 'pointer', marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px',
+          }}
+        >
+          {connecting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+          {connected?.connected ? 'Reconnect' : 'Connect'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ─── P17-B: Zoho Books Integration ───────────────────────────────
+export const ZohoBooksIntegration = ({ config, onSave }: { config: any; onSave: (c: any) => void }) => {
+  const [form, setForm] = useState({
+    organization_id: '',
+    client_id: '',
+    client_secret: '',
+    region: 'IN',
+    ...config,
+  });
+  const [showClientSecret, setShowClientSecret] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [connected, setConnected] = useState<{ connected: boolean; org_name?: string } | null>(null);
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    api.externalIntegrations.getZohoBooksStatus().then((res: any) => {
+      if (res?.connected) setConnected(res);
+    }).catch(() => {});
+  }, []);
+
+  const handleConnect = async () => {
+    if (!form.organization_id || !form.client_id || !form.client_secret) {
+      toastError('Organization ID, Client ID and Client Secret are required');
+      return;
+    }
+    setConnecting(true);
+    try {
+      const res: any = await api.externalIntegrations.connectZohoBooks({
+        organization_id: form.organization_id,
+        client_id: form.client_id,
+        client_secret: form.client_secret,
+        region: form.region,
+      });
+      if (res?.oauth_url) {
+        onSave(form);
+        window.location.href = res.oauth_url;
+      } else {
+        success('Zoho Books connected successfully');
+        setConnected({ connected: true, org_name: res?.org_name });
+        onSave(form);
+      }
+    } catch (e: any) {
+      toastError('Connection failed', e.message);
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (!confirm('Disconnect Zoho Books? This will stop all accounting sync.')) return;
+    try {
+      await api.externalIntegrations.disconnectZohoBooks();
+      setConnected(null);
+      success('Zoho Books disconnected');
+    } catch (e: any) {
+      toastError('Disconnect failed', e.message);
+    }
+  };
+
+  const REGIONS = [
+    { value: 'IN', label: 'India (.in)' },
+    { value: 'US', label: 'United States (.com)' },
+    { value: 'EU', label: 'Europe (.eu)' },
+    { value: 'AU', label: 'Australia (.com.au)' },
+  ];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {connected?.connected && (
+        <div style={{
+          padding: '12px 16px', borderRadius: '8px',
+          background: 'rgba(34,197,94,0.08)', border: '1px solid var(--green)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CheckCircle2 size={16} color="var(--green)" />
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--green)' }}>Connected</span>
+            {connected.org_name && (
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>· {connected.org_name}</span>
+            )}
+          </div>
+          <button
+            onClick={handleDisconnect}
+            style={{
+              fontSize: '12px', padding: '4px 12px', borderRadius: '6px',
+              background: 'rgba(239,68,68,0.1)', border: '1px solid var(--red)',
+              color: 'var(--red)', cursor: 'pointer', fontWeight: 600,
+            }}
+          >
+            Disconnect
+          </button>
+        </div>
+      )}
+
+      <div style={{ ...cardStyle, padding: '12px 16px', background: 'rgba(59,130,246,0.04)', borderColor: 'rgba(59,130,246,0.2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <AlertTriangle size={16} style={{ color: 'var(--blue)', flexShrink: 0 }} />
+          <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+            Clicking <strong>Connect with Zoho</strong> will redirect you to Zoho's OAuth page to grant access. You'll be returned here after authorizing.
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Organization ID</label>
+        <input
+          value={form.organization_id}
+          onChange={e => setForm({ ...form, organization_id: e.target.value })}
+          placeholder="e.g. 20082568210"
+          style={inp}
+        />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Client ID</label>
+          <input
+            value={form.client_id}
+            onChange={e => setForm({ ...form, client_id: e.target.value })}
+            placeholder="1000.XXXXXXXXXXXXXX"
+            style={inp}
+          />
+        </div>
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Client Secret</label>
+          <div style={{ position: 'relative' }}>
+            <input
+              type={showClientSecret ? 'text' : 'password'}
+              value={form.client_secret}
+              onChange={e => setForm({ ...form, client_secret: e.target.value })}
+              placeholder="••••••••••••••••"
+              style={{ ...inp, paddingRight: '40px' }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowClientSecret(v => !v)}
+              style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+            >
+              {showClientSecret ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Region</label>
+        <select
+          value={form.region}
+          onChange={e => setForm({ ...form, region: e.target.value })}
+          style={inp}
+        >
+          {REGIONS.map(r => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button
+          onClick={handleConnect}
+          disabled={connecting}
+          style={{
+            padding: '10px 20px', background: 'var(--grad-sun-veggie)', color: '#fff',
+            border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
+            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px',
+          }}
+        >
+          {connecting ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
+          Connect with Zoho
+        </button>
+      </div>
+    </div>
+  );
+};
+
 // Tally Integration Component
 export const TallyIntegration = ({ config, onSave }: { config: any; onSave: (c: any) => void }) => {
   const [form, setForm] = useState({
@@ -82,7 +455,7 @@ export const TallyIntegration = ({ config, onSave }: { config: any; onSave: (c: 
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await api.integrations?.tally?.testConnection?.(form) || { success: true };
+      await api.integrations?.tally?.testConnection?.(form);
       setTestResult({ success: true, message: 'Connection successful! Tally server responded.' });
     } catch (e: any) {
       setTestResult({ success: false, message: e.message || 'Connection failed. Please check server URL.' });
@@ -156,35 +529,19 @@ export const TallyIntegration = ({ config, onSave }: { config: any; onSave: (c: 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
         <div>
           <label style={{ fontSize: '11px', fontWeight: 600, marginBottom: '4px', display: 'block' }}>Sales Ledger</label>
-          <input
-            value={form.sales_ledger}
-            onChange={e => setForm({ ...form, sales_ledger: e.target.value })}
-            style={inp}
-          />
+          <input value={form.sales_ledger} onChange={e => setForm({ ...form, sales_ledger: e.target.value })} style={inp} />
         </div>
         <div>
           <label style={{ fontSize: '11px', fontWeight: 600, marginBottom: '4px', display: 'block' }}>CGST Ledger</label>
-          <input
-            value={form.cgst_ledger}
-            onChange={e => setForm({ ...form, cgst_ledger: e.target.value })}
-            style={inp}
-          />
+          <input value={form.cgst_ledger} onChange={e => setForm({ ...form, cgst_ledger: e.target.value })} style={inp} />
         </div>
         <div>
           <label style={{ fontSize: '11px', fontWeight: 600, marginBottom: '4px', display: 'block' }}>SGST Ledger</label>
-          <input
-            value={form.sgst_ledger}
-            onChange={e => setForm({ ...form, sgst_ledger: e.target.value })}
-            style={inp}
-          />
+          <input value={form.sgst_ledger} onChange={e => setForm({ ...form, sgst_ledger: e.target.value })} style={inp} />
         </div>
         <div>
           <label style={{ fontSize: '11px', fontWeight: 600, marginBottom: '4px', display: 'block' }}>IGST Ledger</label>
-          <input
-            value={form.igst_ledger}
-            onChange={e => setForm({ ...form, igst_ledger: e.target.value })}
-            style={inp}
-          />
+          <input value={form.igst_ledger} onChange={e => setForm({ ...form, igst_ledger: e.target.value })} style={inp} />
         </div>
       </div>
 
@@ -246,7 +603,7 @@ export const TallyIntegration = ({ config, onSave }: { config: any; onSave: (c: 
           onClick={() => onSave(form)}
           style={{
             padding: '10px 20px',
-            background: 'var(--orange)',
+            background: 'var(--grad-sun-veggie)',
             color: '#fff',
             border: 'none',
             borderRadius: '8px',
@@ -338,13 +695,13 @@ export const PaymentGateways = ({ configs, onSave }: { configs: any; onSave: (c:
                   value={form.razorpay.key_secret}
                   onChange={e => setForm({ ...form, razorpay: { ...form.razorpay, key_secret: e.target.value } })}
                   placeholder="••••••••"
-                  style={inp}
+                  style={{ ...inp, paddingRight: '40px' }}
                 />
                 <button
                   onClick={() => setShowSecrets({ ...showSecrets, razorpay_secret: !showSecrets.razorpay_secret })}
-                  style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer' }}
+                  style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
                 >
-                  {showSecrets.razorpay_secret ? '🙈' : '👁️'}
+                  {showSecrets.razorpay_secret ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
             </div>
@@ -387,7 +744,7 @@ export const PaymentGateways = ({ configs, onSave }: { configs: any; onSave: (c:
             </button>
             <button
               onClick={() => onSave({ ...configs, razorpay: form.razorpay })}
-              style={{ padding: '10px 20px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}
+              style={{ padding: '10px 20px', background: '#3395ff', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}
             >
               Save Razorpay Config
             </button>
@@ -545,11 +902,7 @@ export const WhatsAppIntegration = ({ config, onSave }: { config: any; onSave: (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div>
         <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Provider</label>
-        <select
-          value={form.provider}
-          onChange={e => setForm({ ...form, provider: e.target.value })}
-          style={inp}
-        >
+        <select value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })} style={inp}>
           {providers.map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
@@ -600,7 +953,7 @@ export const WhatsAppIntegration = ({ config, onSave }: { config: any; onSave: (
           <button
             onClick={handleSyncTemplates}
             disabled={syncing}
-            style={{ padding: '6px 12px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}
+            style={{ padding: '6px 12px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             {syncing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
             Sync from Meta
@@ -726,15 +1079,9 @@ export const ONDCIntegration = ({ config, onSave }: { config: any; onSave: (c: a
             onClick={handleGenerateKeys}
             disabled={generating}
             style={{
-              padding: '10px 16px',
-              background: 'var(--blue)',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap'
+              padding: '10px 16px', background: 'var(--blue)', color: '#fff',
+              border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
+              cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '6px',
             }}
           >
             {generating ? <Loader2 size={14} className="animate-spin" /> : <Key size={14} />}
@@ -743,7 +1090,7 @@ export const ONDCIntegration = ({ config, onSave }: { config: any; onSave: (c: a
         </div>
         {form.signing_public_key && (
           <p style={{ fontSize: '11px', color: 'var(--red)', marginTop: '8px' }}>
-            ⚠️ Submit this public key to ONDC registry. Private key is stored securely on server.
+            Submit this public key to ONDC registry. Private key is stored securely on server.
           </p>
         )}
       </div>
@@ -765,16 +1112,9 @@ export const ONDCIntegration = ({ config, onSave }: { config: any; onSave: (c: a
           onClick={handleSyncCatalog}
           disabled={syncing || !form.subscriber_id}
           style={{
-            padding: '10px 16px',
-            background: 'var(--card-bg)',
-            border: '1px solid var(--card-border)',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
+            padding: '10px 16px', background: 'var(--card-bg)', border: '1px solid var(--card-border)',
+            borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: '6px',
           }}
         >
           {syncing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
@@ -833,17 +1173,9 @@ export const InboundWebhooks = ({ webhooks, onSave }: { webhooks: any[]; onSave:
         <button
           onClick={() => setShowAdd(true)}
           style={{
-            padding: '8px 14px',
-            background: 'var(--orange)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
+            padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff',
+            border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
+            cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px',
           }}
         >
           <Plus size={14} /> Add Webhook
@@ -897,7 +1229,7 @@ export const InboundWebhooks = ({ webhooks, onSave }: { webhooks: any[]; onSave:
               <button
                 onClick={handleAdd}
                 disabled={!newWebhook.name || !newWebhook.path}
-                style={{ padding: '8px 16px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '8px 16px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
               >
                 Create
               </button>
@@ -933,7 +1265,7 @@ export const InboundWebhooks = ({ webhooks, onSave }: { webhooks: any[]; onSave:
               </code>
               <button
                 onClick={() => copyUrl(webhook.fullUrl)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--orange)' }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--purple)' }}
                 title="Copy URL"
               >
                 <Copy size={14} />
@@ -941,7 +1273,7 @@ export const InboundWebhooks = ({ webhooks, onSave }: { webhooks: any[]; onSave:
             </div>
             {webhook.secret && (
               <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px' }}>
-                🔒 HMAC signature verification enabled
+                HMAC signature verification enabled
               </p>
             )}
           </div>
@@ -1020,14 +1352,15 @@ export default function IntegrationsTab() {
         {activeIntegration === 'ondc' && (
           <ONDCIntegration config={config} onSave={c => handleSave('ondc', c)} />
         )}
-        {activeIntegration === 'shiprocket' || activeIntegration === 'delhivery' ? (
+        {activeIntegration === 'woocommerce' && (
+          <WooCommerceIntegration config={config} onSave={c => handleSave('woocommerce', c)} />
+        )}
+        {activeIntegration === 'zoho' && (
+          <ZohoBooksIntegration config={config} onSave={c => handleSave('zoho', c)} />
+        )}
+        {(activeIntegration === 'shiprocket' || activeIntegration === 'delhivery') && (
           <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
             <p>Configure this integration in the Logistics settings.</p>
-          </div>
-        ) : null}
-        {activeIntegration === 'zoho' && (
-          <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-            <p>Zoho Books integration coming soon.</p>
           </div>
         )}
       </div>
@@ -1035,7 +1368,7 @@ export default function IntegrationsTab() {
   };
 
   const renderIntegrationGrid = () => {
-    const categories = ['Accounting', 'Payments', 'Messaging', 'Marketplace', 'Logistics'];
+    const categories = ['Ecommerce', 'Accounting', 'Payments', 'Messaging', 'Marketplace', 'Logistics'];
 
     return (
       <>
@@ -1061,7 +1394,6 @@ export default function IntegrationsTab() {
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                         borderColor: isEnabled ? 'var(--green)' : undefined,
-                        ':hover': { transform: 'translateY(-2px)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
@@ -1102,7 +1434,7 @@ export default function IntegrationsTab() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
       </div>
     );
   }

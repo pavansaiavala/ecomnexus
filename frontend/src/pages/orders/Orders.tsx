@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2, Search, Package, AlertCircle, Plus, Download } from 'lucide-react';
+import { CanDo } from '../../components/auth/CanDo';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import type { Order, SLAAlert } from '../../types';
 import OrderDetailPanel from './OrderDetailPanel';
+import CreateOrderModal from './CreateOrderModal';
 import { formatCurrency } from '../../utils/formatters';
 import { OrderRiskBadge } from '../../components/ui/AIBadge';
 import { computeSlaBadge } from '../../lib/slaUtils';
@@ -118,6 +120,8 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
   const [bulkLoading, setBulkLoading] = useState(false);
   const [showBulkCancelModal, setShowBulkCancelModal] = useState(false);
   const [bulkCancelReason, setBulkCancelReason] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { success, error: toastError } = useToast();
   const pageSize = 20;
 
@@ -182,6 +186,28 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
     }
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params: Record<string, unknown> = { page_size: 1000 };
+      if (statusFilter !== 'all') params.status = statusFilter;
+      if (debouncedQuery.trim()) params.search = debouncedQuery.trim();
+      const blob = await api.orders.export(params);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `orders_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      toastError('Export failed. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const terminal = (s: string) => ['DELIVERED', 'CANCELLED', 'RTO_DELIVERED'].includes(s);
   const toggleAll = (checked: boolean) => {
     const selectable = orders.filter(o => !terminal(o.status));
@@ -212,8 +238,15 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
           <div className="nx-page-sub">{totalCount.toLocaleString()} total · live from backend</div>
         </div>
         <div className="nx-page-actions">
-          <button className="nx-btn"><Download size={14} /> Export</button>
-          <button className="nx-btn nx-btn-primary"><Plus size={14} /> New Order</button>
+          <button className="nx-btn" onClick={handleExport} disabled={exporting}>
+            {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+            {exporting ? 'Exporting…' : 'Export'}
+          </button>
+          <CanDo module="orders" action="create">
+            <button className="nx-btn nx-btn-primary" onClick={() => setShowCreateModal(true)}>
+              <Plus size={14} /> New Order
+            </button>
+          </CanDo>
         </div>
       </div>
 
@@ -417,6 +450,17 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
         <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
           <Loader2 size={18} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
+      )}
+
+      {showCreateModal && (
+        <CreateOrderModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={(newOrder) => {
+            setShowCreateModal(false);
+            fetchOrders();
+            setSelectedOrder(newOrder);
+          }}
+        />
       )}
     </div>
   );

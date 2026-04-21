@@ -1,15 +1,16 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Loader2, Plus, Star, Mail, Zap, Gift, Users, Calendar, Target, Sparkles, Crown, Trophy, Medal, Award, Check, X, ChevronDown, ChevronUp, Clock, Send, BarChart3, Edit2, Trash2, Eye } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Loader2, Plus, Star, Mail, Zap, Gift, Users, Calendar, Target, Sparkles, Crown, Trophy, Medal, Award, Check, X, ChevronDown, ChevronUp, Clock, Send, BarChart3, Edit2, Trash2, Eye, FileText } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import CampaignBuilder from '../../components/engagement/CampaignBuilder';
 
-type EngTab = 'loyalty' | 'campaigns' | 'automation' | 'referrals';
+type EngTab = 'loyalty' | 'campaigns' | 'automation' | 'referrals' | 'templates';
 const TABS = [
   { id: 'loyalty' as EngTab,    label: 'Loyalty',    icon: <Star size={14} /> },
   { id: 'campaigns' as EngTab,  label: 'Campaigns',  icon: <Mail size={14} /> },
   { id: 'automation' as EngTab, label: 'Automation', icon: <Zap size={14} /> },
   { id: 'referrals' as EngTab,  label: 'Referrals',  icon: <Gift size={14} /> },
+  { id: 'templates' as EngTab,  label: 'Templates',  icon: <FileText size={14} /> },
 ];
 
 const cardStyle = {
@@ -440,13 +441,106 @@ function BellIcon(props: any) {
   );
 }
 
+// ─── Campaign Analytics Panel ─────────────────────────────────────────────────
+function CampaignAnalyticsPanel({ campaignId }: { campaignId: string }) {
+  const [analytics, setAnalytics] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    (api.engagement as any).getCampaignAnalytics(campaignId)
+      .then((d: any) => setAnalytics(d))
+      .catch(() => setAnalytics(null))
+      .finally(() => setLoading(false));
+  }, [campaignId]);
+
+  if (loading) return (
+    <div style={{ padding: '24px', display: 'flex', justifyContent: 'center' }}>
+      <Loader2 size={18} className="animate-spin" style={{ color: 'var(--orange)' }} />
+    </div>
+  );
+
+  if (!analytics) return (
+    <div style={{ padding: '16px 20px', color: 'var(--text-muted)', fontSize: '13px' }}>
+      Analytics not available for this campaign.
+    </div>
+  );
+
+  const sent = analytics.sent || 0;
+  const delivered = analytics.delivered || 0;
+  const opened = analytics.opened || 0;
+  const clicked = analytics.clicked || 0;
+  const converted = analytics.converted || 0;
+  const pct = (n: number) => sent > 0 ? Math.round((n / sent) * 100) : 0;
+
+  const stages = [
+    { label: 'Sent',      count: sent,      pct: 100,         color: 'var(--blue)' },
+    { label: 'Delivered', count: delivered,  pct: pct(delivered), color: '#14b8a6' },
+    { label: 'Opened',    count: opened,     pct: pct(opened),    color: 'var(--orange)' },
+    { label: 'Clicked',   count: clicked,    pct: pct(clicked),   color: 'var(--purple)' },
+    { label: 'Converted', count: converted,  pct: pct(converted), color: 'var(--green)' },
+  ];
+
+  const openRate = sent > 0 ? ((opened / sent) * 100).toFixed(1) : '0.0';
+  const clickRate = sent > 0 ? ((clicked / sent) * 100).toFixed(1) : '0.0';
+  const convRate = sent > 0 ? ((converted / sent) * 100).toFixed(1) : '0.0';
+  const revenue = analytics.revenue_attributed_paise != null
+    ? `₹${(analytics.revenue_attributed_paise / 100).toLocaleString('en-IN')}`
+    : '—';
+
+  return (
+    <div style={{ padding: '16px 20px', background: 'rgba(0,0,0,0.015)', borderTop: '1px solid rgba(0,0,0,0.06)' }}>
+      <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '14px', letterSpacing: '0.05em' }}>
+        Campaign Analytics Funnel
+      </div>
+
+      {/* Funnel bars */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', marginBottom: '16px' }}>
+        {stages.map(s => (
+          <div key={s.label}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', fontSize: '12px' }}>
+              <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.label}</span>
+              <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>
+                {s.count.toLocaleString('en-IN')} ({s.pct}%)
+              </span>
+            </div>
+            <div style={{ height: '8px', borderRadius: '4px', background: 'rgba(0,0,0,0.07)', overflow: 'hidden' }}>
+              <div style={{
+                height: '100%', borderRadius: '4px',
+                width: `${s.pct}%`,
+                background: s.color,
+                transition: 'width 0.5s ease',
+              }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Rate summary + revenue */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+        {[
+          { label: 'Open Rate',       value: `${openRate}%`,  color: 'var(--orange)' },
+          { label: 'Click Rate',      value: `${clickRate}%`, color: 'var(--purple)' },
+          { label: 'Conversion Rate', value: `${convRate}%`,  color: 'var(--green)' },
+          { label: 'Revenue Attributed', value: revenue,      color: 'var(--blue)' },
+        ].map(m => (
+          <div key={m.label} style={{ padding: '10px', background: 'var(--card-bg)', borderRadius: '8px', border: '1px solid var(--card-border)', textAlign: 'center' }}>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: m.color, fontFamily: 'var(--mono)' }}>{m.value}</div>
+            <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', fontWeight: 600 }}>{m.label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const CampaignsTab = () => {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [scheduleTarget, setScheduleTarget] = useState<any | null>(null);
   const [scheduledAt, setScheduledAt] = useState('');
   const [showCreate, setShowCreate] = useState(false);
-  const [createStep, setCreateStep] = useState(1);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { success, error: toastError } = useToast();
 
@@ -494,6 +588,8 @@ const CampaignsTab = () => {
 
   const rate = (n: number, d: number) => d > 0 ? `${((n / d) * 100).toFixed(1)}%` : '—';
 
+  const COL_COUNT = 10;
+
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}>
@@ -505,45 +601,64 @@ const CampaignsTab = () => {
       <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr>{['Name', 'Type', 'Status', 'Segment', 'Audience', 'Sent', 'Open Rate', 'Click Rate', 'Action'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+            <tr>{['', 'Name', 'Type', 'Status', 'Segment', 'Audience', 'Sent', 'Open Rate', 'Click Rate', 'Action'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
-            {!loading && campaigns.length === 0 && <tr><td colSpan={9} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No campaigns yet. Create your first campaign.</td></tr>}
+            {loading && <tr><td colSpan={COL_COUNT} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /></td></tr>}
+            {!loading && campaigns.length === 0 && <tr><td colSpan={COL_COUNT} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No campaigns yet. Create your first campaign.</td></tr>}
             {!loading && campaigns.map(c => {
               const sCfg = statusCfg[c.status] || statusCfg.DRAFT;
               const tCfg = typeCfg[c.type] || typeCfg.EMAIL;
               const segmentLabel = SEGMENT_TYPES.find(s => s.id === c.segment)?.label || c.segment || 'All Customers';
+              const isExpanded = expandedId === c.id;
               return (
-                <tr key={c.id}>
-                  <td style={{ ...td, fontWeight: 600 }}>{c.name}</td>
-                  <td style={td}><span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 7px', borderRadius: '20px', background: tCfg.bg, color: tCfg.color }}>{c.type}</span></td>
-                  <td style={td}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: sCfg.bg, color: sCfg.color }}>
-                      {sCfg.pulse && <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--green)', display: 'inline-block' }} />}
-                      {c.status}
-                    </span>
-                  </td>
-                  <td style={{ ...td, fontSize: '12px', color: 'var(--text-secondary)' }}>{segmentLabel}</td>
-                  <td style={{ ...td, color: 'var(--text-secondary)' }}>{c.audience_size?.toLocaleString('en-IN') || '—'}</td>
-                  <td style={{ ...td, fontFamily: 'var(--mono)' }}>{(c.sent_count || 0).toLocaleString('en-IN')}</td>
-                  <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 600 }}>{rate(c.opened_count || 0, c.sent_count || 0)}</td>
-                  <td style={{ ...td, fontFamily: 'var(--mono)' }}>{rate(c.clicked_count || 0, c.sent_count || 0)}</td>
-                  <td style={td}>
-                    {c.status === 'DRAFT' && (
-                      <button onClick={() => { setScheduleTarget(c); setScheduledAt(''); }}
-                        style={{ padding: '5px 10px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
-                        Schedule
+                <>
+                  <tr key={c.id} style={{ background: isExpanded ? 'rgba(255,107,53,0.02)' : undefined }}>
+                    <td style={{ ...td, width: '36px', paddingRight: 0 }}>
+                      <button
+                        onClick={() => setExpandedId(isExpanded ? null : c.id)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', padding: '2px' }}
+                        title={isExpanded ? 'Collapse analytics' : 'Expand analytics'}
+                      >
+                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </button>
-                    )}
-                    {c.status === 'RUNNING' && (
-                      <button onClick={() => handlePause(c.id)}
-                        style={{ padding: '5px 10px', background: 'rgba(245,158,11,0.1)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
-                        Pause
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                    </td>
+                    <td style={{ ...td, fontWeight: 600 }}>{c.name}</td>
+                    <td style={td}><span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 7px', borderRadius: '20px', background: tCfg.bg, color: tCfg.color }}>{c.type}</span></td>
+                    <td style={td}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: sCfg.bg, color: sCfg.color }}>
+                        {sCfg.pulse && <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--green)', display: 'inline-block' }} />}
+                        {c.status}
+                      </span>
+                    </td>
+                    <td style={{ ...td, fontSize: '12px', color: 'var(--text-secondary)' }}>{segmentLabel}</td>
+                    <td style={{ ...td, color: 'var(--text-secondary)' }}>{c.audience_size?.toLocaleString('en-IN') || '—'}</td>
+                    <td style={{ ...td, fontFamily: 'var(--mono)' }}>{(c.sent_count || 0).toLocaleString('en-IN')}</td>
+                    <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 600 }}>{rate(c.opened_count || 0, c.sent_count || 0)}</td>
+                    <td style={{ ...td, fontFamily: 'var(--mono)' }}>{rate(c.clicked_count || 0, c.sent_count || 0)}</td>
+                    <td style={td}>
+                      {c.status === 'DRAFT' && (
+                        <button onClick={() => { setScheduleTarget(c); setScheduledAt(''); }}
+                          style={{ padding: '5px 10px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                          Schedule
+                        </button>
+                      )}
+                      {c.status === 'RUNNING' && (
+                        <button onClick={() => handlePause(c.id)}
+                          style={{ padding: '5px 10px', background: 'rgba(245,158,11,0.1)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                          Pause
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                  {isExpanded && (
+                    <tr key={`${c.id}-analytics`}>
+                      <td colSpan={COL_COUNT} style={{ padding: 0, border: 'none' }}>
+                        <CampaignAnalyticsPanel campaignId={c.id} />
+                      </td>
+                    </tr>
+                  )}
+                </>
               );
             })}
           </tbody>
@@ -570,7 +685,7 @@ const CampaignsTab = () => {
       {/* Campaign Builder — full 3-step wizard */}
       {showCreate && (
         <CampaignBuilder
-          onClose={() => { setShowCreate(false); setCreateStep(1); }}
+          onClose={() => { setShowCreate(false); }}
           onCreated={load}
         />
       )}
@@ -868,6 +983,333 @@ const ReferralsTab = () => {
   );
 };
 
+// ─── Templates Tab ────────────────────────────────────────────────────────────
+const CHANNEL_OPTS = ['EMAIL', 'SMS', 'PUSH'] as const;
+type TplChannel = typeof CHANNEL_OPTS[number];
+
+const TEMPLATE_VARS = ['{{ customer_name }}', '{{ order_number }}', '{{ tracking_number }}'];
+
+interface TemplateFormState {
+  name: string;
+  channel: TplChannel;
+  subject: string;
+  body: string;
+}
+
+function TemplateFormModal({
+  initial,
+  onClose,
+  onSaved,
+}: {
+  initial?: any;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState<TemplateFormState>({
+    name: initial?.name || '',
+    channel: initial?.channel || 'EMAIL',
+    subject: initial?.subject || '',
+    body: initial?.body || '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const { success, error: toastError } = useToast();
+
+  const setField = <K extends keyof TemplateFormState>(k: K, v: TemplateFormState[K]) =>
+    setForm(f => ({ ...f, [k]: v }));
+
+  const insertVar = (variable: string) => {
+    const ta = bodyRef.current;
+    if (!ta) return;
+    ta.focus();
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    const newVal = ta.value.slice(0, start) + variable + ta.value.slice(end);
+    setField('body', newVal);
+    // restore cursor after inserted text
+    requestAnimationFrame(() => {
+      ta.selectionStart = ta.selectionEnd = start + variable.length;
+    });
+  };
+
+  const handleSave = async () => {
+    if (!form.name || !form.body) return;
+    setSaving(true);
+    try {
+      const payload: any = {
+        name: form.name,
+        channel: form.channel,
+        body: form.body,
+      };
+      if (form.channel === 'EMAIL') payload.subject = form.subject;
+      if (initial?.id) {
+        await (api.engagement as any).updateTemplate(initial.id, payload);
+        success('Template updated');
+      } else {
+        await (api.engagement as any).createTemplate(payload);
+        success('Template created');
+      }
+      onSaved();
+      onClose();
+    } catch {
+      toastError('Could not save template');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const channelBadgeColor: Record<TplChannel, string> = {
+    EMAIL: 'var(--blue)',
+    SMS: '#14b8a6',
+    PUSH: 'var(--purple)',
+  };
+
+  return (
+    <Modal
+      title={initial ? `Edit Template — ${initial.name}` : 'New Template'}
+      onClose={onClose}
+      width="540px"
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {/* Name */}
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Template Name *</label>
+          <input type="text" value={form.name} onChange={e => setField('name', e.target.value)} style={inp} placeholder="e.g. Welcome Email" />
+        </div>
+
+        {/* Channel */}
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px' }}>Channel</label>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            {CHANNEL_OPTS.map(ch => (
+              <button
+                key={ch}
+                onClick={() => setField('channel', ch)}
+                style={{
+                  flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                  border: `2px solid ${form.channel === ch ? channelBadgeColor[ch] : 'var(--card-border)'}`,
+                  background: form.channel === ch ? `${channelBadgeColor[ch]}14` : 'var(--card-bg)',
+                  fontWeight: 700, fontSize: '12px',
+                  color: form.channel === ch ? channelBadgeColor[ch] : 'var(--text-secondary)',
+                }}
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Subject — email only */}
+        {form.channel === 'EMAIL' && (
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Subject</label>
+            <input type="text" value={form.subject} onChange={e => setField('subject', e.target.value)} style={inp} placeholder="Your order has been shipped!" />
+          </div>
+        )}
+
+        {/* Body */}
+        <div>
+          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
+            {form.channel === 'EMAIL' ? 'HTML Body' : 'Body (plain text)'}
+          </label>
+          {/* Variable chips */}
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            {TEMPLATE_VARS.map(v => (
+              <button
+                key={v}
+                onClick={() => insertVar(v)}
+                style={{
+                  padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                  background: 'rgba(59,130,246,0.1)', color: 'var(--blue)',
+                  border: '1px solid rgba(59,130,246,0.2)',
+                }}
+                title={`Insert ${v}`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <textarea
+            ref={bodyRef}
+            value={form.body}
+            onChange={e => setField('body', e.target.value)}
+            rows={6}
+            style={{ ...inp, resize: 'vertical', fontFamily: form.channel === 'EMAIL' ? 'var(--mono)' : 'inherit', fontSize: '12px' }}
+            placeholder={form.channel === 'EMAIL' ? '<p>Hello {{ customer_name }},</p>' : 'Hello {{ customer_name }}, your order {{ order_number }} has been shipped!'}
+          />
+        </div>
+
+        {/* Preview toggle */}
+        {form.channel === 'EMAIL' && form.body && (
+          <div>
+            <button
+              onClick={() => setShowPreview(p => !p)}
+              style={{ ...btnSecondary, fontSize: '12px', padding: '6px 12px' }}
+            >
+              <Eye size={13} /> {showPreview ? 'Hide Preview' : 'Show Preview'}
+            </button>
+            {showPreview && (
+              <div
+                style={{ marginTop: '10px', padding: '14px', border: '1px solid var(--card-border)', borderRadius: '8px', background: '#fff', fontSize: '13px', lineHeight: 1.6, maxHeight: '200px', overflowY: 'auto' }}
+                dangerouslySetInnerHTML={{ __html: form.body }}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+          <button onClick={onClose} style={{ ...btnSecondary, flex: 1, justifyContent: 'center' }}>Cancel</button>
+          <button
+            onClick={handleSave}
+            disabled={saving || !form.name || !form.body}
+            style={{ ...btnPrimary, flex: 1, justifyContent: 'center', opacity: !form.name || !form.body ? 0.5 : 1 }}
+          >
+            {saving ? 'Saving...' : initial ? 'Update Template' : 'Create Template'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+const TemplatesTab = () => {
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editTarget, setEditTarget] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const load = useCallback(() => {
+    setLoading(true);
+    (api.engagement as any).listTemplates()
+      .then((d: any) => setTemplates(d.results || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await (api.engagement as any).deleteTemplate(deleteTarget.id);
+      success('Template deleted');
+      setDeleteTarget(null);
+      load();
+    } catch {
+      toastError('Could not delete template');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const channelStyle: Record<string, { bg: string; color: string }> = {
+    EMAIL: { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
+    SMS:   { bg: 'rgba(20,184,166,0.1)', color: '#14b8a6' },
+    PUSH:  { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+  };
+
+  return (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}>
+        <button onClick={() => { setEditTarget(null); setShowForm(true); }} style={btnPrimary}>
+          <Plus size={14} /> New Template
+        </button>
+      </div>
+
+      <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>{['Name', 'Channel', 'Subject', 'Created', 'Actions'].map(h => <th key={h} style={th}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {loading && (
+              <tr><td colSpan={5} style={{ textAlign: 'center', padding: '48px' }}>
+                <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+              </td></tr>
+            )}
+            {!loading && templates.length === 0 && (
+              <tr><td colSpan={5} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
+                No templates yet. Create your first template.
+              </td></tr>
+            )}
+            {!loading && templates.map(t => {
+              const cStyle = channelStyle[t.channel] || channelStyle.EMAIL;
+              return (
+                <tr key={t.id}>
+                  <td style={{ ...td, fontWeight: 600 }}>{t.name}</td>
+                  <td style={td}>
+                    <span style={{ fontSize: '10px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: cStyle.bg, color: cStyle.color }}>
+                      {t.channel}
+                    </span>
+                  </td>
+                  <td style={{ ...td, fontSize: '12px', color: 'var(--text-secondary)', maxWidth: '200px' }}>
+                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {t.channel === 'EMAIL' ? (t.subject || '—') : '—'}
+                    </div>
+                  </td>
+                  <td style={{ ...td, fontSize: '12px', color: 'var(--text-muted)' }}>
+                    {t.created_at ? new Date(t.created_at).toLocaleDateString('en-IN') : '—'}
+                  </td>
+                  <td style={td}>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        onClick={() => { setEditTarget(t); setShowForm(true); }}
+                        style={{ padding: '5px 10px', background: 'var(--cream2)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Edit2 size={11} /> Edit
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(t)}
+                        style={{ padding: '5px 10px', background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', color: 'var(--red)', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Trash2 size={11} /> Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Template form modal */}
+      {showForm && (
+        <TemplateFormModal
+          initial={editTarget}
+          onClose={() => { setShowForm(false); setEditTarget(null); }}
+          onSaved={load}
+        />
+      )}
+
+      {/* Delete confirmation */}
+      {deleteTarget && (
+        <Modal title="Delete Template" onClose={() => setDeleteTarget(null)}>
+          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
+            Are you sure you want to delete <strong>{deleteTarget.name}</strong>? This cannot be undone.
+          </p>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button onClick={() => setDeleteTarget(null)} style={{ ...btnSecondary, flex: 1, justifyContent: 'center' }}>Cancel</button>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              style={{ flex: 1, padding: '8px 14px', background: 'var(--red, #ef4444)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Trash2 size={13} /> {deleting ? 'Deleting...' : 'Delete'}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+};
+
 // ─── Main ──────────────────────────────────────────────────────────────────────
 export default function Engagement() {
   const [activeTab, setActiveTab] = useState<EngTab>('loyalty');
@@ -890,6 +1332,7 @@ export default function Engagement() {
       {activeTab === 'campaigns' && <CampaignsTab />}
       {activeTab === 'automation' && <AutomationTab />}
       {activeTab === 'referrals' && <ReferralsTab />}
+      {activeTab === 'templates' && <TemplatesTab />}
     </div>
   );
 }

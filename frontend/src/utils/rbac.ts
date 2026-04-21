@@ -138,6 +138,48 @@ const MODULE_PERMISSIONS: Record<string, PermissionConfig> = {
     create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR'],
     edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR'],
   },
+  flows: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN'],
+    create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+  },
+  workflows: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN'],
+    create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+  },
+  promotions: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'MARKETING', 'CSR'],
+    create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'MARKETING'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'MARKETING'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'MARKETING'],
+  },
+  pos: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR', 'CSR'],
+    create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR', 'CSR'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
+  },
+  warranty: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR', 'CSR'],
+    create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR', 'CSR'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR', 'CSR'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+  },
+  erp: {
+    view: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN', 'OPS_MANAGER'],
+    create: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+  },
+  fastCommerce: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
+    create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+  },
 };
 
 export const hasAccess = (

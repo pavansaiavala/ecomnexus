@@ -1,10 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Menu, Bell, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 
 interface TopBarProps {
   title: string;
   subtitle?: string;
+  onMenuClick?: () => void;
+}
+
+function timeAgo(date: string): string {
+  const s = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(date).toLocaleDateString();
 }
 
 // Map API result type to sidebar view name
@@ -25,7 +39,15 @@ function normaliseType(raw: string): string {
   return TYPE_VIEW[raw?.toLowerCase()] ?? raw?.toLowerCase() ?? 'orders';
 }
 
-export default function TopBar({ title, subtitle }: TopBarProps) {
+interface Notification {
+  id: string;
+  message: string;
+  created_at: string;
+  is_read: boolean;
+  notification_type?: string;
+}
+
+export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
   const { user, logout } = useAuth();
   const [searchValue, setSearchValue] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -36,6 +58,12 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
   const searchRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Notification bell state
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   const fullName = user ? `${user.first_name} ${user.last_name}`.trim() : 'User';
   const initials = fullName
@@ -55,10 +83,39 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
+
+  // Fetch unread notifications on mount (when user logged in)
+  useEffect(() => {
+    if (!user) return;
+    const fetchNotifs = async () => {
+      try {
+        const res = await api.notifications.list({ is_read: false, page_size: 10 });
+        const results: Notification[] = res.results ?? res ?? [];
+        setNotifications(results);
+        setUnreadCount(results.filter((n: Notification) => !n.is_read).length || (res.count ?? results.length));
+      } catch {
+        /* silently fail */
+      }
+    };
+    fetchNotifs();
+  }, [user]);
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.notifications.markAllRead();
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    } catch {
+      /* silently fail */
+    }
+  };
 
   useEffect(() => {
     setHighlightIdx(-1);
@@ -139,6 +196,17 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
 
   return (
     <header className="nx-topbar">
+      {/* Hamburger — hidden on desktop via CSS */}
+      <button
+        type="button"
+        className="nx-topbar-hamburger icon-btn"
+        onClick={onMenuClick}
+        aria-label="Open menu"
+        style={{ display: 'flex', flexShrink: 0 }}
+      >
+        <Menu size={18} />
+      </button>
+
       {/* Title */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', flexShrink: 0 }}>
         <span className="nx-topbar-title">{title}</span>
@@ -347,30 +415,183 @@ export default function TopBar({ title, subtitle }: TopBarProps) {
 
       {/* Actions */}
       <div className="nx-topbar-actions">
-        <button className="icon-btn" type="button" aria-label="Notifications" style={{ position: 'relative' }}>
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            style={{ width: '17px', height: '17px' }}
+        {/* Notification Bell */}
+        <div ref={notifRef} style={{ position: 'relative' }}>
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label="Notifications"
+            style={{ position: 'relative' }}
+            onClick={() => setNotifOpen((v) => !v)}
           >
-            <path d="M10 2a6 6 0 016 6c0 3.5 1.5 5 2 6H2c.5-1 2-2.5 2-6a6 6 0 016-6z" />
-            <path d="M8 16a2 2 0 004 0" />
-          </svg>
-          <span
-            style={{
-              position: 'absolute',
-              top: '7px',
-              right: '7px',
-              width: '8px',
-              height: '8px',
-              background: 'var(--red)',
-              borderRadius: '50%',
-              border: '2px solid var(--bg)',
-            }}
-          />
-        </button>
+            <Bell size={17} />
+            {unreadCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '5px',
+                  right: '5px',
+                  minWidth: '16px',
+                  height: '16px',
+                  background: 'var(--red)',
+                  borderRadius: '8px',
+                  border: '2px solid var(--bg)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '9px',
+                  fontWeight: 700,
+                  color: '#fff',
+                  padding: '0 3px',
+                  lineHeight: 1,
+                }}
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {/* Notifications dropdown */}
+          {notifOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: '340px',
+                background: 'var(--bg)',
+                border: '1px solid var(--border)',
+                borderRadius: '12px',
+                boxShadow: 'var(--shadow-lg)',
+                zIndex: 500,
+                overflow: 'hidden',
+              }}
+            >
+              {/* Header */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '12px 14px',
+                  borderBottom: '1px solid var(--border-light)',
+                }}
+              >
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Notifications
+                  {unreadCount > 0 && (
+                    <span
+                      style={{
+                        marginLeft: '8px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: '10px',
+                        background: 'var(--red-light)',
+                        color: 'var(--red-dark)',
+                      }}
+                    >
+                      {unreadCount} unread
+                    </span>
+                  )}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllRead}
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        color: 'var(--purple)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: '2px 4px',
+                        fontFamily: 'var(--font)',
+                      }}
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      color: 'var(--text-muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '2px',
+                    }}
+                    aria-label="Close notifications"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Notification list */}
+              <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                {notifications.length === 0 ? (
+                  <div
+                    style={{
+                      padding: '32px 16px',
+                      textAlign: 'center',
+                      fontSize: '13px',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <Bell size={24} style={{ margin: '0 auto 8px', display: 'block', opacity: 0.4 }} />
+                    No new notifications
+                  </div>
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      style={{
+                        display: 'flex',
+                        gap: '10px',
+                        padding: '11px 14px',
+                        borderBottom: '1px solid var(--border-light)',
+                        background: n.is_read ? 'transparent' : 'var(--purple-soft)',
+                        transition: 'background var(--transition-fast)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '7px',
+                          height: '7px',
+                          borderRadius: '50%',
+                          background: n.is_read ? 'var(--text-muted)' : 'var(--purple)',
+                          flexShrink: 0,
+                          marginTop: '5px',
+                        }}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: '12.5px',
+                            color: 'var(--text-primary)',
+                            lineHeight: 1.4,
+                            marginBottom: '3px',
+                          }}
+                        >
+                          {n.message}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {timeAgo(n.created_at)}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* User chip / menu */}
         <div ref={userMenuRef} style={{ position: 'relative' }}>

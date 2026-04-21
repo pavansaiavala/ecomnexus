@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { DollarSign, FileText, CreditCard, BarChart2, Download, CheckCircle, AlertTriangle, RefreshCw, Loader2, TrendingUp, Receipt, ChevronDown, ChevronUp, Upload, Percent, Truck, FileSpreadsheet } from 'lucide-react';
+import { IndianRupee, Landmark, FileText, CreditCard, BarChart2, Download, CheckCircle, AlertTriangle, RefreshCw, Loader2, TrendingUp, Receipt, ChevronDown, ChevronUp, Upload, Percent, Truck, FileSpreadsheet, Wallet, ScrollText, FileCheck, Eye, EyeOff, Settings, Clock, Users } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { formatCurrency } from '../../utils/formatters';
@@ -13,13 +13,16 @@ type FinanceTab =
   | 'cod'
   | 'settlement_files'
   | 'gst_returns'
-  | 'einvoice_queue';
+  | 'einvoice_queue'
+  | 'ar_aging'
+  | 'gst_settings'
+  | 'tds';
 
 const fmt = (n: any) => formatCurrency(Number(n || 0) * 100);
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
 
 const cardStyle = { background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)' };
-const btnPrimary = { padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
+const btnPrimary = { padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 const btnSecondary = { padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' };
 
 // Helper for direct API calls
@@ -136,7 +139,7 @@ function TaxRuleModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
             <input type="checkbox" checked={form.is_active} onChange={e => setF('is_active', e.target.checked)} id="tax_active" />
             <label htmlFor="tax_active" style={{ fontSize: '13px', cursor: 'pointer' }}>Active</label>
           </div>
-          <button onClick={handleSubmit} disabled={saving} style={{ padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+          <button onClick={handleSubmit} disabled={saving} style={{ padding: '10px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
             {saving ? 'Saving…' : 'Create Rule'}
           </button>
         </div>
@@ -220,8 +223,8 @@ const InvoicesTab = () => {
       {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
         {[
-          { label: 'Total Invoiced', value: fmt(stats.totalInvoiced || 0), icon: Receipt, color: 'var(--blue)' },
-          { label: 'GST Collected', value: fmt(stats.totalGst || 0), icon: TrendingUp, color: 'var(--green)' },
+          { label: 'Total Invoiced', value: fmt(stats.totalInvoiced || 0), icon: FileCheck, color: 'var(--blue)' },
+          { label: 'GST Collected', value: fmt(stats.totalGst || 0), icon: IndianRupee, color: 'var(--green)' },
           { label: 'Issued', value: stats.issued ?? 0, icon: FileText, color: 'var(--blue)' },
           { label: 'Paid', value: stats.paid ?? 0, icon: CheckCircle, color: 'var(--green)' },
         ].map((s, i) => (
@@ -242,7 +245,13 @@ const InvoicesTab = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
           {selected.size > 0 && (
-            <button style={{ ...btnPrimary, background: 'var(--blue)' }}>
+            <button style={{ ...btnPrimary, background: 'var(--blue)' }} onClick={() => {
+              success(`Bulk PDF download started for ${selected.size} invoice${selected.size > 1 ? 's' : ''}`);
+              selected.forEach(id => {
+                const url = api.finance.downloadInvoicePdf(id);
+                window.open(url, '_blank');
+              });
+            }}>
               <Download size={13} /> Download ({selected.size})
             </button>
           )}
@@ -774,7 +783,7 @@ const SettlementFilesTab = () => {
     api.finance.getSettlementFiles().then(d => setFiles((d as any).results || [])).catch(() => {}).finally(() => setLoading(false));
   };
 
-  useEffect(load, []);
+  useEffect(() => { load(); }, []);
 
   const handleProcess = async (id: string) => {
     setProcessingId(id);
@@ -852,7 +861,7 @@ const SettlementFilesTab = () => {
                 <td style={{ padding: '12px 16px' }}>{f.matched_count || '—'}</td>
                 <td style={{ padding: '12px 16px' }}>
                   {f.status !== 'PROCESSED' && (
-                    <button onClick={() => handleProcess(f.id)} disabled={processingId === f.id} style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: 'var(--purple)', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                    <button onClick={() => handleProcess(f.id)} disabled={processingId === f.id} style={{ padding: '5px 12px', borderRadius: '6px', border: 'none', background: 'var(--grad-sun-veggie)', color: '#fff', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
                       {processingId === f.id ? <Loader2 size={12} className="animate-spin" /> : '▶ Process'}
                     </button>
                   )}
@@ -1106,7 +1115,7 @@ const EInvoiceQueueTab = () => {
                         <button
                           disabled={workingId === inv.id}
                           onClick={() => handleRetry(inv.id)}
-                          style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', background: 'var(--purple)', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
+                          style={{ padding: '5px 10px', borderRadius: '6px', border: 'none', background: 'var(--grad-sun-veggie)', color: '#fff', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
                         >
                           {workingId === inv.id ? <Loader2 size={12} className="animate-spin" /> : 'Retry'}
                         </button>
@@ -1132,20 +1141,438 @@ const EInvoiceQueueTab = () => {
   );
 };
 
+// ─── AR Aging Tab (Phase 12) ──────────────────────────────────────────────────
+const ARAgingTab = () => {
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const { error: toastError } = useToast();
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.finance.getInvoices({ status: 'UNPAID', ordering: 'invoice_date', page_size: 200 }).catch(() => ({ results: [] }));
+      setInvoices(Array.isArray(data.results) ? data.results : Array.isArray(data) ? data : []);
+    } catch { toastError('Failed to load invoices'); }
+    finally { setLoading(false); }
+  }, [toastError]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const today = new Date();
+  const getDays = (inv: any) => {
+    const d = inv.invoice_date || inv.created_at;
+    if (!d) return 0;
+    return Math.floor((today.getTime() - new Date(d).getTime()) / 86400000);
+  };
+
+  const buckets = [
+    { key: '0-30',  label: '0–30 days',   filter: (n: number) => n >= 0 && n <= 30 },
+    { key: '31-60', label: '31–60 days',  filter: (n: number) => n >= 31 && n <= 60 },
+    { key: '61-90', label: '61–90 days',  filter: (n: number) => n >= 61 && n <= 90 },
+    { key: '90+',   label: '90+ days',    filter: (n: number) => n > 90 },
+  ];
+
+  const bucketed = buckets.map(b => ({
+    ...b,
+    items: invoices.filter(inv => b.filter(getDays(inv))),
+  }));
+
+  const totalAR = invoices.reduce((s: number, inv: any) => s + Number(inv.amount || 0), 0);
+  const bucketColors = ['var(--green)', 'var(--amber)', 'var(--orange, #f97316)', 'var(--red)'];
+
+  const toggleBucket = (key: string) =>
+    setCollapsed(prev => ({ ...prev, [key]: !prev[key] }));
+
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+    </div>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* KPI Summary */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px' }}>
+        <div style={{ ...cardStyle, padding: '16px 18px' }}>
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Total AR</p>
+          <p style={{ fontSize: '20px', fontWeight: 800, color: 'var(--blue)', marginTop: '4px' }}>{fmt(totalAR)}</p>
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{invoices.length} invoices</p>
+        </div>
+        {bucketed.map((b, i) => {
+          const total = b.items.reduce((s: number, inv: any) => s + Number(inv.amount || 0), 0);
+          return (
+            <div key={b.key} style={{ ...cardStyle, padding: '16px 18px' }}>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{b.label}</p>
+              <p style={{ fontSize: '20px', fontWeight: 800, color: bucketColors[i], marginTop: '4px' }}>{fmt(total)}</p>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{b.items.length} invoices</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Refresh */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
+      </div>
+
+      {/* Buckets */}
+      {bucketed.map((b, bi) => {
+        const total = b.items.reduce((s: number, inv: any) => s + Number(inv.amount || 0), 0);
+        const isOpen = !collapsed[b.key];
+        return (
+          <div key={b.key} style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+            {/* Bucket header */}
+            <button
+              onClick={() => toggleBucket(b.key)}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'var(--cream2)', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Clock size={15} style={{ color: bucketColors[bi] }} />
+                <span style={{ fontWeight: 700, fontSize: '14px' }}>{b.label}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{b.items.length} invoice{b.items.length !== 1 ? 's' : ''}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <span style={{ fontWeight: 700, fontSize: '15px', color: bucketColors[bi] }}>{fmt(total)}</span>
+                {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </div>
+            </button>
+
+            {isOpen && (
+              <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--card-border)' }}>
+                    <th style={{ padding: '10px 20px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Customer</th>
+                    <th style={{ padding: '10px 20px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Invoice #</th>
+                    <th style={{ padding: '10px 20px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Amount (₹)</th>
+                    <th style={{ padding: '10px 20px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Days Outstanding</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.items.length === 0 && (
+                    <tr><td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>No invoices in this bucket</td></tr>
+                  )}
+                  {b.items.map((inv: any) => (
+                    <tr key={inv.id} style={{ borderBottom: '1px solid var(--cream2)' }}>
+                      <td style={{ padding: '11px 20px' }}>{inv.customer_name || '—'}</td>
+                      <td style={{ padding: '11px 20px', fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--blue)' }}>{inv.invoice_number || inv.id}</td>
+                      <td style={{ padding: '11px 20px', textAlign: 'right', fontWeight: 600 }}>{fmt(inv.amount)}</td>
+                      <td style={{ padding: '11px 20px', textAlign: 'right', color: bucketColors[bi], fontWeight: 600 }}>{getDays(inv)}d</td>
+                    </tr>
+                  ))}
+                  {/* Total row */}
+                  {b.items.length > 0 && (
+                    <tr style={{ background: 'var(--cream2)', borderTop: '2px solid var(--card-border)' }}>
+                      <td colSpan={2} style={{ padding: '10px 20px', fontWeight: 700, fontSize: '13px' }}>Total — {b.label}</td>
+                      <td style={{ padding: '10px 20px', textAlign: 'right', fontWeight: 700, fontSize: '13px', color: bucketColors[bi] }}>{fmt(total)}</td>
+                      <td style={{ padding: '10px 20px', textAlign: 'right', fontSize: '12px', color: 'var(--text-muted)' }}>{b.items.length} invoices</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// ─── GST Settings Tab (Phase 12) ─────────────────────────────────────────────
+const GSTSettingsTab = () => {
+  const { success, error: toastError } = useToast();
+  const [form, setForm] = useState({
+    gstin: '',
+    trade_name: '',
+    e_invoice_enabled: false,
+    irn_api_username: '',
+    irn_api_password: '',
+    sandbox_mode: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    api.finance.getGSTNConfig()
+      .then((data: any) => {
+        setForm({
+          gstin: data.gstin || '',
+          trade_name: data.trade_name || '',
+          e_invoice_enabled: !!data.e_invoice_enabled,
+          irn_api_username: data.irn_api_username || '',
+          irn_api_password: data.irn_api_password || '',
+          sandbox_mode: !!data.sandbox_mode,
+        });
+      })
+      .catch(() => { /* form stays empty */ })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const setF = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await api.finance.updateGSTNConfig(form);
+      success('GST settings saved');
+    } catch { toastError('Failed to save GST settings'); }
+    finally { setSaving(false); }
+  };
+
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
+      <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+    </div>
+  );
+
+  const inputStyle = { width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' as const };
+  const labelStyle = { fontSize: '12px', fontWeight: 600 as const, display: 'block' as const, marginBottom: '6px' };
+
+  return (
+    <div style={{ maxWidth: '560px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ ...cardStyle, padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+          <Settings size={18} style={{ color: 'var(--purple)' }} />
+          <h3 style={{ fontSize: '15px', fontWeight: 700 }}>GST / GSTN Configuration</h3>
+        </div>
+
+        {/* GSTIN */}
+        <div>
+          <label style={labelStyle}>GSTIN</label>
+          <input
+            value={form.gstin}
+            onChange={e => setF('gstin', e.target.value.toUpperCase().slice(0, 15))}
+            maxLength={15}
+            placeholder="22AAAAA0000A1Z5"
+            style={{ ...inputStyle, fontFamily: 'var(--mono)', letterSpacing: '0.05em' }}
+          />
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>15 characters max</p>
+        </div>
+
+        {/* Trade Name */}
+        <div>
+          <label style={labelStyle}>Trade Name</label>
+          <input
+            value={form.trade_name}
+            onChange={e => setF('trade_name', e.target.value)}
+            placeholder="Your Company Pvt. Ltd."
+            style={inputStyle}
+          />
+        </div>
+
+        {/* E-Invoice toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--cream)', borderRadius: '8px' }}>
+          <div>
+            <p style={{ fontWeight: 600, fontSize: '13px' }}>E-Invoice Enabled</p>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Enable IRP/IRN generation for invoices above ₹5 Cr turnover</p>
+          </div>
+          <button
+            onClick={() => setF('e_invoice_enabled', !form.e_invoice_enabled)}
+            style={{
+              width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', flexShrink: 0,
+              background: form.e_invoice_enabled ? 'var(--green)' : 'var(--text-muted)',
+              position: 'relative', transition: 'background 0.2s',
+            }}
+          >
+            <span style={{
+              position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+              left: form.e_invoice_enabled ? '23px' : '3px', transition: 'left 0.2s',
+            }} />
+          </button>
+        </div>
+
+        {/* IRN fields — only shown when e_invoice_enabled */}
+        {form.e_invoice_enabled && (
+          <>
+            <div>
+              <label style={labelStyle}>IRN API Username</label>
+              <input
+                value={form.irn_api_username}
+                onChange={e => setF('irn_api_username', e.target.value)}
+                placeholder="API username from NIC/GSP"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>IRN API Password</label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={form.irn_api_password}
+                  onChange={e => setF('irn_api_password', e.target.value)}
+                  placeholder="API password"
+                  style={{ ...inputStyle, paddingRight: '40px' }}
+                />
+                <button
+                  onClick={() => setShowPassword(v => !v)}
+                  style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+                  type="button"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Sandbox mode toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--cream)', borderRadius: '8px' }}>
+          <div>
+            <p style={{ fontWeight: 600, fontSize: '13px' }}>Sandbox Mode</p>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Use NIC sandbox environment for testing</p>
+          </div>
+          <button
+            onClick={() => setF('sandbox_mode', !form.sandbox_mode)}
+            style={{
+              width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', flexShrink: 0,
+              background: form.sandbox_mode ? 'var(--amber)' : 'var(--text-muted)',
+              position: 'relative', transition: 'background 0.2s',
+            }}
+          >
+            <span style={{
+              position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+              left: form.sandbox_mode ? '23px' : '3px', transition: 'left 0.2s',
+            }} />
+          </button>
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          style={{ ...btnPrimary, justifyContent: 'center', padding: '11px 0' }}
+        >
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} />}
+          {saving ? 'Saving…' : 'Save GST Settings'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ─── TDS Tab (Phase 12) ───────────────────────────────────────────────────────
+const TDSTab = () => {
+  const [entries, setEntries] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [noData, setNoData] = useState(false);
+  const { error: toastError } = useToast();
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setNoData(false);
+    try {
+      const data: any = await api.finance.listTDSEntries();
+      const list = Array.isArray(data?.results) ? data.results : Array.isArray(data) ? data : [];
+      setEntries(list);
+    } catch (e: any) {
+      // 404 or any error → show empty state gracefully
+      setNoData(true);
+      if (e?.response?.status !== 404) {
+        toastError('Failed to load TDS data');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [toastError]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const skeleton = Array.from({ length: 5 });
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Users size={16} style={{ color: 'var(--purple)' }} />
+          <span style={{ fontWeight: 700, fontSize: '14px' }}>TDS Entries</span>
+        </div>
+        <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
+      </div>
+
+      {loading ? (
+        <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
+              <tr>
+                {['Vendor/Customer', 'PAN', 'Section', 'TDS Amount (₹)', 'Deducted Date', 'Due Date'].map(h => (
+                  <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {skeleton.map((_, i) => (
+                <tr key={i} style={{ borderBottom: '1px solid var(--cream2)' }}>
+                  {Array.from({ length: 6 }).map((__, j) => (
+                    <td key={j} style={{ padding: '14px 16px' }}>
+                      <div style={{ height: '12px', borderRadius: '4px', background: 'var(--cream2)', width: j === 3 ? '80px' : '120px', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : noData || entries.length === 0 ? (
+        <div style={{ ...cardStyle, textAlign: 'center', padding: '64px 0' }}>
+          <Receipt size={32} style={{ color: 'var(--text-muted)', marginBottom: '12px' }} />
+          <p style={{ fontWeight: 600, fontSize: '15px', marginBottom: '6px' }}>No TDS data available</p>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+            {noData ? 'TDS entries endpoint returned no data or is not configured.' : 'No TDS entries found for this account.'}
+          </p>
+        </div>
+      ) : (
+        <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+          <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+            <thead style={{ background: 'var(--cream2)' }}>
+              <tr>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Vendor/Customer</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>PAN</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Section</th>
+                <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>TDS Amount (₹)</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Deducted Date</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Due Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e: any, i: number) => (
+                <tr key={e.id || i} style={{ borderBottom: '1px solid var(--cream2)' }}>
+                  <td style={{ padding: '12px 16px', fontWeight: 500 }}>{e.vendor_name || e.customer_name || '—'}</td>
+                  <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', letterSpacing: '0.05em' }}>{e.pan || '—'}</td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '5px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)' }}>
+                      {e.section || '—'}
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: 'var(--blue)' }}>{fmt(e.tds_amount || e.amount || 0)}</td>
+                  <td style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>{fmtDate(e.deducted_date || e.deduction_date)}</td>
+                  <td style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>{fmtDate(e.due_date)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function Finance() {
   const [activeTab, setActiveTab] = useState<FinanceTab>('invoices');
 
   const tabs: { id: FinanceTab; label: string; icon: any }[] = [
     { id: 'invoices',         label: 'Invoices', icon: FileText },
-    { id: 'payments',         label: 'Payments', icon: CreditCard },
+    { id: 'payments',         label: 'Payments', icon: Wallet },
     { id: 'reconciliation',   label: 'Carrier Recon', icon: BarChart2 },
     { id: 'tax',              label: 'Tax Rules', icon: Percent },
-    { id: 'settlements',      label: 'Settlements', icon: DollarSign },
+    { id: 'settlements',      label: 'Settlements', icon: IndianRupee },
     { id: 'cod',              label: 'COD Recon', icon: Truck },
     { id: 'settlement_files', label: 'Settlement Files', icon: FileSpreadsheet },
-    { id: 'gst_returns',      label: 'GST Returns', icon: Receipt },
+    { id: 'gst_returns',      label: 'GST Returns', icon: ScrollText },
     { id: 'einvoice_queue',   label: 'E-Invoice Queue', icon: AlertTriangle },
+    { id: 'ar_aging',         label: 'AR Aging', icon: Clock },
+    { id: 'gst_settings',     label: 'GST Settings', icon: Settings },
+    { id: 'tds',              label: 'TDS', icon: Users },
   ];
 
   return (
@@ -1173,6 +1600,9 @@ export default function Finance() {
       {activeTab === 'settlement_files' && <SettlementFilesTab />}
       {activeTab === 'gst_returns'      && <GSTReturnsTab />}
       {activeTab === 'einvoice_queue'   && <EInvoiceQueueTab />}
+      {activeTab === 'ar_aging'         && <ARAgingTab />}
+      {activeTab === 'gst_settings'     && <GSTSettingsTab />}
+      {activeTab === 'tds'              && <TDSTab />}
     </div>
   );
 }

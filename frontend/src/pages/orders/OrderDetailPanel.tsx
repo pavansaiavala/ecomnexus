@@ -7,6 +7,7 @@ import { formatCurrency } from '../../utils/formatters';
 import TransitionBar from '../../components/orders/TransitionBar';
 import { OrderRiskBadge } from '../../components/ui/AIBadge';
 import SLABadge from '../../components/ui/SLABadge';
+import CreateShipmentModal from './CreateShipmentModal';
 
 interface OrderDetailPanelProps {
   order: Order;
@@ -183,6 +184,17 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
   const [selectedNewFlow, setSelectedNewFlow] = useState('');
   const [reassigning, setReassigning] = useState(false);
   const { success, error: toastError } = useToast();
+  const [showEditAddress, setShowEditAddress] = useState(false);
+  const [addressForm, setAddressForm] = useState({
+    address_line_1: order.shipping_address?.address_line_1 || '',
+    address_line_2: order.shipping_address?.address_line_2 || '',
+    city: order.shipping_address?.city || '',
+    state: order.shipping_address?.state || '',
+    pincode: order.shipping_address?.pincode || '',
+    country: order.shipping_address?.country || 'India',
+  });
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [showShipmentModal, setShowShipmentModal] = useState(false);
 
   const orderWithFlow = order as any;
 
@@ -294,6 +306,22 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
     } catch (err) { 
       console.error('Failed to set priority:', err);
       toastError('Failed to set priority'); 
+    }
+  };
+
+  const handleSaveAddress = async () => {
+    setSavingAddress(true);
+    try {
+      const updated = await api.orders.update(String(order.id), {
+        shipping_address: addressForm,
+      });
+      onUpdate(updated as Order);
+      setShowEditAddress(false);
+      success('Shipping address updated');
+    } catch {
+      toastError('Failed to update address');
+    } finally {
+      setSavingAddress(false);
     }
   };
 
@@ -674,6 +702,12 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
               <div style={{ ...sectionLabel, display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <MapPin size={12} />
                 Ship To
+                <button
+                  onClick={() => setShowEditAddress(v => !v)}
+                  style={{ fontSize: '11px', padding: '2px 8px', borderRadius: 6, background: 'transparent', border: '1px solid var(--border)', cursor: 'pointer', color: 'var(--text-secondary)' }}
+                >
+                  {showEditAddress ? 'Cancel' : 'Edit'}
+                </button>
               </div>
               <div style={{ background: 'var(--cream)', borderRadius: '8px', padding: '12px', fontSize: '13px', lineHeight: 1.65 }}>
                 <div style={{ fontWeight: 700 }}>
@@ -693,6 +727,43 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                   <div style={{ color: 'var(--text-muted)', fontSize: '12px', marginTop: '2px' }}>{address.phone}</div>
                 )}
               </div>
+              {showEditAddress && (
+                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <input
+                    value={addressForm.address_line_1}
+                    onChange={e => setAddressForm(f => ({ ...f, address_line_1: e.target.value }))}
+                    placeholder="Address Line 1"
+                    style={{ padding: '8px 10px', borderRadius: 7, border: '1px solid var(--border)', fontSize: 12, width: '100%' }}
+                  />
+                  <input
+                    value={addressForm.address_line_2}
+                    onChange={e => setAddressForm(f => ({ ...f, address_line_2: e.target.value }))}
+                    placeholder="Address Line 2 (optional)"
+                    style={{ padding: '8px 10px', borderRadius: 7, border: '1px solid var(--border)', fontSize: 12, width: '100%' }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <input value={addressForm.city} onChange={e => setAddressForm(f => ({ ...f, city: e.target.value }))} placeholder="City" style={{ padding: '8px 10px', borderRadius: 7, border: '1px solid var(--border)', fontSize: 12 }} />
+                    <input value={addressForm.state} onChange={e => setAddressForm(f => ({ ...f, state: e.target.value }))} placeholder="State" style={{ padding: '8px 10px', borderRadius: 7, border: '1px solid var(--border)', fontSize: 12 }} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <input value={addressForm.pincode} onChange={e => setAddressForm(f => ({ ...f, pincode: e.target.value }))} placeholder="Pincode" maxLength={6} style={{ padding: '8px 10px', borderRadius: 7, border: '1px solid var(--border)', fontSize: 12 }} />
+                    <input value={addressForm.country} onChange={e => setAddressForm(f => ({ ...f, country: e.target.value }))} placeholder="Country" style={{ padding: '8px 10px', borderRadius: 7, border: '1px solid var(--border)', fontSize: 12 }} />
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      onClick={handleSaveAddress}
+                      disabled={savingAddress}
+                      style={{ padding: '7px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
+                    >
+                      {savingAddress && <Loader2 size={11} className="animate-spin" />}
+                      {savingAddress ? 'Saving…' : 'Save Address'}
+                    </button>
+                    <button onClick={() => setShowEditAddress(false)} style={{ padding: '7px 12px', background: 'transparent', border: '1px solid var(--border)', borderRadius: 7, fontSize: 12, cursor: 'pointer' }}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -725,7 +796,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
               style={{ 
                 padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--cream3)', 
                 fontSize: '12px', fontWeight: 600, background: '#fff', cursor: 'pointer',
-                color: PRIORITY_COLORS[e.target.value]?.color || 'inherit'
+                color: PRIORITY_COLORS[currentPriority]?.color || 'inherit'
               }}
             >
               {['LOW', 'NORMAL', 'HIGH', 'URGENT'].map(p => (
@@ -812,6 +883,20 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
             </div>
           </div>
 
+          {/* Create Shipment */}
+          {['PACKED', 'READY_FOR_PICKUP', 'PROCESSING'].includes(order.status) && (
+            <button
+              onClick={() => setShowShipmentModal(true)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px',
+                background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
+                borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+              }}
+            >
+              <Package size={13} /> Create Shipment
+            </button>
+          )}
+
           {/* Cancel Order */}
           {isCancellable && (
             <div>
@@ -885,6 +970,18 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
           <div style={{ height: '8px' }} />
         </div>
       </div>
+      {showShipmentModal && (
+        <CreateShipmentModal
+          orderId={order.id}
+          orderNumber={order.order_number}
+          onClose={() => setShowShipmentModal(false)}
+          onCreated={(shipment) => {
+            setShowShipmentModal(false);
+            onUpdate({ ...order, shipment_id: shipment.id } as any);
+            success(`Shipment created · AWB: ${shipment.awb_number || shipment.tracking_number || 'Pending'}`);
+          }}
+        />
+      )}
     </>
   );
 }

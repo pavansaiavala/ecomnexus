@@ -330,7 +330,7 @@ export default function WorkflowsTab() {
               </button>
             )}
             <button onClick={saveRule}
-              style={{ padding: '10px 16px', background: 'var(--orange)', color: '#fff',
+              style={{ padding: '10px 16px', background: 'var(--grad-sun-veggie)', color: '#fff',
                 border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
                 cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Save size={14} /> Save Rule
@@ -500,15 +500,15 @@ export default function WorkflowsTab() {
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button onClick={() => openEditor()}
           style={{
-            padding: '10px 16px', background: 'var(--orange)', color: '#fff', border: 'none',
-            borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', 
+            padding: '10px 16px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
+            borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
             display: 'flex', alignItems: 'center', gap: '8px'
           }}><Plus size={14} /> New Rule</button>
       </div>
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : rules.length === 0 ? (
         <EmptyState
@@ -547,7 +547,7 @@ export default function WorkflowsTab() {
                       background: isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
-                      <Activity size={20} style={{ color: isActive ? 'var(--orange)' : 'var(--text-muted)' }} />
+                      <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
                     </div>
                     <div>
                       <h4 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</h4>
@@ -607,7 +607,7 @@ export default function WorkflowsTab() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             {rule.conditions.map((cond, i) => (
                               <div key={i} style={{ fontSize: '12px', padding: '6px 10px', background: '#fff', borderRadius: '6px' }}>
-                                {i > 0 && <span style={{ color: 'var(--orange)', fontWeight: 600, marginRight: '8px' }}>{cond.logic}</span>}
+                                {i > 0 && <span style={{ color: 'var(--purple)', fontWeight: 600, marginRight: '8px' }}>{cond.logic}</span>}
                                 <span style={{ color: 'var(--text-secondary)' }}>
                                   {CONDITION_FIELDS.find(f => f.value === cond.field)?.label || cond.field}
                                 </span>
@@ -633,7 +633,7 @@ export default function WorkflowsTab() {
                               <div key={i} style={{ fontSize: '12px', padding: '6px 10px', background: '#fff', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {(() => {
                                   const ActionIcon = ACTION_TYPES.find(a => a.value === action.type)?.icon || Zap;
-                                  return <ActionIcon size={14} style={{ color: 'var(--orange)' }} />;
+                                  return <ActionIcon size={14} style={{ color: 'var(--purple)' }} />;
                                 })()}
                                 {ACTION_TYPES.find(a => a.value === action.type)?.label || action.type}
                               </div>
@@ -724,7 +724,7 @@ function ActionEditor({ action, index, onUpdate, onUpdateConfig, onRemove }: {
     <div style={{ padding: '16px', background: 'var(--cream)', borderRadius: '8px', border: '1px solid var(--cream3)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
         <span style={{ 
-          width: '24px', height: '24px', borderRadius: '50%', background: 'var(--orange)', color: '#fff',
+          width: '24px', height: '24px', borderRadius: '50%', background: 'var(--grad-sun-veggie)', color: '#fff',
           display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700
         }}>
           {index + 1}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Settings as SettingsIcon, CreditCard, Activity, Code,
+  Settings as SettingsIcon, CreditCard, Activity, Code, IndianRupee,
   History, Plus, Loader2, CheckCircle2, XCircle,
   Copy, Key, Globe, ArrowRight, Trash2, Check,
   AlertCircle, Search, Clock, User, Filter, Puzzle,
@@ -33,7 +33,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -76,13 +76,13 @@ const FinanceTab = () => {
     }
   };
 
-  if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} /></div>;
+  if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>;
 
   return (
     <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '800px' }}>
       <div style={cardStyle}>
         <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <CreditCard size={18} style={{ color: 'var(--orange)' }} /> Company & Invoice
+          <CreditCard size={18} style={{ color: 'var(--purple)' }} /> Company & Invoice
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
           <div>
@@ -141,7 +141,7 @@ const FinanceTab = () => {
       </div>
 
       <button type="submit" disabled={saving} style={{
-        padding: '12px 24px', background: 'var(--orange)', color: '#fff', border: 'none',
+        padding: '12px 24px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
         borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex',
         alignItems: 'center', gap: '8px', alignSelf: 'flex-start'
       }}>
@@ -182,14 +182,14 @@ const WorkflowsTab = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button style={{
-          padding: '10px 16px', background: 'var(--orange)', color: '#fff', border: 'none',
+          padding: '10px 16px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
           borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px'
-        }}><Plus size={14} /> New Rule</button>
+        }} onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'workflows' } }))}><Plus size={14} /> New Rule</button>
       </div>
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
         </div>
       ) : rules.length === 0 ? (
         <div style={{ ...cardStyle, textAlign: 'center', padding: '48px' }}>
@@ -209,14 +209,14 @@ const WorkflowsTab = () => {
                       background: isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
-                      <Activity size={20} style={{ color: isActive ? 'var(--orange)' : 'var(--text-muted)' }} />
+                      <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
                     </div>
                     <div>
                       <h4 style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{rule.name}</h4>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
                         <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream-2)', borderRadius: '4px' }}>{rule.trigger}</span>
                         <ArrowRight size={12} style={{ color: 'var(--text-muted)' }} />
-                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', borderRadius: '4px' }}>{rule.action}</span>
+                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', borderRadius: '4px' }}>{rule.action}</span>
                       </div>
                     </div>
                   </div>
@@ -245,9 +245,9 @@ const WorkflowsTab = () => {
 
 // ─── Developers Tab ───────────────────────────────────────────────────────────
 const WEBHOOK_EVENTS = [
-  'order.created', 'order.confirmed', 'order.shipped', 'order.delivered', 'order.cancelled',
-  'payment.received', 'return.initiated', 'return.completed', 'inventory.low_stock',
-  'customer.created', 'ticket.created', 'shipment.tracking_updated',
+  'order.created', 'order.updated', 'order.shipped', 'order.delivered', 'order.cancelled',
+  'return.created', 'payment.received', 'inventory.low_stock',
+  'customer.created', 'product.updated',
 ];
 
 const DevelopersTab = () => {
@@ -260,11 +260,13 @@ const DevelopersTab = () => {
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keyName, setKeyName] = useState('');
   const [keyScopes, setKeyScopes] = useState<string[]>([]);
+  const [keyExpiry, setKeyExpiry] = useState<'never' | '30d' | '90d' | '1y'>('never');
   const [keyCreating, setKeyCreating] = useState(false);
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
 
-  // Add Endpoint modal state
+  // Add / Edit Endpoint modal state
   const [showWebhookModal, setShowWebhookModal] = useState(false);
+  const [editingWebhook, setEditingWebhook] = useState<any>(null);
   const [webhookName, setWebhookName] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookEvents, setWebhookEvents] = useState<string[]>([]);
@@ -291,11 +293,23 @@ const DevelopersTab = () => {
 
   useEffect(() => { load(); }, [load]);
 
+  const computeExpiresAt = (expiry: 'never' | '30d' | '90d' | '1y'): string | null => {
+    if (expiry === 'never') return null;
+    const d = new Date();
+    if (expiry === '30d') d.setDate(d.getDate() + 30);
+    else if (expiry === '90d') d.setDate(d.getDate() + 90);
+    else if (expiry === '1y') d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString();
+  };
+
   const handleGenerateKey = async () => {
     if (!keyName.trim()) return;
     setKeyCreating(true);
     try {
-      const res = await api.developers.createApiKey({ name: keyName.trim(), scopes: keyScopes });
+      const payload: any = { name: keyName.trim(), scopes: keyScopes };
+      const expires_at = computeExpiresAt(keyExpiry);
+      if (expires_at) payload.expires_at = expires_at;
+      const res = await api.developers.createApiKey(payload);
       setNewKeyValue((res as any).key || (res as any).token || null);
       success('API key created');
       load();
@@ -303,22 +317,48 @@ const DevelopersTab = () => {
     finally { setKeyCreating(false); }
   };
 
+  const openAddWebhook = () => {
+    setEditingWebhook(null);
+    setWebhookName('');
+    setWebhookUrl('');
+    setWebhookEvents([]);
+    setShowWebhookModal(true);
+  };
+
+  const openEditWebhook = (w: any) => {
+    setEditingWebhook(w);
+    setWebhookName(w.name || '');
+    setWebhookUrl(w.url || '');
+    setWebhookEvents(w.events || w.event_types || []);
+    setShowWebhookModal(true);
+  };
+
   const handleAddWebhook = async () => {
     if (!webhookUrl.trim() || webhookEvents.length === 0) return;
     setWebhookCreating(true);
     try {
-      await api.developers.createWebhook({ 
-        url: webhookUrl.trim(), 
-        events: webhookEvents,
-        name: webhookName.trim() || undefined,
-      });
-      success('Webhook endpoint added');
+      if (editingWebhook) {
+        await api.webhooks.update(editingWebhook.id, {
+          url: webhookUrl.trim(),
+          event_types: webhookEvents,
+          name: webhookName.trim() || undefined,
+        });
+        success('Webhook endpoint updated');
+      } else {
+        await api.developers.createWebhook({
+          url: webhookUrl.trim(),
+          events: webhookEvents,
+          name: webhookName.trim() || undefined,
+        });
+        success('Webhook endpoint added');
+      }
       setShowWebhookModal(false);
+      setEditingWebhook(null);
       setWebhookName('');
       setWebhookUrl('');
       setWebhookEvents([]);
       load();
-    } catch { toastError('Failed to add webhook'); }
+    } catch { toastError(editingWebhook ? 'Failed to update webhook' : 'Failed to add webhook'); }
     finally { setWebhookCreating(false); }
   };
 
@@ -374,7 +414,7 @@ const DevelopersTab = () => {
 
       {/* Generate Key Modal */}
       {showKeyModal && (
-        <div style={modalBackdrop} onClick={() => { if (!keyCreating) { setShowKeyModal(false); setNewKeyValue(null); setKeyName(''); setKeyScopes([]); } }}>
+        <div style={modalBackdrop} onClick={() => { if (!keyCreating) { setShowKeyModal(false); setNewKeyValue(null); setKeyName(''); setKeyScopes([]); setKeyExpiry('never'); } }}>
           <div style={modalBox} onClick={e => e.stopPropagation()}>
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Generate New API Key</h3>
             {newKeyValue ? (
@@ -394,7 +434,7 @@ const DevelopersTab = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--cream2)', borderRadius: '8px', padding: '12px' }}>
                   <code style={{ flex: 1, fontSize: '12px', fontFamily: 'var(--mono)', wordBreak: 'break-all' }}>{newKeyValue}</code>
                   <button onClick={() => { navigator.clipboard.writeText(newKeyValue); success('Copied!'); }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--orange)' }}>
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--purple)' }}>
                     <Copy size={16} />
                   </button>
                 </div>
@@ -411,17 +451,35 @@ const DevelopersTab = () => {
                 </div>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px' }}>Scopes</label>
-                  <div style={{ display: 'flex', gap: '12px' }}>
-                    {(['read', 'write', 'admin'] as const).map(s => (
-                      <label key={s} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={keyScopes.includes(s)} onChange={() => toggleScope(s)} />
-                        {s.charAt(0).toUpperCase() + s.slice(1)}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 20px', padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                    {([
+                      'orders:read', 'orders:write',
+                      'products:read', 'products:write',
+                      'finance:read', 'customers:read',
+                      'webhooks:read', 'inventory:read',
+                    ] as const).map(s => (
+                      <label key={s} style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', cursor: 'pointer', padding: '3px 0' }}>
+                        <input type="checkbox" checked={keyScopes.includes(s)} onChange={() => toggleScope(s)} style={{ flexShrink: 0 }} />
+                        <code style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--text-primary)' }}>{s}</code>
                       </label>
                     ))}
                   </div>
                 </div>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Expires In</label>
+                  <select
+                    value={keyExpiry}
+                    onChange={e => setKeyExpiry(e.target.value as 'never' | '30d' | '90d' | '1y')}
+                    style={{ ...inp, cursor: 'pointer' }}
+                  >
+                    <option value="never">Never</option>
+                    <option value="30d">30 days</option>
+                    <option value="90d">90 days</option>
+                    <option value="1y">1 year</option>
+                  </select>
+                </div>
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                  <button onClick={() => { setShowKeyModal(false); setKeyName(''); setKeyScopes([]); }}
+                  <button onClick={() => { setShowKeyModal(false); setKeyName(''); setKeyScopes([]); setKeyExpiry('never'); }}
                     style={{ padding: '9px 16px', background: 'var(--cream)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
                     Cancel
                   </button>
@@ -436,11 +494,11 @@ const DevelopersTab = () => {
         </div>
       )}
 
-      {/* Add Webhook Modal */}
+      {/* Add / Edit Webhook Modal */}
       {showWebhookModal && (
-        <div style={modalBackdrop} onClick={() => { if (!webhookCreating) { setShowWebhookModal(false); setWebhookUrl(''); setWebhookEvents([]); setWebhookName(''); } }}>
-          <div style={{ ...modalBox, width: '480px' }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Add Webhook Endpoint</h3>
+        <div style={modalBackdrop} onClick={() => { if (!webhookCreating) { setShowWebhookModal(false); setEditingWebhook(null); setWebhookUrl(''); setWebhookEvents([]); setWebhookName(''); } }}>
+          <div style={{ ...modalBox, width: '520px' }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ fontSize: '15px', fontWeight: 700 }}>{editingWebhook ? 'Edit Webhook Endpoint' : 'Add Webhook Endpoint'}</h3>
             <div>
               <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Endpoint Name</label>
               <input value={webhookName} onChange={e => setWebhookName(e.target.value)} placeholder="e.g. Production Webhook" style={inp} />
@@ -450,24 +508,37 @@ const DevelopersTab = () => {
               <input value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-server.com/webhook" style={inp} />
             </div>
             <div>
-              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px' }}>Events to send *</label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '200px', overflowY: 'auto', padding: '8px', background: 'var(--cream2)', borderRadius: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <label style={{ fontSize: '12px', fontWeight: 600 }}>Event Types * <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 400 }}>({webhookEvents.length} selected)</span></label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" onClick={() => setWebhookEvents([...WEBHOOK_EVENTS])}
+                    style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: 'var(--cream2)', border: '1px solid var(--card-border)', cursor: 'pointer' }}>
+                    All
+                  </button>
+                  <button type="button" onClick={() => setWebhookEvents([])}
+                    style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', background: 'var(--cream2)', border: '1px solid var(--card-border)', cursor: 'pointer' }}>
+                    None
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 16px', padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
                 {WEBHOOK_EVENTS.map(ev => (
-                  <label key={ev} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer', padding: '4px 0' }}>
-                    <input type="checkbox" checked={webhookEvents.includes(ev)} onChange={() => toggleEvent(ev)} />
-                    <code style={{ fontFamily: 'var(--mono)', fontSize: '12px' }}>{ev}</code>
+                  <label key={ev} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer', padding: '5px 0' }}>
+                    <input type="checkbox" checked={webhookEvents.includes(ev)} onChange={() => toggleEvent(ev)} style={{ flexShrink: 0 }} />
+                    <code style={{ fontFamily: 'var(--mono)', fontSize: '11px', color: 'var(--text-primary)' }}>{ev}</code>
                   </label>
                 ))}
               </div>
             </div>
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-              <button onClick={() => { setShowWebhookModal(false); setWebhookUrl(''); setWebhookEvents([]); setWebhookName(''); }}
+              <button onClick={() => { setShowWebhookModal(false); setEditingWebhook(null); setWebhookUrl(''); setWebhookEvents([]); setWebhookName(''); }}
                 style={{ padding: '9px 16px', background: 'var(--cream)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
                 Cancel
               </button>
               <button onClick={handleAddWebhook} disabled={webhookCreating || !webhookUrl.trim() || webhookEvents.length === 0}
                 style={{ ...btnPrimary, opacity: webhookUrl.trim() && webhookEvents.length > 0 ? 1 : 0.5 }}>
-                {webhookCreating && <Loader2 size={13} className="animate-spin" />} Add Endpoint
+                {webhookCreating && <Loader2 size={13} className="animate-spin" />}
+                {editingWebhook ? 'Save Changes' : 'Add Endpoint'}
               </button>
             </div>
           </div>
@@ -478,37 +549,61 @@ const DevelopersTab = () => {
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Key size={18} style={{ color: 'var(--orange)' }} /> API Keys
+            <Key size={18} style={{ color: 'var(--purple)' }} /> API Keys
           </h3>
           <button onClick={() => { setShowKeyModal(true); setNewKeyValue(null); }} style={btnPrimary}>
             <Plus size={13} /> Generate New Key
           </button>
         </div>
-        {loading ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /> : (
+        {loading ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {apiKeys.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No API keys yet</p>}
-            {apiKeys.map((k: any) => (
-              <div key={k.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
-                <div>
-                  <p style={{ fontWeight: 600, fontSize: '13px' }}>{k.name}</p>
-                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>{k.key_prefix ?? k.keyPrefix}••••••••</p>
-                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    Created {k.created_at ? new Date(k.created_at).toLocaleDateString('en-IN') : '—'}
-                  </p>
+            {apiKeys.map((k: any) => {
+              const expiresAt = k.expires_at ? new Date(k.expires_at) : null;
+              const now = new Date();
+              const msUntilExpiry = expiresAt ? expiresAt.getTime() - now.getTime() : null;
+              const isExpiringSoon = msUntilExpiry !== null && msUntilExpiry > 0 && msUntilExpiry < 7 * 24 * 60 * 60 * 1000;
+              const isExpired = msUntilExpiry !== null && msUntilExpiry <= 0;
+              return (
+                <div key={k.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'var(--cream2)', borderRadius: '8px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <p style={{ fontWeight: 600, fontSize: '13px', margin: 0 }}>{k.name}</p>
+                      {isExpiringSoon && (
+                        <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', background: 'rgba(245,158,11,0.12)', color: '#b45309', border: '1px solid rgba(245,158,11,0.3)' }}>
+                          Expiring Soon
+                        </span>
+                      )}
+                      {isExpired && (
+                        <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', background: 'rgba(239,68,68,0.1)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.25)' }}>
+                          Expired
+                        </span>
+                      )}
+                    </div>
+                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)', margin: '2px 0 0' }}>{k.key_prefix ?? k.keyPrefix}••••••••</p>
+                    <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
+                      <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>
+                        Created {k.created_at ? new Date(k.created_at).toLocaleDateString('en-IN') : '—'}
+                      </p>
+                      <p style={{ fontSize: '11px', color: isExpiringSoon ? '#b45309' : 'var(--text-muted)', margin: 0 }}>
+                        Expires {expiresAt ? expiresAt.toLocaleDateString('en-IN') : 'Never'}
+                      </p>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ fontSize: '11px', padding: '3px 10px', background: 'var(--cream-2)', borderRadius: '20px' }}>
+                      {Array.isArray(k.scopes) && k.scopes.length > 0 ? k.scopes.join(', ') : (k.permissions ?? '—')}
+                    </span>
+                    <button
+                      onClick={() => handleDeleteKey(k.id)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ fontSize: '11px', padding: '3px 10px', background: 'var(--cream-2)', borderRadius: '20px' }}>
-                    {Array.isArray(k.scopes) ? k.scopes.join(', ') : (k.permissions ?? '—')}
-                  </span>
-                  <button 
-                    onClick={() => handleDeleteKey(k.id)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -517,13 +612,13 @@ const DevelopersTab = () => {
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Webhook size={18} style={{ color: 'var(--orange)' }} /> Webhooks
+            <Webhook size={18} style={{ color: 'var(--purple)' }} /> Webhooks
           </h3>
-          <button onClick={() => setShowWebhookModal(true)} style={btnSecondary}>
+          <button onClick={openAddWebhook} style={btnSecondary}>
             <Plus size={13} /> Add Endpoint
           </button>
         </div>
-        {loading ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} /> : (
+        {loading ? <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {webhooks.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No webhooks yet</p>}
             {webhooks.map((w: any) => {
@@ -544,14 +639,21 @@ const DevelopersTab = () => {
                       </div>
                       <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--mono)', marginTop: '2px' }}>{w.url}</p>
                     </div>
-                    <button 
+                    <button
+                      onClick={() => openEditWebhook(w)}
+                      style={{ ...btnSecondary, padding: '6px 12px', fontSize: '11px' }}
+                      title="Edit events"
+                    >
+                      <Edit2 size={13} /> Edit
+                    </button>
+                    <button
                       onClick={() => isExpanded ? setSelectedWebhook(null) : loadWebhookLogs(w)}
                       style={{ ...btnSecondary, padding: '6px 12px', fontSize: '11px' }}
                     >
                       {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       Logs
                     </button>
-                    <button 
+                    <button
                       onClick={() => handleDeleteWebhook(w.id)}
                       style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: '4px' }}
                     >
@@ -575,7 +677,7 @@ const DevelopersTab = () => {
                     <div style={{ borderTop: '1px solid var(--card-border)', background: 'var(--cream2)' }}>
                       {loadingLogs ? (
                         <div style={{ padding: '24px', textAlign: 'center' }}>
-                          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+                          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
                         </div>
                       ) : webhookLogs.length === 0 ? (
                         <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -675,7 +777,7 @@ const ModulesTab = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '600px' }}>
       <div style={{ ...cardStyle, background: 'rgba(255,107,53,0.05)', borderColor: 'rgba(255,107,53,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Puzzle size={20} style={{ color: 'var(--orange)' }} />
+          <Puzzle size={20} style={{ color: 'var(--purple)' }} />
           <p style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
             <strong>{enabled.size} modules active</strong>. Core modules are always enabled.
           </p>
@@ -707,7 +809,7 @@ const ModulesTab = () => {
                       background: isOn ? 'rgba(255,107,53,0.1)' : 'var(--cream-3)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
-                      <Icon size={18} style={{ color: isOn ? 'var(--orange)' : 'var(--text-muted)' }} />
+                      <Icon size={18} style={{ color: isOn ? 'var(--purple)' : 'var(--text-muted)' }} />
                     </div>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -719,7 +821,7 @@ const ModulesTab = () => {
                   </div>
                   <div style={{
                     width: '44px', height: '24px', borderRadius: '12px', padding: '2px',
-                    background: isOn ? 'var(--orange)' : 'var(--text-muted)',
+                    background: isOn ? 'var(--grad-sun-veggie)' : 'var(--text-muted)',
                   }}>
                     <div style={{
                       width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
@@ -741,7 +843,7 @@ export default function Settings() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('finance');
 
   const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'finance', label: 'Finance', icon: <CreditCard size={16} /> },
+    { id: 'finance', label: 'Finance', icon: <IndianRupee size={16} /> },
     { id: 'workflows', label: 'Workflows', icon: <Activity size={16} /> },
     { id: 'developers', label: 'Developers', icon: <Code size={16} /> },
     { id: 'audit', label: 'Audit Logs', icon: <History size={16} /> },
@@ -769,7 +871,7 @@ export default function Settings() {
               display: 'flex', alignItems: 'center', gap: '8px',
               padding: '10px 20px', borderRadius: '8px', border: 'none',
               fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-              background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
+              background: activeTab === tab.id ? 'var(--grad-sun-veggie)' : 'transparent',
               color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)'
             }}
           >

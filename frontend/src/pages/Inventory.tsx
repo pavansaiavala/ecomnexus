@@ -4,7 +4,7 @@ import api from '../services/api';
 import { useToast } from '../contexts/ToastContext';
 import DemandForecast from '../components/inventory/DemandForecast';
 
-type InvTab = 'overview' | 'ledger' | 'reorder' | 'transfers' | 'adjustments';
+type InvTab = 'overview' | 'ledger' | 'reorder' | 'transfers' | 'adjustments' | 'reserved';
 
 const TABS = [
   { id: 'overview' as InvTab,     label: 'Stock' },
@@ -12,11 +12,62 @@ const TABS = [
   { id: 'reorder' as InvTab,      label: 'Reorder Rules' },
   { id: 'transfers' as InvTab,    label: 'Transfers' },
   { id: 'adjustments' as InvTab,  label: 'Adjustments' },
+  { id: 'reserved' as InvTab,     label: 'Reserved' },
 ];
 
+// ─── Threshold Inline Edit ────────────────────────────────────────────────────
+function ThresholdEdit({ bucketId, value, onSaved }: { bucketId: string; value: number; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState(String(value));
+  const [saving, setSaving] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const save = async () => {
+    if (!val.trim() || isNaN(Number(val))) return;
+    setSaving(true);
+    try {
+      await api.inventory.updateStockBalance(bucketId, { low_stock_threshold: Number(val), reorder_point: Number(val) });
+      success('Threshold updated');
+      setEditing(false);
+      onSaved();
+    } catch { toastError('Failed to save threshold'); }
+    finally { setSaving(false); }
+  };
+
+  if (!editing) {
+    return (
+      <span
+        onClick={() => setEditing(true)}
+        style={{ cursor: 'pointer', padding: '2px 6px', borderRadius: 4, border: '1px dashed var(--border)', fontSize: 12, color: 'var(--text-secondary)' }}
+        title="Click to edit threshold"
+      >
+        {value}
+      </span>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <input
+        autoFocus
+        type="number"
+        min="0"
+        value={val}
+        onChange={e => setVal(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+        style={{ width: 60, padding: '2px 6px', fontSize: 12, border: '1px solid var(--purple)', borderRadius: 4 }}
+      />
+      <button onClick={save} disabled={saving} style={{ padding: '2px 6px', fontSize: 11, background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
+        {saving ? '…' : '✓'}
+      </button>
+      <button onClick={() => setEditing(false)} style={{ padding: '2px 6px', fontSize: 11, background: 'var(--cream2)', border: 'none', borderRadius: 4, cursor: 'pointer' }}>✕</button>
+    </div>
+  );
+}
+
 // ─── Stock Adjustment Modal ────────────────────────────────────────────────────
-function AdjustmentModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [form, setForm] = useState({ sku: '', warehouse_id: '', reason: 'MANUAL_ADD', quantity: '', notes: '' });
+function AdjustmentModal({ onClose, onDone, initialSku, initialWarehouseId }: { onClose: () => void; onDone: () => void; initialSku?: string; initialWarehouseId?: string }) {
+  const [form, setForm] = useState({ sku: initialSku || '', warehouse_id: initialWarehouseId || '', reason: 'DAMAGED', adjustment_type: 'INCREASE', quantity: '', notes: '' });
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const { success, error: toastError } = useToast();
@@ -35,6 +86,7 @@ function AdjustmentModal({ onClose, onDone }: { onClose: () => void; onDone: () 
         warehouse_id: form.warehouse_id,
         quantity: Number(form.quantity),
         reason: form.reason,
+        adjustment_type: form.adjustment_type,
         notes: form.notes,
       });
       success('Stock adjustment recorded');
@@ -64,15 +116,22 @@ function AdjustmentModal({ onClose, onDone }: { onClose: () => void; onDone: () 
             </select>
           </div>
           <div>
+            <label className="nx-label">Adjustment Type</label>
+            <select value={form.adjustment_type} onChange={e => setF('adjustment_type', e.target.value)} className="nx-input">
+              <option value="INCREASE">Increase (+)</option>
+              <option value="DECREASE">Decrease (−)</option>
+              <option value="SET">Set Absolute</option>
+            </select>
+          </div>
+          <div>
             <label className="nx-label">Reason</label>
             <select value={form.reason} onChange={e => setF('reason', e.target.value)} className="nx-input">
               {[
-                { value: 'MANUAL_ADD', label: 'Manual Add (+)' },
-                { value: 'MANUAL_REMOVE', label: 'Manual Remove (-)' },
-                { value: 'DAMAGED', label: 'Damaged (-)' },
-                { value: 'FOUND', label: 'Found (+)' },
-                { value: 'RETURNED', label: 'Returned (+)' },
-                { value: 'EXPIRED', label: 'Expired (-)' },
+                { value: 'DAMAGED', label: 'Damaged' },
+                { value: 'RECEIVED', label: 'Received' },
+                { value: 'AUDIT', label: 'Audit' },
+                { value: 'RETURN_RESTOCK', label: 'Return Restock' },
+                { value: 'OTHER', label: 'Other' },
               ].map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
@@ -268,8 +327,9 @@ const OverviewTab = () => {
   const [buckets, setBuckets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showAdj, setShowAdj] = useState(false);
+  const [adjTarget, setAdjTarget] = useState<{ sku: string; warehouseId: string } | null>(null);
   const [showTransfer, setShowTransfer] = useState(false);
+  const showAdj = adjTarget !== null;
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
 
@@ -331,7 +391,7 @@ const OverviewTab = () => {
           <button onClick={() => setShowTransfer(true)} className="nx-btn">
             <ArrowRight size={14} /> Transfer
           </button>
-          <button onClick={() => setShowAdj(true)} className="nx-btn nx-btn-primary">
+          <button onClick={() => setAdjTarget({ sku: '', warehouseId: '' })} className="nx-btn nx-btn-primary">
             <Plus size={14} /> Adjust Stock
           </button>
         </div>
@@ -341,17 +401,17 @@ const OverviewTab = () => {
         <table className="data-table">
           <thead>
             <tr>
-              {['SKU', 'Warehouse', 'Available', 'Reserved', 'In Transit', 'Total', 'Status'].map(h => <th key={h}>{h}</th>)}
+              {['SKU', 'Warehouse', 'Available', 'Reserved', 'In Transit', 'Total', 'Status', 'Threshold', 'Actions'].map(h => <th key={h}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {loading && Array.from({ length: 6 }).map((_, i) => (
-              <tr key={`sk-${i}`}><td colSpan={7} style={{ padding: 0 }}>
+              <tr key={`sk-${i}`}><td colSpan={9} style={{ padding: 0 }}>
                 <div className="nx-skeleton" style={{ height: 44, margin: '6px 16px' }} />
               </td></tr>
             ))}
             {!loading && !error && buckets.length === 0 && (
-              <tr><td colSpan={7} className="nx-table-state">
+              <tr><td colSpan={9} className="nx-table-state">
                 <Package size={28} style={{ color: 'var(--text-muted)', marginBottom: 8 }} />
                 <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>No inventory data</div>
               </td></tr>
@@ -375,13 +435,32 @@ const OverviewTab = () => {
                       <span className="badge-dot" />{statusLabel}
                     </span>
                   </td>
+                  <td>
+                    <ThresholdEdit bucketId={b.id} value={b.low_stock_threshold ?? b.reorder_point ?? 10} onSaved={load} />
+                  </td>
+                  <td>
+                    <button
+                      className="nx-btn"
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                      onClick={() => setAdjTarget({ sku: b.sku, warehouseId: b.warehouse_id || b.warehouse || '' })}
+                    >
+                      Adjust
+                    </button>
+                  </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      {showAdj && <AdjustmentModal onClose={() => setShowAdj(false)} onDone={load} />}
+      {adjTarget !== null && (
+        <AdjustmentModal
+          onClose={() => setAdjTarget(null)}
+          onDone={load}
+          initialSku={adjTarget.sku}
+          initialWarehouseId={adjTarget.warehouseId}
+        />
+      )}
       {showTransfer && <TransferModal onClose={() => setShowTransfer(false)} onDone={load} />}
     </>
   );
@@ -751,6 +830,51 @@ const AdjustmentsHistoryTab = () => {
   );
 };
 
+// ─── Reserved Tab ─────────────────────────────────────────────────────────────
+const ReservedTab = () => {
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    api.inventory.list({ show_reserved: true, page_size: 100 })
+      .then((d: any) => setItems((d?.results || []).filter((b: any) => (b.reserved_quantity || 0) > 0)))
+      .catch((e: any) => setError(e?.message || 'Failed to load'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <div className="nx-table-card">
+      <table className="data-table">
+        <thead>
+          <tr>{['SKU', 'Warehouse', 'Reserved', 'Available', 'Reason'].map(h => <th key={h}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {loading && Array.from({ length: 5 }).map((_, i) => (
+            <tr key={i}><td colSpan={5}><div className="nx-skeleton" style={{ height: 40, margin: '6px 16px' }} /></td></tr>
+          ))}
+          {!loading && error && (
+            <tr><td colSpan={5} className="nx-table-state"><AlertCircle size={24} style={{ color: 'var(--red)' }} /><div>{error}</div></td></tr>
+          )}
+          {!loading && !error && items.length === 0 && (
+            <tr><td colSpan={5} className="nx-table-state"><Package size={28} style={{ color: 'var(--text-muted)' }} /><div style={{ color: 'var(--text-secondary)' }}>No reserved stock</div></td></tr>
+          )}
+          {!loading && items.map((b, i) => (
+            <tr key={i}>
+              <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>{b.sku}</td>
+              <td style={{ color: 'var(--text-secondary)' }}>{b.warehouse_name || b.warehouse || '—'}</td>
+              <td style={{ fontWeight: 700, color: 'var(--amber)' }}>{b.reserved_quantity || 0}</td>
+              <td>{b.available_quantity || 0}</td>
+              <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>Open orders</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 export default function Inventory() {
   const [activeTab, setActiveTab] = useState<InvTab>('overview');
@@ -778,6 +902,7 @@ export default function Inventory() {
       {activeTab === 'reorder'      && <ReorderTab />}
       {activeTab === 'transfers'    && <TransfersTab />}
       {activeTab === 'adjustments'  && <AdjustmentsHistoryTab />}
+      {activeTab === 'reserved'     && <ReservedTab />}
 
       {/* Unused import quieter */}
       {false && <Loader2 size={0} />}

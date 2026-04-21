@@ -21,6 +21,7 @@ for reading/writing the stored secrets.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import logging
@@ -181,6 +182,101 @@ class BridgeAuthenticator:
             return AuthResult(False, error='Signature mismatch')
 
         # Good. Attach context for downstream views.
+        request.bridge_installation = installation
+        request.nexus_tenant = installation.tenant
+        return AuthResult(True, installation=installation)
+
+    # ── Platform-specific inbound webhook verification ────────────
+    # These verify webhooks pushed *by* the platform (Shopify / WooCommerce)
+    # to Nexus.  They are separate from verify_request() which verifies
+    # calls coming from the Nexus bridge plugin itself.
+
+    @staticmethod
+    def verify_shopify_hmac(secret: str, body: bytes, provided_hmac: str) -> bool:
+        """
+        Verify an inbound Shopify webhook.
+
+        secret        : SHOPIFY_WEBHOOK_SECRET (plaintext str from settings or
+                        the installation's webhook_secret field)
+        body          : request.body  — raw bytes, NOT decoded JSON
+        provided_hmac : value of the X-Shopify-Hmac-SHA256 header
+                        (Django META key: HTTP_X_SHOPIFY_HMAC_SHA256)
+        """
+        if not (secret and body is not None and provided_hmac):
+            return False
+        computed = base64.b64encode(
+            hmac.new(
+                secret.encode('utf-8'),
+                body,
+                digestmod=hashlib.sha256,
+            ).digest()
+        ).decode('utf-8')
+        return hmac.compare_digest(computed, provided_hmac)
+
+    @staticmethod
+    def verify_woocommerce_hmac(secret: str, body: bytes, provided_sig: str) -> bool:
+        """
+        Verify an inbound WooCommerce webhook.
+
+        secret       : WOOCOMMERCE_WEBHOOK_SECRET (plaintext str from settings
+                       or the installation's webhook_secret field)
+        body         : request.body  — raw bytes, NOT decoded JSON
+        provided_sig : value of the X-WC-Webhook-Signature header
+                       (Django META key: HTTP_X_WC_WEBHOOK_SIGNATURE)
+        """
+        if not (secret and body is not None and provided_sig):
+            return False
+        computed = base64.b64encode(
+            hmac.new(
+                secret.encode('utf-8'),
+                body,
+                digestmod=hashlib.sha256,
+            ).digest()
+        ).decode('utf-8')
+        return hmac.compare_digest(computed, provided_sig)
+
+    @classmethod
+    def verify_platform_webhook(cls, request, installation) -> AuthResult:
+        """
+        Dispatch to the correct platform HMAC verifier based on the
+        installation's platform field.
+
+        Handles:
+          SHOPIFY     — X-Shopify-Hmac-SHA256   (base64 HMAC-SHA256)
+          WOOCOMMERCE — X-WC-Webhook-Signature  (base64 HMAC-SHA256)
+
+        Returns an AuthResult just like verify_request(), so callers can
+        use a consistent interface.
+        """
+        platform = (getattr(installation, 'platform', '') or '').upper()
+        body = request.body if hasattr(request, 'body') else b''
+        secret = _decrypt_secret_field(installation.webhook_secret)
+
+        if not secret:
+            return AuthResult(False, error='webhook_secret not configured for installation')
+
+        if platform == 'SHOPIFY':
+            # Django converts X-Shopify-Hmac-SHA256 → HTTP_X_SHOPIFY_HMAC_SHA256
+            provided = request.META.get('HTTP_X_SHOPIFY_HMAC_SHA256', '').strip()
+            if not provided:
+                return AuthResult(False, error='Missing X-Shopify-Hmac-SHA256 header')
+            if not cls.verify_shopify_hmac(secret, body, provided):
+                return AuthResult(False, error='Shopify HMAC mismatch')
+
+        elif platform == 'WOOCOMMERCE':
+            # Django converts X-WC-Webhook-Signature → HTTP_X_WC_WEBHOOK_SIGNATURE
+            provided = request.META.get('HTTP_X_WC_WEBHOOK_SIGNATURE', '').strip()
+            if not provided:
+                return AuthResult(False, error='Missing X-WC-Webhook-Signature header')
+            if not cls.verify_woocommerce_hmac(secret, body, provided):
+                return AuthResult(False, error='WooCommerce HMAC mismatch')
+
+        else:
+            return AuthResult(
+                False,
+                error=f'Platform {platform!r} does not support direct webhook HMAC verification',
+            )
+
         request.bridge_installation = installation
         request.nexus_tenant = installation.tenant
         return AuthResult(True, installation=installation)

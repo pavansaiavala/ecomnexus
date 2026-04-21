@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Loader2, Plus, Trash2, Upload, X, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import type { Product } from '../../types';
@@ -100,7 +100,7 @@ export default function ProductFormModal({
 }) {
   const [saving, setSaving] = useState(false);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
-  const [activeTab, setActiveTab] = useState<'basic' | 'variants' | 'images'>('basic');
+  const [activeTab, setActiveTab] = useState<'basic' | 'variants' | 'images' | 'seo'>('basic');
   const [productImages, setProductImages] = useState<any[]>([]);
   const [imagesLoading, setImagesLoading] = useState(false);
 
@@ -120,7 +120,54 @@ export default function ProductFormModal({
     category: (product?.category as any)?.id || (product?.category as any) || '',
     tax_rate: (product as any)?.tax_rate || '',
     weight_grams: (product as any)?.weight_grams || '',
+    // SEO fields
+    meta_title: (product as any)?.meta_title || '',
+    meta_description: (product as any)?.meta_description || '',
+    slug: (product as any)?.slug || '',
+    og_image: (product as any)?.og_image || '',
   });
+
+  // SEO: debounce slug from name
+  const slugTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [seoOpen, setSeoOpen] = useState(false);
+
+  // Attribute-based variant generator state
+  const [attrOpen, setAttrOpen] = useState(false);
+  const [attributes, setAttributes] = useState<{ type: string; values: string }[]>([
+    { type: 'Color', values: '' },
+  ]);
+  const addAttribute = () => setAttributes(a => [...a, { type: 'Size', values: '' }]);
+  const removeAttribute = (i: number) => setAttributes(a => a.filter((_, idx) => idx !== i));
+  const setAttrField = (i: number, k: 'type' | 'values', v: string) =>
+    setAttributes(a => a.map((x, idx) => idx === i ? { ...x, [k]: v } : x));
+
+  const generateCombinations = () => {
+    const groups = attributes
+      .map(a => a.values.split(',').map(v => v.trim()).filter(Boolean).map(v => `${a.type}:${v}`))
+      .filter(g => g.length > 0);
+    if (!groups.length) return;
+    const cartesian = (arrays: string[][]): string[][] =>
+      arrays.reduce<string[][]>((acc, curr) =>
+        acc.flatMap(a => curr.map(b => [...a, b])), [[]]);
+    const combos = cartesian(groups);
+    const newVariants = combos.map(combo => ({
+      sku: '',
+      name: combo.join(' / '),
+      price: '',
+      compare_price: '',
+      cost_price: '',
+      weight_grams: '',
+      barcode: '',
+      stock_quantity: 0,
+      is_active: true,
+      images: [],
+    }));
+    setVariants(prev => {
+      // Remove the default blank variant if it has no SKU
+      const filtered = prev.filter(v => v.sku?.trim());
+      return [...filtered, ...newVariants];
+    });
+  };
 
   const [variants, setVariants] = useState<any[]>(() => {
     const existing = (product as any)?.variants;
@@ -147,6 +194,18 @@ export default function ProductFormModal({
   });
 
   const { success, error: toastError } = useToast();
+
+  // Auto-generate slug from name with debounce (only when slug is empty or was auto-generated)
+  const slugAutoRef = useRef(!(product as any)?.slug);
+  useEffect(() => {
+    if (!slugAutoRef.current) return;
+    if (slugTimerRef.current) clearTimeout(slugTimerRef.current);
+    slugTimerRef.current = setTimeout(() => {
+      const generated = form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      setForm(f => ({ ...f, slug: generated }));
+    }, 400);
+    return () => { if (slugTimerRef.current) clearTimeout(slugTimerRef.current); };
+  }, [form.name]);
 
   useEffect(() => {
     api.products.listCategories()
@@ -263,6 +322,10 @@ export default function ProductFormModal({
         category: form.category || null,
         tax_rate: form.tax_rate ? Number(form.tax_rate) : null,
         weight_grams: form.weight_grams ? Number(form.weight_grams) : null,
+        meta_title: form.meta_title || null,
+        meta_description: form.meta_description || null,
+        slug: form.slug || null,
+        og_image: form.og_image || null,
       };
 
       let savedProduct: any;
@@ -272,7 +335,9 @@ export default function ProductFormModal({
         savedProduct = await api.products.create(productPayload);
       }
 
+      const productId = String(savedProduct.id);
       for (const v of variants) {
+        if (!v.sku?.trim()) continue;
         const vData: any = {
           sku: v.sku,
           name: v.name,
@@ -282,12 +347,13 @@ export default function ProductFormModal({
           weight_grams: v.weight_grams || null,
           barcode: v.barcode || null,
           stock_quantity: v.stock_quantity || 0,
+          is_active: v.is_active !== false,
           product: savedProduct.id,
         };
         if (v.id) {
-          await api.products.updateVariant(v.id, vData).catch(() => {});
+          await api.products.updateVariant(productId, String(v.id), vData).catch(() => {});
         } else {
-          await api.products.createVariant(vData).catch(() => {});
+          await api.products.createVariant(productId, vData).catch(() => {});
         }
       }
 
@@ -304,6 +370,7 @@ export default function ProductFormModal({
   const tabs = [
     { id: 'basic', label: 'Basic Info' },
     { id: 'variants', label: `Variants (${variants.length})` },
+    { id: 'seo', label: 'SEO' },
     ...(product ? [{ id: 'images', label: `Images (${productImages.length})` }] : []),
   ];
 
@@ -406,12 +473,63 @@ export default function ProductFormModal({
                 </button>
               </div>
 
+              {/* Attribute / Combination Generator */}
+              <div style={{ marginBottom: '16px', border: '1px solid var(--card-border)', borderRadius: '8px', overflow: 'hidden' }}>
+                <button
+                  type="button"
+                  onClick={() => setAttrOpen(o => !o)}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--cream)', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                >
+                  <span>Generate Combinations (Color, Size, Material…)</span>
+                  {attrOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+                {attrOpen && (
+                  <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {attributes.map((attr, i) => (
+                      <div key={i} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 28px', gap: '8px', alignItems: 'center' }}>
+                        <select
+                          value={attr.type}
+                          onChange={e => setAttrField(i, 'type', e.target.value)}
+                          style={{ ...inp, padding: '6px 8px', fontSize: '12px', background: '#fff' }}
+                        >
+                          {['Color', 'Size', 'Material', 'Style', 'Finish'].map(t => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </select>
+                        <input
+                          value={attr.values}
+                          onChange={e => setAttrField(i, 'values', e.target.value)}
+                          placeholder="e.g. Red, Blue, Green (comma-separated)"
+                          style={{ ...inp, padding: '6px 8px', fontSize: '12px' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeAttribute(i)}
+                          disabled={attributes.length === 1}
+                          style={{ background: 'none', border: 'none', cursor: attributes.length === 1 ? 'not-allowed' : 'pointer', color: 'var(--red)', opacity: attributes.length === 1 ? 0.3 : 1, padding: '4px' }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button type="button" onClick={addAttribute} style={{ padding: '6px 12px', background: 'var(--cream2)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Plus size={12} /> Add Attribute
+                      </button>
+                      <button type="button" onClick={generateCombinations} style={{ padding: '6px 14px', background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <RefreshCw size={12} /> Generate Combinations
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Variants table */}
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                   <thead>
                     <tr style={{ background: 'var(--cream2)' }}>
-                      {['SKU *', 'Name', 'Price (₹)', 'Compare ₹', 'Cost ₹', 'Stock', 'Weight (g)', 'Barcode', 'Images', ''].map(h => (
+                      {['SKU *', 'Name', 'Price (₹)', 'Compare ₹', 'Cost ₹', 'Stock', 'Weight (g)', 'Barcode', 'Active', 'Images', ''].map(h => (
                         <th key={h} style={{ padding: '8px', textAlign: 'left', fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap', fontSize: '11px' }}>{h}</th>
                       ))}
                     </tr>
@@ -444,13 +562,21 @@ export default function ProductFormModal({
                           <input value={v.barcode || ''} onChange={e => setVariantField(idx, 'barcode', e.target.value)} style={{ ...inp, fontFamily: 'var(--mono)', fontSize: '12px', padding: '6px 8px' }} placeholder="1234567890" />
                         </td>
                         <td style={{ padding: '6px 4px', textAlign: 'center' }}>
+                          <input
+                            type="checkbox"
+                            checked={v.is_active !== false}
+                            onChange={e => setVariantField(idx, 'is_active', e.target.checked)}
+                            title="Active"
+                          />
+                        </td>
+                        <td style={{ padding: '6px 4px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                             {v.images?.length > 0 && (
                               <span style={{ fontSize: '10px', color: 'var(--green)' }}>{v.images.length} img</span>
                             )}
-                            <VariantImageUpload 
-                              variant={v} 
-                              onImageUploaded={(url) => handleVariantImageUpload(idx, url)} 
+                            <VariantImageUpload
+                              variant={v}
+                              onImageUploaded={(url) => handleVariantImageUpload(idx, url)}
                             />
                           </div>
                         </td>
@@ -465,6 +591,69 @@ export default function ProductFormModal({
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'seo' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 600 }}>Meta Title</label>
+                  <span style={{ fontSize: '11px', color: form.meta_title.length > 60 ? 'var(--red)' : 'var(--text-muted)' }}>
+                    {form.meta_title.length}/70
+                  </span>
+                </div>
+                <input
+                  value={form.meta_title}
+                  onChange={e => setField('meta_title', e.target.value)}
+                  maxLength={70}
+                  style={inp}
+                  placeholder="Page title for search engines"
+                />
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 600 }}>Meta Description</label>
+                  <span style={{ fontSize: '11px', color: form.meta_description.length > 140 ? 'var(--red)' : 'var(--text-muted)' }}>
+                    {form.meta_description.length}/160
+                  </span>
+                </div>
+                <textarea
+                  value={form.meta_description}
+                  onChange={e => setField('meta_description', e.target.value)}
+                  maxLength={160}
+                  rows={3}
+                  style={{ ...inp, resize: 'vertical' }}
+                  placeholder="Brief description for search results"
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>URL Slug</label>
+                <input
+                  value={form.slug}
+                  onChange={e => {
+                    slugAutoRef.current = false;
+                    setField('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
+                  }}
+                  style={{ ...inp, fontFamily: 'var(--mono)' }}
+                  placeholder="auto-generated-from-name"
+                />
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Auto-generated from product name. Edit to override.
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>OG Image URL</label>
+                <input
+                  value={form.og_image}
+                  onChange={e => setField('og_image', e.target.value)}
+                  style={inp}
+                  placeholder="https://example.com/og-image.jpg"
+                />
               </div>
             </div>
           )}

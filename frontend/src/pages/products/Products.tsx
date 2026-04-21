@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, Search, Plus, Trash2, Upload, Image as ImageIcon, X, AlertCircle, Package } from 'lucide-react';
+import { Loader2, Search, Plus, Trash2, Upload, Image as ImageIcon, X, AlertCircle, Package, Tag, ChevronRight, Pencil, Check } from 'lucide-react';
+import { CanDo } from '../../components/auth/CanDo';
 import api from '../../services/api';
 import type { Product } from '../../types';
 import ProductFormModal from './ProductFormModal';
@@ -13,6 +14,220 @@ const STATUS_TABS = [
   { value: 'inactive',  label: 'Inactive' },
   { value: 'low_stock', label: 'Low Stock' },
 ];
+
+// ─── Categories Tab ───────────────────────────────────────────────────────────
+function CategoriesTab() {
+  const [categories, setCategories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newName, setNewName] = useState('');
+  const [newParent, setNewParent] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const { success, error: toastError } = useToast();
+
+  const fetchCategories = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res: any = await api.products.listCategories();
+      setCategories(res.results || res || []);
+    } catch {
+      toastError('Failed to load categories');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchCategories(); }, [fetchCategories]);
+
+  const flatList = (cats: any[], depth = 0): { cat: any; depth: number }[] => {
+    const out: { cat: any; depth: number }[] = [];
+    for (const c of cats) {
+      out.push({ cat: c, depth });
+      if (c.children?.length) out.push(...flatList(c.children, depth + 1));
+    }
+    return out;
+  };
+
+  // Build flat list from all categories (treat parent=null as roots)
+  const allFlat = flatList(
+    categories.filter((c: any) => !c.parent),
+  );
+  // Also include categories that have a parent but whose parent wasn't returned nested
+  const listedIds = new Set(allFlat.map(x => x.cat.id));
+  const orphans = categories.filter((c: any) => c.parent && !listedIds.has(c.id));
+  orphans.forEach(c => allFlat.push({ cat: c, depth: 1 }));
+
+  const handleAdd = async () => {
+    if (!newName.trim()) return;
+    setAdding(true);
+    try {
+      await api.products.createCategory({ name: newName.trim(), parent: newParent || null });
+      success('Category created');
+      setNewName('');
+      setNewParent('');
+      fetchCategories();
+    } catch {
+      toastError('Failed to create category');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleEditSave = async (id: string) => {
+    if (!editName.trim()) return;
+    try {
+      await api.products.updateCategory(id, { name: editName.trim() });
+      success('Category updated');
+      setEditId(null);
+      fetchCategories();
+    } catch {
+      toastError('Failed to update category');
+    }
+  };
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Delete category "${name}"? This cannot be undone.`)) return;
+    setDeletingId(id);
+    try {
+      await api.products.deleteCategory(id);
+      success('Category deleted');
+      fetchCategories();
+    } catch {
+      toastError('Failed to delete category');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const inp = {
+    padding: '8px 12px',
+    borderRadius: '7px',
+    border: '1px solid var(--card-border)',
+    fontSize: '13px',
+    fontFamily: 'var(--font)',
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Add Category form */}
+      <div className="nx-table-card" style={{ padding: '16px' }}>
+        <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '12px' }}>Add Category</div>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <input
+            value={newName}
+            onChange={e => setNewName(e.target.value)}
+            placeholder="Category name"
+            style={{ ...inp, flex: '1 1 180px' }}
+            onKeyDown={e => e.key === 'Enter' && handleAdd()}
+          />
+          <select
+            value={newParent}
+            onChange={e => setNewParent(e.target.value)}
+            style={{ ...inp, flex: '1 1 180px', background: '#fff' }}
+          >
+            <option value="">— No parent (top level) —</option>
+            {categories.map((c: any) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <button
+            onClick={handleAdd}
+            disabled={adding || !newName.trim()}
+            className="nx-btn nx-btn-primary"
+            style={{ opacity: adding || !newName.trim() ? 0.6 : 1, whiteSpace: 'nowrap' }}
+          >
+            {adding ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+            Add
+          </button>
+        </div>
+      </div>
+
+      {/* Category tree */}
+      <div className="nx-table-card">
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+          </div>
+        ) : allFlat.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+            <Tag size={28} style={{ marginBottom: 8 }} />
+            <div style={{ fontWeight: 600 }}>No categories yet</div>
+          </div>
+        ) : (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Parent</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allFlat.map(({ cat, depth }) => (
+                <tr key={cat.id}>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: depth * 20 }}>
+                      {depth > 0 && <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
+                      {editId === String(cat.id) ? (
+                        <input
+                          value={editName}
+                          onChange={e => setEditName(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') handleEditSave(String(cat.id)); if (e.key === 'Escape') setEditId(null); }}
+                          autoFocus
+                          style={{ ...inp, padding: '4px 8px', fontSize: '13px' }}
+                        />
+                      ) : (
+                        <span style={{ fontWeight: depth === 0 ? 600 : 400 }}>{cat.name}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
+                    {cat.parent_name || (cat.parent ? `#${cat.parent}` : '—')}
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                      {editId === String(cat.id) ? (
+                        <>
+                          <button onClick={() => handleEditSave(String(cat.id))} className="nx-btn" style={{ padding: '4px 10px', fontSize: '12px' }}>
+                            <Check size={12} /> Save
+                          </button>
+                          <button onClick={() => setEditId(null)} className="nx-btn" style={{ padding: '4px 10px', fontSize: '12px' }}>
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => { setEditId(String(cat.id)); setEditName(cat.name); }}
+                            className="icon-btn"
+                            title="Edit name"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(String(cat.id), cat.name)}
+                            disabled={deletingId === String(cat.id)}
+                            className="icon-btn"
+                            style={{ color: 'var(--red-dark)', borderColor: 'var(--red-light)' }}
+                            title="Delete"
+                          >
+                            {deletingId === String(cat.id) ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // ─── Image Upload Modal ───────────────────────────────────────────────────────
 function ImageUploadModal({ product, onClose, onSaved }: { product: Product; onClose: () => void; onSaved: () => void }) {
@@ -133,6 +348,7 @@ function DeleteModal({ product, onClose, onDeleted }: { product: Product; onClos
 
 // ─── Main Products Page ────────────────────────────────────────────────────────
 export default function Products() {
+  const [pageTab, setPageTab] = useState<'products' | 'categories'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +362,9 @@ export default function Products() {
   const [uploadProduct, setUploadProduct] = useState<Product | null>(null);
   const [deleteProduct, setDeleteProduct] = useState<Product | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkPrice, setBulkPrice] = useState('');
+  const [bulkLoading, setBulkLoading] = useState(false);
+  const { success, error: toastError } = useToast();
   const pageSize = 24;
 
   useEffect(() => {
@@ -187,6 +406,42 @@ export default function Products() {
     else setSelectedIds(new Set(products.map(p => p.id)));
   };
 
+  const handleBulkPrice = async () => {
+    if (!bulkPrice || isNaN(Number(bulkPrice))) { toastError('Enter a valid price'); return; }
+    setBulkLoading(true);
+    try {
+      await api.products.bulkPriceUpdate({
+        product_ids: Array.from(selectedIds).map(String),
+        price_paise: Math.round(Number(bulkPrice) * 100),
+      });
+      success(`Price updated for ${selectedIds.size} product(s)`);
+      setSelectedIds(new Set());
+      setBulkPrice('');
+      fetchProducts();
+    } catch {
+      toastError('Bulk price update failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleBulkStatus = async (is_active: boolean) => {
+    setBulkLoading(true);
+    try {
+      await api.products.bulkStatus({
+        product_ids: Array.from(selectedIds).map(String),
+        is_active,
+      });
+      success(`${selectedIds.size} product(s) ${is_active ? 'activated' : 'deactivated'}`);
+      setSelectedIds(new Set());
+      fetchProducts();
+    } catch {
+      toastError('Bulk status update failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Page head */}
@@ -196,17 +451,98 @@ export default function Products() {
           <div className="nx-page-sub">{totalCount.toLocaleString()} products · live from backend</div>
         </div>
         <div className="nx-page-actions">
-          <button onClick={() => { setEditProduct(null); setFormOpen(true); }} className="nx-btn nx-btn-primary">
-            <Plus size={14} /> Add Product
-          </button>
+          {pageTab === 'products' && (
+            <button onClick={() => { setEditProduct(null); setFormOpen(true); }} className="nx-btn nx-btn-primary">
+              <Plus size={14} /> Add Product
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Page-level tabs: Products | Categories */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--card-border)', gap: 0 }}>
+        {([['products', 'Products'], ['categories', 'Categories']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setPageTab(id)}
+            style={{
+              padding: '10px 20px',
+              fontSize: '13px',
+              fontWeight: 600,
+              border: 'none',
+              background: 'transparent',
+              color: pageTab === id ? 'var(--orange)' : 'var(--text-secondary)',
+              borderBottom: pageTab === id ? '2px solid var(--orange)' : '2px solid transparent',
+              cursor: 'pointer',
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Categories tab */}
+      {pageTab === 'categories' && <CategoriesTab />}
+
+      {/* Products tab content */}
+      {pageTab === 'products' && <>
 
       {error && (
         <div className="nx-error-banner">
           <AlertCircle size={16} />
           <span>{error}</span>
           <button onClick={fetchProducts} className="nx-pagination-btn" style={{ marginLeft: 'auto' }}>Retry</button>
+        </div>
+      )}
+
+      {/* Bulk action bar */}
+      {selectedIds.size > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: 'var(--orange-light, #fff7ed)', border: '1px solid var(--orange)', borderRadius: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--orange)' }}>
+            {selectedIds.size} selected
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={bulkPrice}
+              onChange={e => setBulkPrice(e.target.value)}
+              placeholder="Price ₹"
+              style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid var(--card-border)', fontSize: 13, width: 110 }}
+            />
+            <button
+              onClick={handleBulkPrice}
+              disabled={bulkLoading || !bulkPrice}
+              className="nx-btn nx-btn-primary"
+              style={{ padding: '6px 12px', fontSize: 12, opacity: bulkLoading || !bulkPrice ? 0.6 : 1 }}
+            >
+              {bulkLoading ? <Loader2 size={12} className="animate-spin" /> : null} Apply Price
+            </button>
+          </div>
+          <button
+            onClick={() => handleBulkStatus(true)}
+            disabled={bulkLoading}
+            className="nx-btn"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+          >
+            Activate All
+          </button>
+          <button
+            onClick={() => handleBulkStatus(false)}
+            disabled={bulkLoading}
+            className="nx-btn"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+          >
+            Deactivate All
+          </button>
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="nx-btn"
+            style={{ padding: '6px 12px', fontSize: 12, marginLeft: 'auto' }}
+          >
+            <X size={12} /> Clear Selection
+          </button>
         </div>
       )}
 
@@ -289,10 +625,12 @@ export default function Products() {
                     <button onClick={() => { setEditProduct(p); setFormOpen(true); }} className="nx-btn" style={{ padding: '6px 12px', fontSize: 12 }}>
                       Edit
                     </button>
-                    <button onClick={() => setDeleteProduct(p)} className="icon-btn"
-                      style={{ color: 'var(--red-dark)', borderColor: 'var(--red-light)' }} title="Delete">
-                      <Trash2 size={14} />
-                    </button>
+                    <CanDo module="products" action="delete">
+                      <button onClick={() => setDeleteProduct(p)} className="icon-btn"
+                        style={{ color: 'var(--red-dark)', borderColor: 'var(--red-light)' }} title="Delete">
+                        <Trash2 size={14} />
+                      </button>
+                    </CanDo>
                   </div>
                 </td>
               </tr>
@@ -314,6 +652,7 @@ export default function Products() {
       {formOpen && <ProductFormModal product={editProduct} onClose={() => setFormOpen(false)} onSaved={() => { setFormOpen(false); fetchProducts(); }} />}
       {uploadProduct && <ImageUploadModal product={uploadProduct} onClose={() => setUploadProduct(null)} onSaved={() => { fetchProducts(); }} />}
       {deleteProduct && <DeleteModal product={deleteProduct} onClose={() => setDeleteProduct(null)} onDeleted={() => { fetchProducts(); setDeleteProduct(null); }} />}
+      </>}
     </div>
   );
 }

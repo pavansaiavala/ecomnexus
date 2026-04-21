@@ -35,7 +35,7 @@ client.interceptors.response.use(
       original._retry = true;
       try {
         if (!refreshPromise) {
-          const refresh = localStorage.getItem(REFRESH_KEY);
+          const refresh = sessionStorage.getItem(REFRESH_KEY) || localStorage.getItem(REFRESH_KEY);
           if (!refresh) throw new Error('No refresh token');
           refreshPromise = axios
             .post(`${API_BASE_URL}/auth/refresh/`, { refresh })
@@ -49,7 +49,7 @@ client.interceptors.response.use(
               refreshPromise = null;
               localStorage.removeItem(TOKEN_KEY);
               localStorage.removeItem(REFRESH_KEY);
-              window.location.href = '/login';
+              window.dispatchEvent(new CustomEvent('auth:logout'));
               throw err;
             });
         }
@@ -89,6 +89,7 @@ export const auth = {
       if (r.access) {
         localStorage.setItem(TOKEN_KEY, r.access);
         localStorage.setItem(REFRESH_KEY, r.refresh);
+        if (r.refresh) sessionStorage.setItem(REFRESH_KEY, r.refresh);
       }
       return r;  // May also return { challenge_token } if MFA required
     }),
@@ -96,6 +97,7 @@ export const auth = {
   logout: () => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
     return post('/auth/logout/').catch(() => { /* ignore */ });
   },
 
@@ -210,6 +212,16 @@ export const orders = {
   // Custom flow status (Sprint 10)
   transitionFlow: (id: string, flow_status_code: string, note?: string) =>
     post(`/orders/${id}/transition-flow/`, { flow_status_code, note }),
+
+  export: async (params?: Record<string, unknown>): Promise<Blob> => {
+    const query = params ? '?' + new URLSearchParams(params as any).toString() : '';
+    const token = localStorage.getItem(TOKEN_KEY) || '';
+    const r = await fetch(`${API_BASE_URL}/orders/${query}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'text/csv' },
+    });
+    if (!r.ok) throw new Error('Export failed');
+    return r.blob();
+  },
 };
 
 // ─── Products ───────────────────────────────────────────────────
@@ -245,8 +257,14 @@ export const products = {
     del(`/products/${productId}/images/${imageId}/`),
 
   // Categories
-  listCategories: () => get('/categories/'),
-  createCategory: (data: any) => post('/categories/', data),
+  listCategories: (params?: any) => get('/products/categories/', { params }),
+  createCategory: (data: any) => post('/products/categories/', data),
+  updateCategory: (id: string, data: any) => patch(`/products/categories/${id}/`, data),
+  deleteCategory: (id: string) => del(`/products/categories/${id}/`),
+
+  // Bulk operations
+  bulkPriceUpdate: (data: any) => post('/products/bulk-price-update/', data),
+  bulkStatus: (data: any) => post('/products/bulk-status/', data),
 };
 
 // ─── Inventory ──────────────────────────────────────────────────
@@ -282,8 +300,14 @@ export const inventory = {
   listPlatformThresholds: () => get('/inventory/platform-thresholds/'),
   setPlatformThreshold: (data: any) => post('/inventory/platform-thresholds/', data),
 
+  // Stock balance update (threshold / reorder_point)
+  updateStockBalance: (id: string, data: any) => patch('/inventory/stock-balances/' + id + '/', data),
+
   // Sync
   syncPlatform: (platform: string) => post('/inventory/sync/', { platform }),
+
+  // Aging report (P19-B)
+  getAgingReport: () => get('/inventory/aging-report/'),
 };
 
 // ─── Customers ──────────────────────────────────────────────────
@@ -320,9 +344,15 @@ export const customers = {
     patch(`/engagement/loyalty-programs/${programId}/tiers/${tierId}/`, data),
   listCustomerLoyalty: (params?: any) => get('/engagement/customer-loyalty/', { params }),
 
+  // Notes
+  getNotes: (customerId: string) => get(`/customers/${customerId}/notes/`),
+  addNote: (customerId: string, data: { text: string }) => post(`/customers/${customerId}/notes/`, data),
+  deleteNote: (noteId: string) => del(`/customers/notes/${noteId}/`),
+
   // Segments
-  listSegments: () => get('/customers/segments/'),
+  listSegments: (params?: any) => get('/customers/segments/', { params }),
   createSegment: (data: any) => post('/customers/segments/', data),
+  previewSegment: (data: any) => post('/customers/segments/preview/', data),
 };
 
 // ─── Payments ───────────────────────────────────────────────────
@@ -386,6 +416,13 @@ export const logistics = {
 
   // Manifest PDF
   getManifestPdf: (id: string) => get(`/logistics/manifests/${id}/pdf/`),
+
+  // P13 additions
+  configureCarrier: (id: string, data: any) => patch(`/logistics/carriers/${id}/config/`, data),
+  getShipmentLabel: (id: string) => get(`/logistics/shipments/${id}/label/`),
+
+  // Shipment stats (P19-C)
+  getShipmentStats: (params?: any) => get('/logistics/shipments/stats/', { params }),
 };
 
 // ─── Returns ────────────────────────────────────────────────────
@@ -404,7 +441,7 @@ export const returns = {
   submitQc: (id: string, grade: 'A' | 'B' | 'C', notes?: string) =>
     post(`/returns/returns/${id}/qc-grade/`, { grade, notes }),
 
-  generateLabel: (id: string) => post(`/returns/returns/${id}/generate-label/`),
+  generateLabel: (id: string) => post(`/returns/${id}/generate-label/`),
   markReceived: (id: string) => post(`/returns/returns/${id}/mark-received/`),
   issueRefund: (id: string, amount_paise?: number) =>
     post(`/returns/returns/${id}/refund/`, { amount_paise }),
@@ -420,6 +457,12 @@ export const returns = {
   updateReturn: (id: string, data: any) => patch(`/returns/returns/${id}/`, data),
   qcGrade: (id: string, data: { grade: 'A' | 'B' | 'C'; notes?: string }) =>
     post(`/returns/returns/${id}/qc-grade/`, data),
+  // P9-A: QC grading with full condition/can_relist/notes payload
+  qcGradeFull: (id: string, data: { condition: string; can_relist: boolean; notes: string }) =>
+    patch(`/returns/${id}/qc-grade/`, data),
+  // P9-B: Process refund with method/amount/reason
+  refund: (id: string, data: { refund_method: string; amount_paise: number; reason?: string }) =>
+    post(`/returns/${id}/refund/`, data),
   processRefund: (id: string, amount_paise?: number) =>
     post(`/returns/returns/${id}/refund/`, amount_paise ? { amount_paise } : {}),
   getReturnPolicies: () => get('/returns/policies/'),
@@ -505,7 +548,9 @@ export const vendors = {
   createPO: (data: any) => post('/vendors/purchase-orders/', data),
   createPurchaseOrder: (data: any) => post('/vendors/purchase-orders/', data),
   approvePO: (id: string) => post(`/vendors/purchase-orders/${id}/approve/`),
+  rejectPO: (id: string, data: { reason: string }) => post(`/vendors/purchase-orders/${id}/reject/`, data),
   cancelPO: (id: string, reason: string) => post(`/vendors/purchase-orders/${id}/cancel/`, { reason }),
+  getScorecard: (id: string) => get(`/vendors/${id}/scorecard/`),
 
   // GRNs
   listGRNs: (params?: any) => get('/vendors/grns/', { params }),
@@ -586,6 +631,7 @@ export const b2b = {
 export const finance = {
   // ✅ Fixed from Sprint 1
   getStats: () => get('/finance/dashboard-stats/'),
+  getDashboardStats: () => get('/finance/dashboard-stats/'),
 
   // Invoices
   listInvoices: (params?: any) => get('/finance/invoices/', { params }),
@@ -644,7 +690,6 @@ export const finance = {
   getInvoices: (params?: any) => get('/finance/invoices/', { params }),
   getCarrierReconciliations: (params?: any) =>
     get('/finance/carrier-reconciliations/', { params }),
-  getDashboardStats: () => get('/finance/dashboard-stats/'),
   getPlatformSettlements: (params?: any) =>
     get('/finance/platform-settlements/', { params }),
   getTaxRules: () => get('/finance/tax-rules/'),
@@ -720,6 +765,13 @@ export const finance = {
     post(`/finance/invoices/${invoiceId}/retry-irn/`),
   cancelIRN: (invoiceId: string, reason: string = '1') =>
     post(`/finance/invoices/${invoiceId}/cancel-irn/`, { reason }),
+
+  // ─── GSTN Config (Phase 12) ─────────────────────────────────────
+  getGSTNConfig: () => get('/finance/gstn-config/'),
+  updateGSTNConfig: (data: any) => put('/finance/gstn-config/', data),
+
+  // ─── TDS Entries (Phase 12) ─────────────────────────────────────
+  listTDSEntries: (params?: any) => get('/finance/tds-entries/', { params }),
 };
 
 // ─── Marketplace ────────────────────────────────────────────────
@@ -739,6 +791,16 @@ export const marketplace = {
   // Sync all bridges / marketplaces at once
   syncAll: () => post('/marketplace/sync-all/', {}),
   syncChannel: (channel: string) => post(`/marketplace/sync/${channel}/`, {}),
+
+  // P14-A: Per-channel sync config
+  getSyncConfig: (channel: string) => get(`/marketplace/health/${channel}/sync-config/`),
+  updateSyncConfig: (channel: string, data: any) => patch(`/marketplace/health/${channel}/sync-config/`, data),
+
+  // P14-B: Pricing rules
+  listPricingRules: (params?: any) => get('/marketplace/pricing-rules/', { params }),
+  createPricingRule: (data: any) => post('/marketplace/pricing-rules/', data),
+  updatePricingRule: (id: string, data: any) => patch(`/marketplace/pricing-rules/${id}/`, data),
+  deletePricingRule: (id: string) => del(`/marketplace/pricing-rules/${id}/`),
 };
 
 // ─── Engagement ─────────────────────────────────────────────────
@@ -764,6 +826,15 @@ export const engagement = {
     post(`/engagement/campaigns/${id}/schedule/`, { scheduled_at }),
   pauseCampaign: (id: string) => post(`/engagement/campaigns/${id}/pause/`),
   sendCampaign: (id: string) => post(`/engagement/campaigns/${id}/send-now/`),
+
+  // Campaign Analytics
+  getCampaignAnalytics: (id: string) => get(`/engagement/campaigns/${id}/analytics/`),
+
+  // Templates
+  listTemplates: (params?: any) => get('/engagement/templates/', { params }),
+  createTemplate: (data: any) => post('/engagement/templates/', data),
+  updateTemplate: (id: string, data: any) => patch(`/engagement/templates/${id}/`, data),
+  deleteTemplate: (id: string) => del(`/engagement/templates/${id}/`),
 
   // Automation flows (engagement-level, separate from WorkflowRule)
   listAutomationFlows: () => get('/engagement/automation-flows/'),
@@ -914,6 +985,9 @@ export const notifications = {
   listInbox: () => get('/notifications/inbox/'),
   markRead: (id: string) => post(`/notifications/inbox/${id}/read/`),
   markAllRead: () => post('/notifications/inbox/mark-all-read/'),
+
+  // In-app bell notifications
+  list: (params?: any) => get('/notifications/', { params }),
 };
 
 // ─── Global Search ──────────────────────────────────────────────
@@ -957,6 +1031,11 @@ export const settings = {
   getTenant: () => get('/settings/tenant/'),
   updateTenant: (data: any) => patch('/settings/tenant/', data),
 
+  // Namespace-based settings (P17)
+  saveSettings: (data: any) => post('/settings/', data),
+  getSettings: (namespace: string) => get(`/settings/?namespace=${namespace}`),
+  testEmail: (data: any) => post('/settings/test-email/', data),
+
   // Feature flags
   listFeatureFlags: () => get('/feature-flags/'),
   toggleFeatureFlag: (key: string, enabled: boolean) =>
@@ -970,6 +1049,22 @@ export const settings = {
   listPlugins: () => get('/plugins/'),
   togglePlugin: (key: string, enabled: boolean) =>
     patch(`/plugins/${key}/`, { is_active: enabled }),
+};
+
+// ─── Bridges / WooCommerce ──────────────────────────────────────
+
+export const bridges = {
+  testWooCommerce: () => get('/v1/bridges/woocommerce/test/'),
+  connectWooCommerce: (data: any) => post('/v1/bridges/woocommerce/connect/', data),
+  getWooCommerceStatus: () => get('/v1/bridges/woocommerce/status/'),
+};
+
+// ─── External Integrations (P17-B) ─────────────────────────────
+
+export const externalIntegrations = {
+  connectZohoBooks: (data: any) => post('/integrations/zoho-books/connect/', data),
+  getZohoBooksStatus: () => get('/integrations/zoho-books/status/'),
+  disconnectZohoBooks: () => post('/integrations/zoho-books/disconnect/'),
 };
 
 // ─── API Keys ───────────────────────────────────────────────────
@@ -1017,8 +1112,8 @@ export const permissions = {
 // ─── Metrics (Dashboard) ───────────────────────────────────────
 
 export const metrics = {
-  get: (metric: string, params?: any) => get(`/metrics/${metric}/`, { params }),
-  getDashboardSummary: () => get('/metrics/dashboard-summary/'),
+  // Prometheus scrape endpoint — text/plain, not for UI use
+  scrape: () => get('/metrics/'),
 };
 
 // ─── Reports (preserved from prior phase) ───────────────────────
@@ -1036,6 +1131,15 @@ export const reports = {
   getRun: (id: string) => get(`/finance/report-runs/${id}/`),
   createRun: (templateId: string) => post('/finance/report-runs/', { template_id: templateId }),
   downloadRun: (id: string) => get(`/finance/report-runs/${id}/download/`, { responseType: 'blob' }),
+  downloadReportRun: (id: string): Promise<{ blob: Blob; filename: string }> => {
+    const token = localStorage.getItem(TOKEN_KEY) || '';
+    return fetch(`${API_BASE_URL}/finance/report-runs/${id}/download/`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: '*/*' },
+    }).then(async r => ({
+      blob: await r.blob(),
+      filename: r.headers.get('content-disposition')?.match(/filename="(.+)"/)?.[1] || `report_${id}.csv`,
+    }));
+  },
 
   // Export a template as Excel — posts filters, receives xlsx blob,
   // triggers a browser download and returns the filename used.
@@ -1159,9 +1263,12 @@ export const pos = {
   getSale: (id: string) => get(`/pos/sales/${id}/`),
   createSale: (data: any) => post('/pos/sales/', data),
   
+  cashMovement: (id: string, data: any) => post(`/pos/sessions/${id}/cash-movement/`, data),
+
   listClickCollect: (params?: any) => get('/pos/click-collect/', { params }),
   getClickCollect: (id: string) => get(`/pos/click-collect/${id}/`),
   updateClickCollect: (id: string, data: any) => patch(`/pos/click-collect/${id}/`, data),
+  markPickedUp: (id: string) => post(`/pos/click-collect/${id}/pickup/`),
 };
 
 // ─── Warranty Management ────────────────────────────────────────
@@ -1179,6 +1286,7 @@ export const warranty = {
   updateClaim: (id: string, data: any) => patch(`/warranty/claims/${id}/`, data),
   
   listExpiryBatches: (params?: any) => get('/warranty/expiry-batches/', { params }),
+  notifyBatch: (id: string) => post(`/warranty/expiry-batches/${id}/notify/`),
 };
 
 // ─── Fast Commerce (Q-commerce) ─────────────────────────────────
@@ -1199,6 +1307,9 @@ export const fastCommerce = {
   updateDarkStore: (id: string, data: any) => patch(`/fast-commerce/dark-stores/${id}/`, data),
   
   listDarkStoreInventory: (params?: any) => get('/fast-commerce/dark-store-inventory/', { params }),
+  updateDSInventory: (id: string, data: any) => patch(`/fast-commerce/dark-store-inventory/${id}/`, data),
+  createSlot: (data: any) => post('/fast-commerce/delivery-slots/', data),
+  checkAvailability: (params: any) => get('/fast-commerce/slot-availability/', { params }),
 };
 
 // ─── ERP Integration ────────────────────────────────────────────
@@ -1207,7 +1318,14 @@ export const erp = {
   listSyncLogs: (params?: any) => get('/erp/sync-logs/', { params }),
   getSyncLog: (id: string) => get(`/erp/sync-logs/${id}/`),
   retrySync: (id: string) => post(`/erp/sync-logs/${id}/retry/`),
-  
+
+  listConnections: () => get('/erp/connections/'),
+  testConnection: (data: any) => post('/erp/connections/test/', data),
+  createConnection: (data: any) => post('/erp/connections/', data),
+
+  triggerSync: (data: any) => post('/erp/sync/trigger/', data),
+  getSyncJob: (jobId: string) => get(`/erp/sync/jobs/${jobId}/`),
+
   listMappings: (params?: any) => get('/erp/mappings/', { params }),
   getMapping: (id: string) => get(`/erp/mappings/${id}/`),
   createMapping: (data: any) => post('/erp/mappings/', data),
@@ -1262,6 +1380,9 @@ const api = {
   warranty,
   fastCommerce,
   erp,
+  bridges,
+  externalIntegrations,
+  integrations: externalIntegrations,
 };
 
 export default api;

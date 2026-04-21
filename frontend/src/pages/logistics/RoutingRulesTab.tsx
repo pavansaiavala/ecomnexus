@@ -12,7 +12,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };

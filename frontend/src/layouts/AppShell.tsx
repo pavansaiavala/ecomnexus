@@ -5,6 +5,10 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { SectionErrorFallback } from '../components/ErrorBoundary';
 import { useAuth } from '../contexts/AuthContext';
 import AiRail, { loadRailCollapsed, saveRailCollapsed } from '../components/ai/AiRail';
+import { usePermission } from '../hooks/usePermission';
+import { ShieldOff } from 'lucide-react';
+import OnboardingWizard from '../components/onboarding/OnboardingWizard';
+import api from '../services/api';
 
 // Lazy load all page components
 import {
@@ -33,6 +37,7 @@ import {
   LazyWarranty,
   LazyFastCommerce,
   LazyERP,
+  LazyReports,
 } from '../routes/lazyRoutes';
 
 const pageTitles: Record<string, { title: string; subtitle?: string }> = {
@@ -43,6 +48,7 @@ const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   inventory: { title: 'Inventory', subtitle: 'Stock levels and warehouse management' },
   warehouse: { title: 'Warehouse', subtitle: 'Pick, pack, and ship operations' },
   logistics: { title: 'Logistics', subtitle: 'Shipping and carrier management' },
+  reports: { title: 'Reports & Analytics', subtitle: 'Sales, inventory, operations insights' },
   returns: { title: 'Returns', subtitle: 'Return and refund processing' },
   finance: { title: 'Finance', subtitle: 'Revenue, invoices, and settlements' },
   zeron: { title: 'Zeron AI', subtitle: 'AI-powered insights and automation' },
@@ -80,6 +86,7 @@ const viewComponents: Record<string, React.ComponentType<any>> = {
   engagement: LazyEngagement,
   tickets: LazyTickets,
   logistics: LazyLogistics,
+  reports: LazyReports,
   flows: LazyFlows,
   workflows: LazyWorkflows,
   promotions: LazyPromotions,
@@ -95,6 +102,8 @@ function AppShellContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewError, setViewError] = useState<Error | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(() => loadRailCollapsed());
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const toggleRail = () => {
     setRailCollapsed(prev => {
@@ -117,6 +126,31 @@ function AppShellContent() {
     return () => window.removeEventListener('navigate', handleNavigate as EventListener);
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    // Fast path: already marked complete in localStorage
+    if (localStorage.getItem('nx_onboarding_complete') === '1') return;
+    // Check onboarding_complete from user object first, then fallback to API
+    if ((user as any)?.onboarding_complete === false) {
+      setShowOnboarding(true);
+      return;
+    }
+    api.settings.getSettings('core')
+      .then((res: any) => {
+        const value = res?.value ?? res?.results?.[0]?.value ?? null;
+        if (value?.onboarding_complete === true) {
+          // Mark complete in localStorage so we skip the API call next time
+          localStorage.setItem('nx_onboarding_complete', '1');
+        } else if (value && value.onboarding_complete === false) {
+          setShowOnboarding(true);
+        } else if (!value) {
+          // No core settings yet — new user, show onboarding
+          setShowOnboarding(true);
+        }
+      })
+      .catch(() => { /* ignore — don't block app if settings call fails */ });
+  }, [user]);
+
   if (loading) {
     return (
       <div
@@ -133,6 +167,8 @@ function AppShellContent() {
     );
   }
 
+  const { canView } = usePermission();
+
   if (!user) {
     return (
       <Suspense fallback={<PageLoader fullScreen text="Loading..." />}>
@@ -146,15 +182,31 @@ function AppShellContent() {
 
   return (
     <div className={`nx-shell ${railCollapsed ? 'with-rail-collapsed' : 'with-rail'}`}>
-      <Sidebar currentView={currentView} onNavigate={setCurrentView} />
+      <Sidebar
+        currentView={currentView}
+        onNavigate={(view) => { setCurrentView(view); setSidebarOpen(false); }}
+        isOpen={sidebarOpen}
+        onOverlayClick={() => setSidebarOpen(false)}
+      />
       <div className="nx-main">
-        <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} />
+        <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} onMenuClick={() => setSidebarOpen(true)} />
         <main className="nx-content">
           {viewError ? (
             <SectionErrorFallback
               error={viewError}
               onRetry={() => setViewError(null)}
             />
+          ) : !canView(currentView) ? (
+            <div style={{ padding: '60px', textAlign: 'center' }}>
+              <ShieldOff size={48} style={{ color: 'var(--text-muted)', margin: '0 auto 16px', display: 'block' }} />
+              <div style={{ fontSize: '18px', fontWeight: 700, marginBottom: 8 }}>Access Restricted</div>
+              <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: 20 }}>
+                Your role does not have access to this module.
+              </div>
+              <button className="nx-btn nx-btn-primary" onClick={() => setCurrentView('dashboard')}>
+                Back to Dashboard
+              </button>
+            </div>
           ) : (
             <Suspense fallback={<PageLoader text={`Loading ${pageInfo.title}...`} />}>
               <ViewComponentErrorBoundary onError={setViewError}>
@@ -173,6 +225,9 @@ function AppShellContent() {
         collapsed={railCollapsed}
         onToggle={toggleRail}
       />
+      {showOnboarding && (
+        <OnboardingWizard onComplete={() => setShowOnboarding(false)} />
+      )}
     </div>
   );
 }

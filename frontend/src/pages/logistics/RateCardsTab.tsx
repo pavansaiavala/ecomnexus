@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit2, Loader2, RefreshCw, DollarSign, X, Check } from 'lucide-react';
+import { Plus, Edit2, Loader2, RefreshCw, IndianRupee, X, Check } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -9,7 +9,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -129,7 +129,7 @@ const RateCardsTab = () => {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <DollarSign size={18} style={{ color: 'var(--purple)' }} />
+          <IndianRupee size={18} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Rate Cards</h3>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>

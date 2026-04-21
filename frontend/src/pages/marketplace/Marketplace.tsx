@@ -1,13 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, RefreshCw, Plus, Search } from 'lucide-react';
+import { Loader2, RefreshCw, Plus, Search, Settings, Trash2, Edit2, Globe } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
+import ONDCIntegration from '../../integrations/ONDCIntegration';
 
-type MktTab = 'health' | 'sku_mapping' | 'pnl';
+type MktTab = 'health' | 'sku_mapping' | 'pnl' | 'pricing_rules' | 'ondc';
 const TABS = [
   { id: 'health' as MktTab, label: 'Channel Health' },
   { id: 'sku_mapping' as MktTab, label: 'SKU Mapping' },
   { id: 'pnl' as MktTab, label: 'P&L by Channel' },
+  { id: 'pricing_rules' as MktTab, label: 'Pricing Rules' },
+  { id: 'ondc' as MktTab, label: 'ONDC' },
 ];
 
 const cardStyle = {
@@ -29,12 +32,13 @@ const inp = {
   width: '100%', padding: '10px 12px', borderRadius: '8px',
   border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' as const,
 };
+const label12 = { fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' } as const;
 
 // ─── Modal ─────────────────────────────────────────────────────────────────────
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children, width = '460px' }: { title: string; onClose: () => void; children: React.ReactNode; width?: string }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '460px', maxWidth: '90vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '90vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)', maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -45,11 +49,140 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+// ─── P14-A: Sync Config Panel ──────────────────────────────────────────────────
+interface SyncConfig {
+  inventory_sync_enabled: boolean;
+  sync_frequency: number;
+  buffer_stock_pct: number;
+  out_of_stock_action: 'PAUSE_LISTING' | 'SET_ZERO' | 'KEEP_LAST';
+}
+
+function SyncConfigPanel({ channel, onClose }: { channel: any; onClose: () => void }) {
+  const channelKey: string = channel.channel_name || channel.platform || String(channel.id);
+  const [config, setConfig] = useState<SyncConfig>({
+    inventory_sync_enabled: true,
+    sync_frequency: 60,
+    buffer_stock_pct: 0,
+    out_of_stock_action: 'PAUSE_LISTING',
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    api.marketplace.getSyncConfig(channelKey)
+      .then((d: any) => setConfig(prev => ({ ...prev, ...d })))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [channelKey]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await api.marketplace.updateSyncConfig(channelKey, config);
+      success('Sync config saved');
+      onClose();
+    } catch {
+      toastError('Failed to save sync config');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal title={`Sync Config — ${channelKey}`} onClose={onClose}>
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}>
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Inventory Sync Enabled */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <label style={{ fontSize: '13px', fontWeight: 600 }}>Inventory Sync Enabled</label>
+            <label style={{ position: 'relative', display: 'inline-block', width: '42px', height: '24px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={config.inventory_sync_enabled}
+                onChange={e => setConfig(c => ({ ...c, inventory_sync_enabled: e.target.checked }))}
+                style={{ opacity: 0, width: 0, height: 0 }}
+              />
+              <span style={{
+                position: 'absolute', inset: 0, borderRadius: '24px', background: config.inventory_sync_enabled ? 'var(--orange)' : '#ccc',
+                transition: 'background 0.2s',
+              }} />
+              <span style={{
+                position: 'absolute', top: '3px', left: config.inventory_sync_enabled ? '21px' : '3px',
+                width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+                transition: 'left 0.2s',
+              }} />
+            </label>
+          </div>
+
+          {/* Sync Frequency */}
+          <div>
+            <label style={label12}>Sync Frequency</label>
+            <select
+              value={config.sync_frequency}
+              onChange={e => setConfig(c => ({ ...c, sync_frequency: Number(e.target.value) }))}
+              style={inp}
+            >
+              <option value={15}>15 minutes</option>
+              <option value={30}>30 minutes</option>
+              <option value={60}>1 hour</option>
+              <option value={240}>4 hours</option>
+            </select>
+          </div>
+
+          {/* Buffer Stock % */}
+          <div>
+            <label style={label12}>Buffer Stock %</label>
+            <input
+              type="number"
+              min={0}
+              max={50}
+              value={config.buffer_stock_pct}
+              onChange={e => setConfig(c => ({ ...c, buffer_stock_pct: Math.min(50, Math.max(0, Number(e.target.value))) }))}
+              style={inp}
+            />
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>0–50% reserved buffer before reporting out-of-stock</p>
+          </div>
+
+          {/* Out of Stock Action */}
+          <div>
+            <label style={label12}>Out of Stock Action</label>
+            <select
+              value={config.out_of_stock_action}
+              onChange={e => setConfig(c => ({ ...c, out_of_stock_action: e.target.value as SyncConfig['out_of_stock_action'] }))}
+              style={inp}
+            >
+              <option value="PAUSE_LISTING">Pause Listing</option>
+              <option value="SET_ZERO">Set Quantity to Zero</option>
+              <option value="KEEP_LAST">Keep Last Known Quantity</option>
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+            <button onClick={onClose} style={{ padding: '10px 16px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+              Cancel
+            </button>
+            <button onClick={handleSave} disabled={saving} style={{ ...btnPrimary, opacity: saving ? 0.6 : 1 }}>
+              {saving ? <Loader2 size={13} className="animate-spin" /> : null}
+              {saving ? 'Saving...' : 'Save Config'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 // ─── Channel Health ────────────────────────────────────────────────────────────
 const ChannelHealthTab = () => {
   const [channels, setChannels] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [configChannel, setConfigChannel] = useState<any | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -116,6 +249,15 @@ const ChannelHealthTab = () => {
                   </span>
                 </div>
               </div>
+              {/* P14-A: Config button */}
+              <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(0,0,0,0.06)' }}>
+                <button
+                  onClick={() => setConfigChannel(ch)}
+                  style={{ padding: '6px 12px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-secondary)' }}
+                >
+                  <Settings size={12} /> Config
+                </button>
+              </div>
             </div>
           );
         })}
@@ -125,6 +267,9 @@ const ChannelHealthTab = () => {
           </div>
         )}
       </div>
+      {configChannel && (
+        <SyncConfigPanel channel={configChannel} onClose={() => setConfigChannel(null)} />
+      )}
     </div>
   );
 };
@@ -163,10 +308,12 @@ const SKUMappingTab = () => {
     if (!form.internal_sku || !form.marketplace_sku || !form.channel) return;
     setSaving(true);
     try {
-      // POST to create a new mapping — fall back to a patch on a placeholder if needed
-      await (api as any).marketplace.createSkuMapping
-        ? (api as any).marketplace.createSkuMapping(form)
-        : api.marketplace.updateSKUMapping('new', form);
+      // POST to create a new mapping
+      if (!(api as any).marketplace.createSkuMapping) {
+        toastError('Create mapping not available');
+        return;
+      }
+      await (api as any).marketplace.createSkuMapping(form);
       success('SKU mapping added');
       setShowModal(false);
       setForm({ internal_sku: '', marketplace_sku: '', channel: '' });
@@ -435,24 +582,330 @@ const PnlTab = () => {
   );
 };
 
+// ─── P14-B: Pricing Rules Tab ──────────────────────────────────────────────────
+const CHANNELS = ['AMAZON', 'SHOPIFY', 'FLIPKART', 'WEBSITE', 'MANUAL'];
+const RULE_TYPES = ['MARKUP', 'MARKDOWN', 'FIXED_MARGIN'];
+const APPLIES_TO = ['ALL', 'CATEGORY', 'SPECIFIC_SKUS'];
+
+interface PricingRule {
+  id: string;
+  channel: string;
+  rule_type: string;
+  value: number;
+  applies_to: string;
+  category_ids?: string;
+  sku_list?: string;
+}
+
+interface PricingRuleFormState {
+  channel: string;
+  rule_type: string;
+  value: number | string;
+  applies_to: string;
+  category_ids: string;
+  sku_list: string;
+}
+
+function PricingRuleForm({ initial, onSave, onCancel }: {
+  initial?: Partial<PricingRuleFormState>;
+  onSave: (data: PricingRuleFormState) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [form, setForm] = useState<PricingRuleFormState>({
+    channel: '',
+    rule_type: 'MARKUP',
+    value: '',
+    applies_to: 'ALL',
+    category_ids: '',
+    sku_list: '',
+    ...initial,
+  });
+  const [saving, setSaving] = useState(false);
+
+  const valueLabel = form.rule_type === 'FIXED_MARGIN' ? '%' : form.rule_type === 'MARKUP' ? '%' : form.rule_type === 'MARKDOWN' ? '%' : '%';
+
+  const handleSubmit = async () => {
+    setSaving(true);
+    try {
+      await onSave(form);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const isValid = form.channel && form.rule_type && form.value !== '' && Number(form.value) >= 0;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div>
+        <label style={label12}>Channel *</label>
+        <select value={form.channel} onChange={e => setForm(f => ({ ...f, channel: e.target.value }))} style={inp}>
+          <option value="">Select channel...</option>
+          {CHANNELS.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+
+      <div>
+        <label style={label12}>Rule Type *</label>
+        <select value={form.rule_type} onChange={e => setForm(f => ({ ...f, rule_type: e.target.value }))} style={inp}>
+          {RULE_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+        </select>
+      </div>
+
+      <div>
+        <label style={label12}>Value ({valueLabel}) *</label>
+        <input
+          type="number"
+          min={0}
+          value={form.value}
+          onChange={e => setForm(f => ({ ...f, value: e.target.value }))}
+          placeholder={`Enter ${valueLabel} value`}
+          style={inp}
+        />
+      </div>
+
+      <div>
+        <label style={label12}>Applies To *</label>
+        <select value={form.applies_to} onChange={e => setForm(f => ({ ...f, applies_to: e.target.value }))} style={inp}>
+          {APPLIES_TO.map(a => <option key={a} value={a}>{a.replace('_', ' ')}</option>)}
+        </select>
+      </div>
+
+      {form.applies_to === 'CATEGORY' && (
+        <div>
+          <label style={label12}>Category IDs (comma-separated)</label>
+          <input
+            type="text"
+            value={form.category_ids}
+            onChange={e => setForm(f => ({ ...f, category_ids: e.target.value }))}
+            placeholder="e.g. 12,45,78"
+            style={inp}
+          />
+        </div>
+      )}
+
+      {form.applies_to === 'SPECIFIC_SKUS' && (
+        <div>
+          <label style={label12}>SKU List (one per line)</label>
+          <textarea
+            value={form.sku_list}
+            onChange={e => setForm(f => ({ ...f, sku_list: e.target.value }))}
+            placeholder={'SKU001\nSKU002\nSKU003'}
+            rows={4}
+            style={{ ...inp, resize: 'vertical', fontFamily: 'var(--mono)', fontSize: '12px' }}
+          />
+        </div>
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+        <button onClick={onCancel} style={{ padding: '10px 16px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>
+          Cancel
+        </button>
+        <button
+          onClick={handleSubmit}
+          disabled={saving || !isValid}
+          style={{ ...btnPrimary, opacity: (saving || !isValid) ? 0.6 : 1 }}
+        >
+          {saving ? <Loader2 size={13} className="animate-spin" /> : null}
+          {saving ? 'Saving...' : 'Save Rule'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const PricingRulesTab = () => {
+  const [rules, setRules] = useState<PricingRule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [editRule, setEditRule] = useState<PricingRule | null>(null);
+  const { success, error: toastError } = useToast();
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api.marketplace.listPricingRules()
+      .then((d: any) => setRules(d.results || d || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleCreate = async (data: PricingRuleFormState) => {
+    try {
+      await api.marketplace.createPricingRule(data);
+      success('Pricing rule created');
+      setShowAdd(false);
+      load();
+    } catch {
+      toastError('Failed to create rule');
+    }
+  };
+
+  const handleUpdate = async (data: PricingRuleFormState) => {
+    if (!editRule) return;
+    try {
+      await api.marketplace.updatePricingRule(editRule.id, data);
+      success('Pricing rule updated');
+      setEditRule(null);
+      load();
+    } catch {
+      toastError('Failed to update rule');
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Delete this pricing rule?')) return;
+    try {
+      await api.marketplace.deletePricingRule(id);
+      success('Rule deleted');
+      load();
+    } catch {
+      toastError('Failed to delete rule');
+    }
+  };
+
+  // Group rules by channel
+  const grouped = rules.reduce<Record<string, PricingRule[]>>((acc, r) => {
+    const key = r.channel || 'UNKNOWN';
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(r);
+    return acc;
+  }, {});
+
+  const valueLabel = (type: string) => type === 'FIXED_MARGIN' || type === 'MARKUP' || type === 'MARKDOWN' ? '%' : '';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button onClick={() => { setShowAdd(true); setEditRule(null); }} style={btnPrimary}>
+          <Plus size={14} /> Add Rule
+        </button>
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        </div>
+      ) : rules.length === 0 ? (
+        <div style={{ ...cardStyle, textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
+          No pricing rules configured yet. Click "Add Rule" to get started.
+        </div>
+      ) : (
+        Object.entries(grouped).map(([channel, channelRules]) => (
+          <div key={channel} style={cardStyle}>
+            <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '12px', padding: '0 0 10px', borderBottom: '1px solid rgba(0,0,0,0.06)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)', borderRadius: '4px', fontWeight: 700 }}>
+                {channel}
+              </span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>{channelRules.length} rule{channelRules.length !== 1 ? 's' : ''}</span>
+            </h4>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  {['Rule Type', 'Value', 'Applies To', 'Scope', ''].map(h => (
+                    <th key={h} style={{ ...th, background: 'transparent' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {channelRules.map(r => (
+                  <tr key={r.id}>
+                    <td style={td}>
+                      <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(245,158,11,0.1)', color: 'var(--amber)', borderRadius: '4px', fontWeight: 700 }}>
+                        {r.rule_type}
+                      </span>
+                    </td>
+                    <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700 }}>
+                      {r.value}{valueLabel(r.rule_type)}
+                    </td>
+                    <td style={td}>{r.applies_to}</td>
+                    <td style={{ ...td, fontSize: '12px', color: 'var(--text-secondary)', maxWidth: '200px' }}>
+                      {r.applies_to === 'CATEGORY' && r.category_ids
+                        ? `Categories: ${r.category_ids}`
+                        : r.applies_to === 'SPECIFIC_SKUS' && r.sku_list
+                        ? `${r.sku_list.split('\n').filter(Boolean).length} SKU(s)`
+                        : 'All products'}
+                    </td>
+                    <td style={{ ...td, textAlign: 'right' }}>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                        <button
+                          onClick={() => { setEditRule(r); setShowAdd(false); }}
+                          style={{ padding: '5px 8px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '6px', cursor: 'pointer', color: 'var(--blue)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
+                        >
+                          <Edit2 size={12} /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(r.id)}
+                          style={{ padding: '5px 8px', background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '6px', cursor: 'pointer', color: 'var(--red)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}
+                        >
+                          <Trash2 size={12} /> Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))
+      )}
+
+      {showAdd && (
+        <Modal title="Add Pricing Rule" onClose={() => setShowAdd(false)}>
+          <PricingRuleForm onSave={handleCreate} onCancel={() => setShowAdd(false)} />
+        </Modal>
+      )}
+
+      {editRule && (
+        <Modal title="Edit Pricing Rule" onClose={() => setEditRule(null)}>
+          <PricingRuleForm
+            initial={{
+              channel: editRule.channel,
+              rule_type: editRule.rule_type,
+              value: editRule.value,
+              applies_to: editRule.applies_to,
+              category_ids: editRule.category_ids || '',
+              sku_list: editRule.sku_list || '',
+            }}
+            onSave={handleUpdate}
+            onCancel={() => setEditRule(null)}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+// ─── P14-C: ONDC Tab ──────────────────────────────────────────────────────────
+const ONDCTab = () => {
+  return <ONDCIntegration />;
+};
+
 // ─── Main ──────────────────────────────────────────────────────────────────────
 export default function Marketplace() {
   const [activeTab, setActiveTab] = useState<MktTab>('health');
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', gap: '4px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content', boxShadow: 'var(--shadow)' }}>
+      <div style={{ display: 'flex', gap: '4px', background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content', boxShadow: 'var(--shadow)', flexWrap: 'wrap' }}>
         {TABS.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{
             padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
             background: activeTab === tab.id ? 'var(--orange)' : 'transparent',
             color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)',
-          }}>{tab.label}</button>
+            display: 'flex', alignItems: 'center', gap: '6px',
+          }}>
+            {tab.id === 'ondc' && <Globe size={13} />}
+            {tab.label}
+          </button>
         ))}
       </div>
       {activeTab === 'health' && <ChannelHealthTab />}
       {activeTab === 'sku_mapping' && <SKUMappingTab />}
       {activeTab === 'pnl' && <PnlTab />}
+      {activeTab === 'pricing_rules' && <PricingRulesTab />}
+      {activeTab === 'ondc' && <ONDCTab />}
     </div>
   );
 }

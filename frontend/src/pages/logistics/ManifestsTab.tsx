@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Download, Loader2, RefreshCw, Calendar, FileText } from 'lucide-react';
+import { Plus, Download, Loader2, RefreshCw, Calendar, FileText, CheckSquare, Square, Package } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -9,7 +9,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -41,31 +41,119 @@ const STATUS_CFG: Record<string, { bg: string; color: string }> = {
   DISPATCHED: { bg: 'rgba(34,197,94,0.1)',   color: 'var(--green)' },
 };
 
+const MANIFEST_ELIGIBLE = ['READY', 'PACKED'];
+
+// ─── Create Manifest Modal (P13-C) ────────────────────────────────────────────
+const CreateManifestModal = ({
+  carriers,
+  selectedShipmentIds,
+  onClose,
+  onCreated,
+}: {
+  carriers: any[];
+  selectedShipmentIds: string[];
+  onClose: () => void;
+  onCreated: (result: { manifest_id: string; manifest_number: string; pdf_url: string }) => void;
+}) => {
+  const { success, error: toastError } = useToast();
+  const [carrierId, setCarrierId] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!carrierId) {
+      toastError('Please select a carrier');
+      return;
+    }
+    setSaving(true);
+    try {
+      const result: any = await api.logistics.createManifest({
+        shipment_ids: selectedShipmentIds,
+        carrier_id: carrierId,
+      });
+      success(`Manifest ${result.manifest_number || result.manifest_id} created`);
+      onCreated(result);
+    } catch {
+      toastError('Failed to create manifest');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Create Manifest</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '22px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Shipment count summary */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
+            <Package size={16} style={{ color: 'var(--purple)' }} />
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>
+              {selectedShipmentIds.length} shipment{selectedShipmentIds.length !== 1 ? 's' : ''} selected
+            </span>
+          </div>
+
+          {/* Carrier */}
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
+              Carrier <span style={{ color: 'var(--red)' }}>*</span>
+            </label>
+            <select
+              value={carrierId}
+              onChange={e => setCarrierId(e.target.value)}
+              style={inp}
+            >
+              <option value="">Select carrier...</option>
+              {carriers.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+            <button onClick={onClose} style={{ ...btnSecondary, flex: 1, justifyContent: 'center' }}>
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={!carrierId || saving}
+              style={{ ...btnPrimary, flex: 1, justifyContent: 'center', opacity: (!carrierId || saving) ? 0.5 : 1 }}
+            >
+              {saving ? <Loader2 size={14} className="animate-spin" /> : 'Create Manifest'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Main ManifestsTab ────────────────────────────────────────────────────────
 const ManifestsTab = () => {
   const [manifests, setManifests] = useState<any[]>([]);
   const [carriers, setCarriers] = useState<any[]>([]);
+  const [shipments, setShipments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const { success, error: toastError } = useToast();
-
-  const [form, setForm] = useState({
-    carrier_id: '',
-    manifest_date: new Date().toISOString().slice(0, 10),
-    shipment_ids: [] as string[],
-    shipment_ids_raw: '',
-  });
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [manifestsRes, carriersRes] = await Promise.all([
+      const [manifestsRes, carriersRes, shipmentsRes] = await Promise.all([
         api.logistics.listManifests().catch(() => ({ results: [] })),
         api.logistics.listCarriers().catch(() => ({ results: [] })),
+        api.logistics.listShipments().catch(() => ({ results: [] })),
       ]);
       setManifests((manifestsRes as any).results ?? (Array.isArray(manifestsRes) ? manifestsRes : []));
       setCarriers((carriersRes as any).results ?? (Array.isArray(carriersRes) ? carriersRes : []));
+      const allShipments: any[] = (shipmentsRes as any).results ?? (Array.isArray(shipmentsRes) ? shipmentsRes : []);
+      setShipments(allShipments.filter(s => MANIFEST_ELIGIBLE.includes(s.status)));
     } finally {
       setLoading(false);
     }
@@ -73,30 +161,29 @@ const ManifestsTab = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleCreate = async () => {
-    if (!form.carrier_id) return;
-    setSaving(true);
-    try {
-      const payload: any = {
-        carrier_id: form.carrier_id,
-        manifest_date: form.manifest_date,
-      };
-      const ids = form.shipment_ids_raw
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (ids.length > 0) payload.shipment_ids = ids;
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
-      await api.logistics.createManifest(payload);
-      success('Manifest created successfully');
-      setShowCreate(false);
-      setForm({ carrier_id: '', manifest_date: new Date().toISOString().slice(0, 10), shipment_ids: [], shipment_ids_raw: '' });
-      load();
-    } catch {
-      toastError('Failed to create manifest');
-    } finally {
-      setSaving(false);
+  const toggleSelectAll = () => {
+    if (selectedIds.size === shipments.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(shipments.map(s => s.id)));
     }
+  };
+
+  const handleManifestCreated = (result: any) => {
+    setShowCreate(false);
+    setSelectedIds(new Set());
+    if (result.pdf_url) {
+      window.open(result.pdf_url, '_blank');
+    }
+    load();
   };
 
   const handleDownloadPdf = async (manifest: any) => {
@@ -125,6 +212,9 @@ const ManifestsTab = () => {
     }
   };
 
+  const allSelected = shipments.length > 0 && selectedIds.size === shipments.length;
+  const someSelected = selectedIds.size > 0 && selectedIds.size < shipments.length;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -134,13 +224,81 @@ const ManifestsTab = () => {
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
-          <button onClick={() => setShowCreate(true)} style={btnPrimary}>
-            <Plus size={14} /> Create Manifest
+          <button
+            onClick={() => setShowCreate(true)}
+            disabled={selectedIds.size === 0}
+            style={{ ...btnPrimary, opacity: selectedIds.size === 0 ? 0.4 : 1, cursor: selectedIds.size === 0 ? 'not-allowed' : 'pointer' }}
+          >
+            <Plus size={14} /> Create Manifest {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}
           </button>
         </div>
       </div>
 
-      {/* Table */}
+      {/* Eligible Shipments for Manifest */}
+      {shipments.length > 0 && (
+        <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: '12px 16px', background: 'var(--cream2)', borderBottom: '1px solid var(--card-border)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Package size={14} style={{ color: 'var(--purple)' }} />
+            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              Ready / Packed Shipments — select to include in manifest
+            </span>
+            {selectedIds.size > 0 && (
+              <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: 'var(--purple)' }}>
+                {selectedIds.size} selected
+              </span>
+            )}
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead>
+              <tr>
+                <th style={{ ...th, width: '40px', paddingRight: '8px' }}>
+                  <button
+                    onClick={toggleSelectAll}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: allSelected ? 'var(--purple)' : 'var(--text-muted)' }}
+                    title={allSelected ? 'Deselect all' : 'Select all'}
+                  >
+                    {allSelected ? <CheckSquare size={15} /> : someSelected ? <CheckSquare size={15} style={{ opacity: 0.5 }} /> : <Square size={15} />}
+                  </button>
+                </th>
+                <th style={th}>AWB</th>
+                <th style={th}>Order</th>
+                <th style={th}>Carrier</th>
+                <th style={th}>Status</th>
+                <th style={th}>Destination</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shipments.map(s => {
+                const checked = selectedIds.has(s.id);
+                return (
+                  <tr
+                    key={s.id}
+                    onClick={() => toggleSelect(s.id)}
+                    style={{ cursor: 'pointer', background: checked ? 'rgba(139,92,246,0.04)' : undefined, borderBottom: '1px solid var(--cream-2)' }}
+                  >
+                    <td style={{ ...td, width: '40px', paddingRight: '8px' }}>
+                      <div style={{ color: checked ? 'var(--purple)' : 'var(--text-muted)' }}>
+                        {checked ? <CheckSquare size={15} /> : <Square size={15} />}
+                      </div>
+                    </td>
+                    <td style={{ ...td, fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600 }}>{s.awb || s.id}</td>
+                    <td style={{ ...td, fontFamily: 'var(--mono)', fontSize: '12px', color: 'var(--text-secondary)' }}>{s.order_number || '—'}</td>
+                    <td style={td}>{s.carrier_name || s.carrier_code || '—'}</td>
+                    <td style={td}>
+                      <span style={{ fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '20px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)' }}>
+                        {s.status}
+                      </span>
+                    </td>
+                    <td style={{ ...td, color: 'var(--text-secondary)' }}>{s.destination_city || '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Manifests Table */}
       <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
@@ -164,7 +322,7 @@ const ManifestsTab = () => {
             {!loading && manifests.length === 0 && (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
-                  No manifests yet. Create one to get started.
+                  No manifests yet. Select shipments above and create one.
                 </td>
               </tr>
             )}
@@ -207,72 +365,14 @@ const ManifestsTab = () => {
         </table>
       </div>
 
-      {/* Create Modal */}
+      {/* Create Manifest Modal */}
       {showCreate && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '460px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Create Manifest</h3>
-              <button onClick={() => setShowCreate(false)} style={{ background: 'none', border: 'none', fontSize: '22px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Carrier *</label>
-                <select
-                  value={form.carrier_id}
-                  onChange={(e) => setForm((f) => ({ ...f, carrier_id: e.target.value }))}
-                  style={inp}
-                >
-                  <option value="">Select carrier...</option>
-                  {carriers.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Manifest Date</label>
-                <input
-                  type="date"
-                  value={form.manifest_date}
-                  onChange={(e) => setForm((f) => ({ ...f, manifest_date: e.target.value }))}
-                  style={inp}
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                  Order / Shipment IDs{' '}
-                  <span style={{ fontSize: '11px', fontWeight: 400, color: 'var(--text-muted)' }}>(comma-separated, optional)</span>
-                </label>
-                <textarea
-                  value={form.shipment_ids_raw}
-                  onChange={(e) => setForm((f) => ({ ...f, shipment_ids_raw: e.target.value }))}
-                  rows={3}
-                  style={{ ...inp, resize: 'none' }}
-                  placeholder="e.g. SHIP001, SHIP002, SHIP003"
-                />
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Leave blank to auto-include all ready-to-dispatch shipments for this carrier.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                <button onClick={() => setShowCreate(false)} style={{ ...btnSecondary, flex: 1, justifyContent: 'center' }}>
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCreate}
-                  disabled={!form.carrier_id || saving}
-                  style={{ ...btnPrimary, flex: 1, justifyContent: 'center', opacity: form.carrier_id ? 1 : 0.5 }}
-                >
-                  {saving ? <Loader2 size={14} className="animate-spin" /> : 'Create Manifest'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <CreateManifestModal
+          carriers={carriers}
+          selectedShipmentIds={Array.from(selectedIds)}
+          onClose={() => setShowCreate(false)}
+          onCreated={handleManifestCreated}
+        />
       )}
     </div>
   );

@@ -36,22 +36,17 @@
   --red-dark: #b91c1c;
   --red-soft: #fef2f2;
 
-  /* Lemon Yellow — base hue kept for the very few places that need a
-     solid accent line (e.g. SLA warning bar); all *light* / *soft*
-     backgrounds and *dark* text variants are redirected to the Sun
-     Veggie gradient family so no yellow shows up as a fill anywhere. */
-  --lemon: #eab308;
-  --lemon-light: var(--grad-sun-veggie-subtle);
-  --lemon-soft:  var(--grad-ai-surface);
-  --lemon-dark:  var(--teal-dark);
+  /* Accent tokens mapped to purple family — no yellow, no orange anywhere */
+  --lemon: var(--purple);
+  --lemon-light: var(--purple-soft);
+  --lemon-soft:  var(--purple-soft);
+  --lemon-dark:  var(--purple-dark);
 
-  /* Backwards-compat aliases — every legacy token now resolves to the
-     Sun Veggie family (no orange, no yellow surfaces anywhere). */
-  --amber: var(--lemon);
-  --amber-light: var(--grad-sun-veggie-subtle);
-  --amber-dark:  var(--teal-dark);
-  --orange: var(--lemon);
-  --orange-light: var(--grad-sun-veggie-subtle);
+  --amber: var(--purple);
+  --amber-light: var(--purple-soft);
+  --amber-dark:  var(--purple-dark);
+  --orange: var(--purple);
+  --orange-light: var(--purple-soft);
 
   --blue: #3b82f6;
   --blue-light: #dbeafe;
@@ -110,16 +105,16 @@
   --right-panel-width: 340px;
   --right-panel-rail: 48px;
 
-  /* Sun Veggie gradient family (teal → mint pastels; NO yellow, NO purple) */
-  --sv-1: #20E2D7;          /* teal — source colour */
-  --sv-2: #A7F3D0;           /* mint green — replaces the original pale-yellow endpoint */
-  --sv-3: #CFFAFE;           /* soft cyan */
-  --grad-sun-veggie:         linear-gradient(135deg, var(--sv-1) 0%, var(--sv-2) 100%);
-  --grad-sun-veggie-subtle:  linear-gradient(135deg, rgba(32, 226, 215, 0.08) 0%, rgba(167, 243, 208, 0.14) 100%);
-  --grad-sun-veggie-hair:    linear-gradient(135deg, rgba(32, 226, 215, 0.045) 0%, rgba(167, 243, 208, 0.08) 100%);
-  /* Lighter, AI-suggestion-friendly variant */
-  --grad-ai-surface:         linear-gradient(135deg, rgba(32, 226, 215, 0.06) 0%, rgba(207, 250, 254, 0.12) 100%);
-  --grad-ai-bubble:          linear-gradient(135deg, rgba(32, 226, 215, 0.12) 0%, rgba(167, 243, 208, 0.18) 100%);
+  /* Purple gradient family — minimalist purple design system */
+  --sv-1: #7c3aed;          /* purple base */
+  --sv-2: #a855f7;           /* violet — lighter purple endpoint */
+  --sv-3: #c4b5fd;           /* lavender */
+  --grad-sun-veggie:         linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+  --grad-sun-veggie-subtle:  linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(168, 85, 247, 0.12) 100%);
+  --grad-sun-veggie-hair:    linear-gradient(135deg, rgba(124, 58, 237, 0.035) 0%, rgba(168, 85, 247, 0.06) 100%);
+  /* AI-suggestion-friendly purple variant */
+  --grad-ai-surface:         linear-gradient(135deg, rgba(124, 58, 237, 0.05) 0%, rgba(168, 85, 247, 0.08) 100%);
+  --grad-ai-bubble:          linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(168, 85, 247, 0.15) 100%);
 }
 
 /* Base Reset */
@@ -288,14 +283,16 @@ body {
 }
 
 .btn-purple {
-  background: var(--purple);
+  background: var(--grad-sun-veggie);
   color: #fff;
-  border-color: var(--purple);
+  border-color: transparent;
+  font-weight: 700;
 }
 
 .btn-purple:hover {
-  background: var(--purple-dark);
-  border-color: var(--purple-dark);
+  background: var(--grad-sun-veggie);
+  filter: brightness(0.96);
+  border-color: transparent;
 }
 
 /* Icon Button */
@@ -427,12 +424,12 @@ body {
 }
 
 .badge-pending {
-  background: var(--purple-light);
-  color: var(--purple-dark);
+  background: var(--grad-sun-veggie-subtle);
+  color: var(--purple);
 }
 
 .badge-pending .badge-dot {
-  background: var(--purple);
+  background: var(--teal);
 }
 
 /* Status Change Indicators */
@@ -752,7 +749,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--teal-dark);
+  color: #fff;
   font-weight: 800;
   font-size: 14px;
   letter-spacing: -0.5px;
@@ -813,7 +810,7 @@ body {
 
 .nx-nav-item.active {
   background: var(--grad-sun-veggie-subtle);
-  color: var(--teal-dark);
+  color: var(--purple);
   font-weight: 600;
 }
 
@@ -830,7 +827,7 @@ body {
   padding: 2px 7px;
   border-radius: 10px;
   background: var(--grad-sun-veggie-subtle);
-  color: var(--teal-dark);
+  color: var(--purple);
 }
 
 .nx-sidebar-footer {
@@ -904,8 +901,8 @@ body {
   flex-wrap: wrap;
   padding: 18px 20px;
   border-radius: var(--radius);
-  background: var(--grad-sun-veggie-subtle);
-  border: 1px solid rgba(32, 226, 215, 0.16);
+  background: var(--bg);
+  border: 1px solid var(--border);
 }
 
 .nx-page-title {
@@ -947,13 +944,7 @@ body {
 }
 
 .nx-kpi-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  background: var(--grad-sun-veggie);
-  opacity: 0.7;
-  border-radius: var(--radius) var(--radius) 0 0;
+  display: none;
 }
 
 /* Dashboard scope: strip all decorative colour, keep cards plain white */
@@ -965,7 +956,7 @@ body {
   box-shadow: var(--shadow-md);
   border-color: var(--border);
 }
-.nx-dashboard .nx-card-cta { color: var(--teal-dark); }
+.nx-dashboard .nx-card-cta { color: var(--purple); }
 
 /* ============================================================
    Dashboard scope — no gradient backgrounds; solid accent colours
@@ -1035,7 +1026,7 @@ body {
   height: 14px;
 }
 
-.nx-kpi-icon.purple { background: var(--purple-light); color: var(--purple-dark); }
+.nx-kpi-icon.purple { background: var(--grad-sun-veggie-subtle); color: var(--purple); }
 .nx-kpi-icon.blue   { background: var(--blue-light);   color: var(--blue-dark); }
 .nx-kpi-icon.green  { background: var(--green-light);  color: var(--green-dark); }
 .nx-kpi-icon.lemon  { background: var(--lemon-light);  color: var(--lemon-dark); }
@@ -1080,7 +1071,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: var(--grad-sun-veggie-hair);
+  background: var(--bg);
 }
 
 .nx-card-title {
@@ -1190,15 +1181,16 @@ body {
   color: var(--text-muted);
 }
 
-/* Zeron CTA — Sun Veggie gradient (no purple, no yellow) */
+/* Zeron CTA — full purple gradient card with white text */
 .nx-zeron {
   background: var(--grad-sun-veggie);
+  border: none;
   border-radius: var(--radius);
   padding: 16px 18px;
-  color: var(--teal-dark);
+  color: #fff;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 30px rgba(32, 226, 215, 0.18);
+  box-shadow: 0 4px 20px rgba(124, 58, 237, 0.3);
 }
 
 .nx-zeron::before {
@@ -1217,8 +1209,8 @@ body {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  opacity: 0.75;
-  color: var(--teal-dark);
+  opacity: 0.8;
+  color: #fff;
   margin-bottom: 4px;
 }
 
@@ -1240,9 +1232,9 @@ body {
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  background: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(15, 118, 110, 0.18);
-  color: var(--teal-dark);
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #fff;
   border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
@@ -1361,14 +1353,18 @@ body {
 .nx-btn:hover { background: var(--bg-secondary); }
 
 .nx-btn-primary {
-  background: var(--purple);
+  background: var(--grad-sun-veggie);
   color: #fff;
-  border-color: var(--purple);
+  border-color: transparent;
+  font-weight: 700;
 }
 
 .nx-btn-primary:hover {
-  background: var(--purple-dark);
-  border-color: var(--purple-dark);
+  background: var(--grad-sun-veggie);
+  filter: brightness(0.96);
+  border-color: transparent;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25);
 }
 
 .nx-btn-block { width: 100%; }
@@ -1380,7 +1376,7 @@ body {
 .channel-shopify  { color: var(--green-dark); background: var(--green-light); }
 .channel-website  { color: var(--blue-dark);  background: var(--blue-light); }
 .channel-flipkart { color: var(--teal-dark);  background: var(--teal-soft); }
-.channel-manual   { color: var(--purple-dark);background: var(--purple-light); }
+.channel-manual   { color: var(--purple-dark); background: var(--grad-sun-veggie-subtle); }
 .channel-meesho   { color: var(--pink-dark);  background: var(--pink-light); }
 
 /* Channel dot color modifiers (for .channel-chip > .channel-dot) */
@@ -1388,7 +1384,7 @@ body {
 .ch-shopify  { background: var(--green); }
 .ch-website  { background: var(--blue); }
 .ch-flipkart { background: var(--teal); }   /* teal, not orange */
-.ch-manual   { background: var(--purple); }
+.ch-manual   { background: var(--teal); }
 .ch-meesho   { background: var(--pink); }
 .ch-myntra   { background: #8b5cf6; }
 
@@ -1494,7 +1490,7 @@ td.nx-table-state > div,
   align-items: center;
   padding: 14px 6px;
   gap: 10px;
-  background: var(--grad-sun-veggie-hair);
+  background: var(--bg);
 }
 
 .nx-rail-collapsed-btn {
@@ -1512,13 +1508,13 @@ td.nx-table-state > div,
 }
 .nx-rail-collapsed-btn:hover {
   background: var(--grad-ai-bubble);
-  border-color: rgba(32, 226, 215, 0.3);
-  color: var(--teal-dark);
+  border-color: rgba(124, 58, 237, 0.3);
+  color: var(--purple);
 }
 .nx-rail-collapsed-btn.primary {
   background: var(--grad-sun-veggie);
   border-color: transparent;
-  color: #0f766e;
+  color: #fff;
 }
 
 .nx-rail-head {
@@ -1527,7 +1523,7 @@ td.nx-table-state > div,
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--grad-sun-veggie-subtle);
+  background: var(--bg);
 }
 .nx-rail-head-title {
   font-size: 13px;
@@ -1596,13 +1592,13 @@ td.nx-table-state > div,
 }
 .nx-rail-chat-bubble.ai {
   background: var(--bg);
-  border: 1px solid rgba(32, 226, 215, 0.22);
+  border: 1px solid rgba(124, 58, 237, 0.22);
   color: var(--text-primary);
   align-self: flex-start;
 }
 .nx-rail-chat-bubble.user {
   background: var(--grad-sun-veggie);
-  color: #0f766e;
+  color: #fff;
   font-weight: 500;
   align-self: flex-end;
 }
@@ -1625,8 +1621,8 @@ td.nx-table-state > div,
   outline: none;
 }
 .nx-rail-chat-input input:focus {
-  border-color: rgba(32, 226, 215, 0.5);
-  box-shadow: 0 0 0 3px rgba(32, 226, 215, 0.08);
+  border-color: rgba(124, 58, 237, 0.5);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.08);
 }
 .nx-rail-chat-send {
   width: 36px;
@@ -1638,7 +1634,7 @@ td.nx-table-state > div,
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #0f766e;
+  color: #fff;
   flex-shrink: 0;
   transition: transform var(--transition-fast);
 }
@@ -1653,8 +1649,8 @@ td.nx-table-state > div,
   margin: 0 12px 8px;
   padding: 11px 12px;
   border-radius: 12px;
-  background: var(--grad-ai-surface);
-  border: 1px solid rgba(32, 226, 215, 0.18);
+  background: var(--bg);
+  border: 1px solid var(--border);
   cursor: pointer;
   transition: all var(--transition-fast);
   display: block;
@@ -1664,14 +1660,14 @@ td.nx-table-state > div,
 }
 .nx-ai-card:hover {
   background: var(--grad-ai-bubble);
-  border-color: rgba(32, 226, 215, 0.35);
+  border-color: rgba(124, 58, 237, 0.35);
   transform: translateY(-1px);
   box-shadow: var(--shadow-sm);
 }
 .nx-ai-card-label {
   font-size: 10px;
   font-weight: 700;
-  color: var(--teal-dark);
+  color: var(--purple);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   margin-bottom: 3px;
@@ -1716,8 +1712,8 @@ td.nx-table-state > div,
 }
 .nx-quick-btn:hover {
   background: var(--grad-ai-bubble);
-  border-color: rgba(32, 226, 215, 0.35);
-  color: var(--teal-dark);
+  border-color: rgba(124, 58, 237, 0.35);
+  color: var(--purple);
 }
 .nx-quick-btn svg { width: 16px; height: 16px; }
 
@@ -1739,4 +1735,87 @@ td.nx-table-state > div,
   .nx-content { padding: 16px; }
   .nx-topbar { padding: 12px 16px; }
   .nx-kpi-grid { grid-template-columns: 1fr; }
+}
+
+/* Mobile: < 768px */
+@media (max-width: 767px) {
+  .nx-shell {
+    grid-template-columns: 1fr !important;
+  }
+  .nx-sidebar {
+    display: none;
+  }
+  .nx-sidebar.mobile-open {
+    display: flex;
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    z-index: 1500;
+    width: 260px;
+  }
+  .nx-sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 1400;
+  }
+  .with-rail, .with-rail-collapsed {
+    grid-template-columns: 1fr !important;
+  }
+  .nx-rail {
+    display: none !important;
+  }
+  .nx-topbar-hamburger {
+    display: flex !important;
+  }
+}
+
+/* Tablet: 768px - 1024px */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .nx-rail {
+    display: none !important;
+  }
+  .with-rail, .with-rail-collapsed {
+    grid-template-columns: 220px 1fr !important;
+  }
+}
+
+/* Hide hamburger on desktop */
+@media (min-width: 768px) {
+  .nx-topbar-hamburger {
+    display: none !important;
+  }
+  .nx-sidebar-overlay {
+    display: none;
+  }
+}
+
+/* Sidebar overlay hidden by default */
+.nx-sidebar-overlay {
+  display: none;
+}
+
+/* Print Styles */
+@media print {
+  /* Hide navigation */
+  .nx-sidebar, .nx-topbar, .nx-rail, .nx-btn, button { display: none !important; }
+
+  /* Full width content */
+  .nx-shell { display: block !important; }
+  .nx-main { width: 100% !important; }
+  .nx-content { padding: 0 !important; }
+
+  /* Invoice print */
+  .print-invoice { page-break-inside: avoid; font-size: 12px; }
+
+  /* POS receipt - 80mm width */
+  .print-receipt {
+    width: 80mm !important;
+    font-size: 10px !important;
+    font-family: monospace !important;
+  }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ccc; padding: 4px 8px; }
 }

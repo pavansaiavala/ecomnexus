@@ -59,7 +59,7 @@ function ScanModal({ task, onDone, onClose }: { task: any; onDone: () => void; o
               style={inp} placeholder="Scan or type barcode..." />
           </div>
           <button onClick={handleScan} disabled={!barcode.trim() || scanning}
-            style={{ padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            style={{ padding: '10px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
             {scanning && <Loader2 size={14} className="animate-spin" />}Confirm Scan
           </button>
         </div>
@@ -121,7 +121,7 @@ function CycleCountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
               {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
             </select>
           </div>
-          <button onClick={handleCreate} disabled={saving} style={{ padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+          <button onClick={handleCreate} disabled={saving} style={{ padding: '10px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
             {saving ? 'Creating…' : 'Start Count'}
           </button>
         </div>
@@ -236,7 +236,7 @@ function CountItemsModal({ count, onClose, onDone }: { count: any; onClose: () =
                 })}
               </tbody>
             </table>
-            <button onClick={handleSubmit} disabled={saving} style={{ width: '100%', padding: '10px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
+            <button onClick={handleSubmit} disabled={saving} style={{ width: '100%', padding: '10px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>
               {saving ? 'Saving…' : 'Complete Count'}
             </button>
           </>
@@ -587,7 +587,7 @@ const CountsTab = () => {
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
-        <button onClick={() => setShowCreate(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+        <button onClick={() => setShowCreate(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
           <Plus size={14} /> Initiate Count
         </button>
       </div>
@@ -612,7 +612,7 @@ const CountsTab = () => {
                   <td style={td}>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       {c.status === 'IN_PROGRESS' && (
-                        <button onClick={() => setActiveCount(c)} style={{ padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'var(--purple)', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Count</button>
+                        <button onClick={() => setActiveCount(c)} style={{ padding: '4px 8px', borderRadius: '4px', border: 'none', background: 'var(--grad-sun-veggie)', color: '#fff', fontSize: '10px', cursor: 'pointer' }}>Count</button>
                       )}
                       {['PENDING', 'IN_PROGRESS'].includes(c.status) && (
                         <button onClick={() => cancelCount(c.id)} style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', fontSize: '10px', cursor: 'pointer' }}>Cancel</button>

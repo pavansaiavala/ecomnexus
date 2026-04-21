@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, Plus, Search, Filter, Download, CheckCircle, XCircle, AlertTriangle, Package, FileText, RefreshCw } from 'lucide-react';
+import { Loader2, Plus, Search, Filter, Download, CheckCircle, XCircle, AlertTriangle, Package, FileText, RefreshCw, BarChart2, ThumbsUp, ThumbsDown } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 
-type VendorTab = 'vendors' | 'purchase_orders' | 'invoices' | 'grns';
+type VendorTab = 'vendors' | 'purchase_orders' | 'invoices' | 'grns' | 'scorecard';
 type KycStatus = 'PENDING_KYC' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
-type PoStatus = 'DRAFT' | 'SENT' | 'CONFIRMED' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'CLOSED' | 'CANCELLED';
+type PoStatus = 'DRAFT' | 'SENT' | 'CONFIRMED' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'CLOSED' | 'CANCELLED' | 'PENDING_APPROVAL';
 type MatchStatus = 'PENDING' | 'PENDING_GRN' | 'MATCHED' | 'DISCREPANCY';
 
 const TABS = [
@@ -13,6 +13,7 @@ const TABS = [
   { id: 'purchase_orders' as VendorTab, label: 'Purchase Orders', icon: '📋' },
   { id: 'invoices' as VendorTab, label: 'Vendor Invoices', icon: '📄' },
   { id: 'grns' as VendorTab, label: 'GRNs', icon: '📦' },
+  { id: 'scorecard' as VendorTab, label: 'Scorecard', icon: '📊' },
 ];
 
 // ─── Styles ────────────────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ const poStatusColors: Record<PoStatus, { bg: string; color: string }> = {
   RECEIVED:            { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
   CLOSED:              { bg: 'var(--cream2)', color: 'var(--text-muted)' },
   CANCELLED:           { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' },
+  PENDING_APPROVAL:    { bg: 'rgba(245,158,11,0.15)', color: 'var(--amber)' },
 };
 
 const matchStatusColors: Record<MatchStatus, { bg: string; color: string }> = {
@@ -393,6 +395,11 @@ const PurchaseOrdersTab = () => {
   const [poForm, setPoForm] = useState({ vendor_id: '', expected_by: '', notes: '' });
   const [poLineItems, setPoLineItems] = useState([{ sku: '', product_name: '', quantity: '', unit_price: '' }]);
   const [creating, setCreating] = useState(false);
+  // PO approval workflow
+  const [rejectPoTarget, setRejectPoTarget] = useState<any | null>(null);
+  const [rejectPoReason, setRejectPoReason] = useState('');
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const { success, error: toastError } = useToast();
 
   const load = useCallback(() => {
@@ -465,6 +472,38 @@ const PurchaseOrdersTab = () => {
     finally { setCreating(false); }
   };
 
+  const handleApprovePO = async (id: string) => {
+    setApprovingId(id);
+    try {
+      await api.vendors.approvePO(id);
+      success('Purchase order approved');
+      load();
+    } catch { toastError('Could not approve PO'); }
+    finally { setApprovingId(null); }
+  };
+
+  const handleRejectPO = async () => {
+    if (!rejectPoTarget || !rejectPoReason.trim()) return;
+    try {
+      await (api.vendors as any).rejectPO(rejectPoTarget.id, { reason: rejectPoReason });
+      success('Purchase order rejected');
+      setRejectPoTarget(null);
+      setRejectPoReason('');
+      load();
+    } catch { toastError('Could not reject PO'); }
+  };
+
+  const handleCancelPO = async (po: any) => {
+    if (!window.confirm(`Cancel PO ${po.po_number}? This cannot be undone.`)) return;
+    setCancellingId(po.id);
+    try {
+      await api.vendors.cancelPO(po.id, 'Cancelled by user');
+      success('Purchase order cancelled');
+      load();
+    } catch { toastError('Could not cancel PO'); }
+    finally { setCancellingId(null); }
+  };
+
   const addPoLine = () => setPoLineItems(prev => [...prev, { sku: '', product_name: '', quantity: '', unit_price: '' }]);
   const removePoLine = (i: number) => setPoLineItems(prev => prev.filter((_, idx) => idx !== i));
   const updatePoLine = (i: number, field: string, val: string) =>
@@ -523,24 +562,55 @@ const PurchaseOrdersTab = () => {
             {!loading && filteredPOs.map(po => {
               const canGrn = ['CONFIRMED', 'PARTIALLY_RECEIVED'].includes(po.status);
               const canCancel = ['DRAFT', 'SENT'].includes(po.status);
+              const isPendingApproval = po.status === 'PENDING_APPROVAL';
               return (
                 <tr key={po.id}>
                   <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--blue)' }}>{po.po_number}</td>
                   <td style={{ ...td, fontWeight: 600 }}>{po.vendor_name || po.vendor?.name}</td>
                   <td style={{ ...td, textAlign: 'center' }}>{po.line_items?.length ?? po.items_count ?? 0}</td>
                   <td style={{ ...td, fontFamily: 'var(--mono)' }}>{fmt(po.total_amount / 100)}</td>
-                  <td style={td}><StatusBadge status={po.status} type="po" /></td>
+                  <td style={td}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                      <StatusBadge status={po.status} type="po" />
+                      {isPendingApproval && (
+                        <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'rgba(245,158,11,0.15)', color: 'var(--amber)', whiteSpace: 'nowrap' }}>
+                          Pending Approval
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td style={{ ...td, fontSize: '12px', color: 'var(--text-muted)' }}>{fmtDate(po.expected_by || po.expected_delivery)}</td>
                   <td style={td}>
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      {isPendingApproval && (
+                        <>
+                          <button
+                            onClick={() => handleApprovePO(po.id)}
+                            disabled={approvingId === po.id}
+                            style={{ padding: '5px 10px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', opacity: approvingId === po.id ? 0.6 : 1 }}
+                          >
+                            {approvingId === po.id ? <Loader2 size={11} className="animate-spin" /> : <ThumbsUp size={11} />} Approve
+                          </button>
+                          <button
+                            onClick={() => { setRejectPoTarget(po); setRejectPoReason(''); }}
+                            style={{ padding: '5px 10px', background: 'rgba(239,68,68,0.1)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <ThumbsDown size={11} /> Reject
+                          </button>
+                        </>
+                      )}
                       {canGrn && (
                         <button onClick={() => openGrn(po)} style={{ padding: '5px 10px', background: 'rgba(255,107,53,0.1)', color: 'var(--orange)', border: '1px solid rgba(255,107,53,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Package size={12} /> GRN
                         </button>
                       )}
                       {canCancel && (
-                        <button style={{ padding: '5px 10px', background: 'var(--cream2)', color: 'var(--text-muted)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
-                          Cancel
+                        <button
+                          onClick={() => handleCancelPO(po)}
+                          disabled={cancellingId === po.id}
+                          style={{ padding: '5px 10px', background: 'var(--cream2)', color: 'var(--text-muted)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', opacity: cancellingId === po.id ? 0.6 : 1 }}
+                        >
+                          {cancellingId === po.id ? <Loader2 size={11} className="animate-spin" /> : 'Cancel'}
                         </button>
                       )}
                     </div>
@@ -551,6 +621,35 @@ const PurchaseOrdersTab = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Reject PO Modal */}
+      {rejectPoTarget && (
+        <Modal title={`Reject PO — ${rejectPoTarget.po_number}`} onClose={() => setRejectPoTarget(null)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600 }}>{rejectPoTarget.vendor_name || rejectPoTarget.vendor?.name}</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>PO Total: {fmt(rejectPoTarget.total_amount / 100)}</div>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Rejection Reason *</label>
+              <textarea
+                value={rejectPoReason}
+                onChange={e => setRejectPoReason(e.target.value)}
+                rows={3}
+                placeholder="Provide reason for rejecting this purchase order..."
+                style={{ ...inp, resize: 'vertical' }}
+              />
+            </div>
+            <button
+              onClick={handleRejectPO}
+              disabled={!rejectPoReason.trim()}
+              style={{ ...btnPrimary, justifyContent: 'center', background: 'var(--red)', opacity: rejectPoReason.trim() ? 1 : 0.5 }}
+            >
+              <XCircle size={14} /> Confirm Rejection
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {/* GRN Modal */}
       {grnTarget && (
@@ -970,6 +1069,141 @@ const GRNsTab = () => {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// SCORECARD TAB
+// ═══════════════════════════════════════════════════════════════════════════════
+const ScorecardTab = () => {
+  const [vendors, setVendors] = useState<any[]>([]);
+  const [selectedVendorId, setSelectedVendorId] = useState<string>('');
+  const [scorecard, setScorecard] = useState<any | null>(null);
+  const [loadingVendors, setLoadingVendors] = useState(true);
+  const [loadingScorecard, setLoadingScorecard] = useState(false);
+  const { error: toastError } = useToast();
+
+  useEffect(() => {
+    api.vendors.list({ page_size: 100 })
+      .then(d => setVendors((d as any).results || []))
+      .catch(() => toastError('Failed to load vendors'))
+      .finally(() => setLoadingVendors(false));
+  }, [toastError]);
+
+  useEffect(() => {
+    if (!selectedVendorId) { setScorecard(null); return; }
+    setLoadingScorecard(true);
+    (api.vendors as any).getScorecard(selectedVendorId)
+      .then((d: any) => setScorecard(d))
+      .catch(() => toastError('Failed to load scorecard'))
+      .finally(() => setLoadingScorecard(false));
+  }, [selectedVendorId, toastError]);
+
+  const kpis = scorecard ? [
+    { label: 'On-Time Delivery', value: `${scorecard.on_time_delivery_pct ?? scorecard.on_time_pct ?? '—'}%`, color: 'var(--green)', pct: scorecard.on_time_delivery_pct ?? scorecard.on_time_pct ?? 0 },
+    { label: 'Quality Rejection', value: `${scorecard.quality_rejection_pct ?? scorecard.rejection_pct ?? '—'}%`, color: 'var(--red)', pct: scorecard.quality_rejection_pct ?? scorecard.rejection_pct ?? 0 },
+    { label: 'Avg Lead Time', value: `${scorecard.avg_lead_time_days ?? '—'} days`, color: 'var(--blue)', pct: null },
+    { label: 'Total POs', value: scorecard.total_pos ?? scorecard.po_count ?? '—', color: 'var(--purple)', pct: null },
+    { label: 'Outstanding Amount', value: scorecard.outstanding_amount_paise != null ? fmt(scorecard.outstanding_amount_paise / 100) : (scorecard.outstanding_amount != null ? fmt(scorecard.outstanding_amount / 100) : '—'), color: 'var(--amber)', pct: null },
+  ] : [];
+
+  const monthlyTrend: any[] = scorecard?.monthly_trend ?? [];
+
+  return (
+    <>
+      {/* Vendor Selector */}
+      <div style={{ ...cardStyle, padding: '16px 20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <BarChart2 size={18} style={{ color: 'var(--orange)', flexShrink: 0 }} />
+        <div style={{ flex: 1, maxWidth: '360px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Select Vendor</label>
+          {loadingVendors ? (
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Loading vendors...</div>
+          ) : (
+            <select
+              value={selectedVendorId}
+              onChange={e => setSelectedVendorId(e.target.value)}
+              style={{ ...inp, maxWidth: '360px' }}
+            >
+              <option value="">Choose a vendor to view scorecard...</option>
+              {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+
+      {!selectedVendorId && (
+        <div style={{ ...cardStyle, padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <BarChart2 size={32} style={{ margin: '0 auto 12px', opacity: 0.3 }} />
+          <div style={{ fontSize: '14px' }}>Select a vendor above to view their performance scorecard</div>
+        </div>
+      )}
+
+      {selectedVendorId && loadingScorecard && (
+        <div style={{ textAlign: 'center', padding: '48px' }}>
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+        </div>
+      )}
+
+      {selectedVendorId && !loadingScorecard && scorecard && (
+        <>
+          {/* KPI Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px' }}>
+            {kpis.map(k => (
+              <KPICard key={k.label} label={k.label} value={k.value} color={k.color} />
+            ))}
+          </div>
+
+          {/* Bar Chart — On-Time Delivery % and Rejection % */}
+          {kpis.slice(0, 2).map(k => k.pct !== null && (
+            <div key={k.label} style={{ ...cardStyle, padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600 }}>{k.label}</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: k.color }}>{k.value}</span>
+              </div>
+              <div style={{ height: '10px', background: 'var(--cream2)', borderRadius: '5px', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${Math.min(100, Number(k.pct) || 0)}%`, background: k.color, borderRadius: '5px', transition: 'width 0.4s ease' }} />
+              </div>
+            </div>
+          ))}
+
+          {/* Monthly Trend */}
+          <div style={{ ...cardStyle, padding: '20px' }}>
+            <h3 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Last 6 Months — Delivery Trend</h3>
+            {monthlyTrend.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '13px' }}>Trend data not available</div>
+            ) : (
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', height: '120px' }}>
+                {monthlyTrend.slice(-6).map((m: any, i: number) => {
+                  const pct = m.on_time_pct ?? m.on_time_delivery_pct ?? 0;
+                  return (
+                    <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                      <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-secondary)' }}>{pct}%</div>
+                      <div style={{ width: '100%', background: 'var(--cream2)', borderRadius: '4px 4px 0 0', position: 'relative', height: '80px', display: 'flex', alignItems: 'flex-end' }}>
+                        <div style={{
+                          width: '100%',
+                          height: `${Math.min(100, Number(pct) || 0)}%`,
+                          background: Number(pct) >= 80 ? 'var(--green)' : Number(pct) >= 60 ? 'var(--amber)' : 'var(--red)',
+                          borderRadius: '4px 4px 0 0',
+                          minHeight: '4px',
+                          transition: 'height 0.4s ease',
+                        }} />
+                      </div>
+                      <div style={{ fontSize: '10px', color: 'var(--text-muted)', textAlign: 'center' }}>{m.month || m.period || `M${i + 1}`}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {selectedVendorId && !loadingScorecard && !scorecard && (
+        <div style={{ ...cardStyle, padding: '48px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+          No scorecard data available for this vendor yet.
+        </div>
+      )}
+    </>
+  );
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════════════════
 export default function Vendors() {
@@ -993,6 +1227,7 @@ export default function Vendors() {
       {activeTab === 'purchase_orders' && <PurchaseOrdersTab />}
       {activeTab === 'invoices' && <VendorInvoicesTab />}
       {activeTab === 'grns' && <GRNsTab />}
+      {activeTab === 'scorecard' && <ScorecardTab />}
     </div>
   );
 }

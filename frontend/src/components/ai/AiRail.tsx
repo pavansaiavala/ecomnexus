@@ -191,13 +191,13 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
         <div style={{
           width: 28, height: 28, borderRadius: 8,
           background: 'var(--grad-sun-veggie)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f766e',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
           flexShrink: 0,
         }}>
           <Sparkles size={14} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="nx-rail-head-title">Zeron AI Copilot</div>
+          <div className="nx-rail-head-title">Zeron AI</div>
           <div className="nx-rail-head-sub">
             {currentView === 'dashboard' ? 'Overview context' : `${currentView} context`}
           </div>
@@ -318,7 +318,10 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
 
 // ─── Persistence helpers ─────────────────────────────────────────
 export function loadRailCollapsed(): boolean {
-  try { return localStorage.getItem(STORAGE_COLLAPSED) === '1'; } catch { return false; }
+  try {
+    const v = localStorage.getItem(STORAGE_COLLAPSED);
+    return v === null ? true : v === '1';
+  } catch { return true; }
 }
 export function saveRailCollapsed(v: boolean) {
   try { localStorage.setItem(STORAGE_COLLAPSED, v ? '1' : '0'); } catch { /* ignore */ }

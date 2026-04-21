@@ -8,7 +8,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 const ROLES = [
   { value: 'OWNER', label: 'Owner', color: 'var(--red)', desc: 'Full system access - Business owner' },
-  { value: 'SUPER_ADMIN', label: 'Super Admin', color: 'var(--orange)', desc: 'Full system access - IT Admin' },
+  { value: 'SUPER_ADMIN', label: 'Super Admin', color: 'var(--purple)', desc: 'Full system access - IT Admin' },
   { value: 'OPS_MANAGER', label: 'Ops Manager', color: 'var(--blue)', desc: 'Orders, inventory, fulfillment management' },
   { value: 'WAREHOUSE_OPERATOR', label: 'Warehouse Operator', color: 'var(--green)', desc: 'Pick, pack, ship operations' },
   { value: 'CSR', label: 'Customer Service', color: 'var(--teal)', desc: 'Customer support & service' },
@@ -27,7 +27,7 @@ const cardStyle = {
 
 const btnPrimary = {
   display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px',
-  background: 'var(--orange)', color: '#fff', border: 'none', borderRadius: '8px',
+  background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none', borderRadius: '8px',
   fontSize: '13px', fontWeight: 600, cursor: 'pointer'
 };
 
@@ -191,7 +191,7 @@ export default function UserManagement() {
           <div key={i} style={{ ...cardStyle, padding: '16px 20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(255,107,53,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <s.icon size={18} style={{ color: 'var(--orange)' }} />
+                <s.icon size={18} style={{ color: 'var(--purple)' }} />
               </div>
               <div>
                 <p style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)' }}>{s.value}</p>
@@ -219,7 +219,7 @@ export default function UserManagement() {
             onClick={() => setRoleFilter('ALL')} 
             style={{
               padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
-              background: roleFilter === 'ALL' ? 'var(--orange)' : 'var(--cream-2)',
+              background: roleFilter === 'ALL' ? 'var(--grad-sun-veggie)' : 'var(--cream-2)',
               color: roleFilter === 'ALL' ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}
           >All</button>
@@ -244,7 +244,7 @@ export default function UserManagement() {
       <div style={{ ...cardStyle, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '48px 0', color: 'var(--text-muted)' }}>
-            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
+            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
             <p style={{ fontSize: '14px' }}>Loading users...</p>
           </div>
         ) : filteredUsers.length === 0 ? (
@@ -279,7 +279,7 @@ export default function UserManagement() {
                           width: '36px', height: '36px', borderRadius: '50%', 
                           background: u.isActive ? 'rgba(255,107,53,0.1)' : 'var(--cream-2)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '13px', fontWeight: 700, color: u.isActive ? 'var(--orange)' : 'var(--text-muted)'
+                          fontSize: '13px', fontWeight: 700, color: u.isActive ? 'var(--purple)' : 'var(--text-muted)'
                         }}>{initials}</div>
                         <div>
                           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
@@ -339,7 +339,7 @@ export default function UserManagement() {
       {/* Role Permissions Matrix */}
       <div style={cardStyle}>
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--cream-2)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Shield size={18} style={{ color: 'var(--orange)' }} />
+          <Shield size={18} style={{ color: 'var(--purple)' }} />
           <h3 style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Role Permissions Overview</h3>
         </div>
         <div style={{ overflowX: 'auto' }}>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Bell, Plus, Edit2, Loader2, RefreshCw, X, Check, Zap, Eye,
+  Bell, Plus, Edit2, Loader2, RefreshCw, X, Check, Zap, Eye, EyeOff,
+  Mail, MessageSquare, Send, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -11,7 +12,7 @@ const cardStyle = {
 };
 
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--orange)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--grad-sun-veggie)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -22,10 +23,10 @@ const btnSecondary = {
   display: 'flex', alignItems: 'center', gap: '6px',
 };
 
-const inp = {
+const inp: React.CSSProperties = {
   width: '100%', padding: '10px 12px', borderRadius: '8px',
   border: '1px solid var(--card-border)', fontSize: '13px',
-  background: 'var(--card-bg)', boxSizing: 'border-box' as const,
+  background: 'var(--card-bg)', boxSizing: 'border-box',
 };
 
 const CHANNELS = [
@@ -60,6 +61,410 @@ const EMPTY_FORM = {
   name: '', channel: 'EMAIL', event: '', subject: '', body: '', is_active: true,
 };
 
+// ─── P17-D: SMS Gateway Section ───────────────────────────────────
+const SMS_PROVIDERS = ['MSG91', 'TWILIO', 'EXOTEL'] as const;
+type SmsProvider = typeof SMS_PROVIDERS[number];
+
+const SMSGatewaySection = () => {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [form, setForm] = useState({
+    provider: 'MSG91' as SmsProvider,
+    api_key: '',
+    sender_id: '',
+    otp_template: '',
+    order_shipped_template: '',
+    delivery_attempt_template: '',
+  });
+  const [testPhone, setTestPhone] = useState('');
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    api.settings.getSettings('sms').then((res: any) => {
+      if (res?.value) setForm(prev => ({ ...prev, ...res.value }));
+    }).catch(() => {}).finally(() => setLoading(false));
+  }, [open]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await api.settings.saveSettings({ namespace: 'sms', value: form });
+      success('SMS gateway settings saved');
+    } catch (e: any) {
+      toastError('Failed to save', e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestSMS = async () => {
+    if (!testPhone.trim()) { toastError('Enter a phone number for test SMS'); return; }
+    setTesting(true);
+    try {
+      await api.settings.saveSettings({ namespace: 'sms', value: form });
+      await api.post('/settings/test-sms/', { phone: testPhone, ...form });
+      success(`Test SMS sent to ${testPhone}`);
+    } catch (e: any) {
+      toastError('Test SMS failed', e.message);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div style={cardStyle}>
+      <button
+        onClick={() => setOpen(v => !v)}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 0 }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <MessageSquare size={18} style={{ color: 'var(--purple)' }} />
+          <h3 style={{ fontSize: '14px', fontWeight: 600 }}>SMS Gateway</h3>
+        </div>
+        {open ? <ChevronUp size={16} style={{ color: 'var(--text-muted)' }} /> : <ChevronDown size={16} style={{ color: 'var(--text-muted)' }} />}
+      </button>
+
+      {open && (
+        <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {loading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '24px' }}>
+              <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+            </div>
+          ) : (
+            <>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Provider</label>
+                <select
+                  value={form.provider}
+                  onChange={e => setForm({ ...form, provider: e.target.value as SmsProvider })}
+                  style={inp}
+                >
+                  {SMS_PROVIDERS.map(p => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>API Key</label>
+                  <input
+                    value={form.api_key}
+                    onChange={e => setForm({ ...form, api_key: e.target.value })}
+                    placeholder={form.provider === 'MSG91' ? 'MSG91 Auth Key' : form.provider === 'TWILIO' ? 'Account SID:Auth Token' : 'API Key'}
+                    style={inp}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Sender ID</label>
+                  <input
+                    value={form.sender_id}
+                    onChange={e => setForm({ ...form, sender_id: e.target.value })}
+                    placeholder={form.provider === 'MSG91' ? 'NEXUSC' : '+1234567890'}
+                    style={inp}
+                  />
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: '16px' }}>
+                <p style={{ fontSize: '12px', fontWeight: 600, marginBottom: '12px', color: 'var(--text-secondary)' }}>Templates</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>OTP Template</label>
+                    <input
+                      value={form.otp_template}
+                      onChange={e => setForm({ ...form, otp_template: e.target.value })}
+                      placeholder="Your OTP is {{otp}}. Valid for 10 minutes."
+                      style={inp}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Order Shipped Template</label>
+                    <input
+                      value={form.order_shipped_template}
+                      onChange={e => setForm({ ...form, order_shipped_template: e.target.value })}
+                      placeholder="Hi {{customer_name}}, your order {{order_number}} has been shipped. Track: {{tracking_url}}"
+                      style={inp}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Delivery Attempt Template</label>
+                    <input
+                      value={form.delivery_attempt_template}
+                      onChange={e => setForm({ ...form, delivery_attempt_template: e.target.value })}
+                      placeholder="Hi {{customer_name}}, delivery attempt for {{order_number}} was unsuccessful."
+                      style={inp}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: '16px', display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '180px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Test Phone Number</label>
+                  <input
+                    value={testPhone}
+                    onChange={e => setTestPhone(e.target.value)}
+                    placeholder="+919876543210"
+                    style={inp}
+                  />
+                </div>
+                <button
+                  onClick={handleTestSMS}
+                  disabled={testing}
+                  style={{ ...btnSecondary, flexShrink: 0 }}
+                >
+                  {testing ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                  Send Test SMS
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  style={{ ...btnPrimary, flexShrink: 0 }}
+                >
+                  {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                  Save
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── P17-E: Email Configuration Section ──────────────────────────
+const EMAIL_PROVIDERS = ['SMTP', 'SENDGRID', 'SES'] as const;
+type EmailProvider = typeof EMAIL_PROVIDERS[number];
+
+const EmailConfigSection = () => {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [form, setForm] = useState({
+    provider: 'SMTP' as EmailProvider,
+    from_email: '',
+    from_name: '',
+    // SMTP
+    smtp_host: '',
+    smtp_port: '587',
+    smtp_password: '',
+    // SENDGRID / SES
+    api_key: '',
+  });
+  const [testEmail, setTestEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const { success, error: toastError } = useToast();
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    api.settings.getSettings('email').then((res: any) => {
+      if (res?.value) setForm(prev => ({ ...prev, ...res.value }));
+    }).catch(() => {}).finally(() => setLoading(false));
+  }, [open]);
+
+  const validateEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+
+  const handleFromEmailChange = (val: string) => {
+    setForm({ ...form, from_email: val });
+    setEmailError(val && !validateEmail(val) ? 'Enter a valid email address' : '');
+  };
+
+  const handleSave = async () => {
+    if (form.from_email && !validateEmail(form.from_email)) {
+      toastError('Invalid from email address');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.settings.saveSettings({ namespace: 'email', value: form });
+      success('Email configuration saved');
+    } catch (e: any) {
+      toastError('Failed to save', e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    if (!testEmail.trim() || !validateEmail(testEmail)) {
+      toastError('Enter a valid test email address');
+      return;
+    }
+    setTesting(true);
+    try {
+      await api.settings.testEmail({ to: testEmail, ...form });
+      success(`Test email sent to ${testEmail}`);
+    } catch (e: any) {
+      toastError('Test email failed', e.message);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div style={cardStyle}>
+      <button
+        onClick={() => setOpen(v => !v)}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 0 }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Mail size={18} style={{ color: 'var(--purple)' }} />
+          <h3 style={{ fontSize: '14px', fontWeight: 600 }}>Email Configuration</h3>
+        </div>
+        {open ? <ChevronUp size={16} style={{ color: 'var(--text-muted)' }} /> : <ChevronDown size={16} style={{ color: 'var(--text-muted)' }} />}
+      </button>
+
+      {open && (
+        <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {loading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '24px' }}>
+              <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+            </div>
+          ) : (
+            <>
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Provider</label>
+                <select
+                  value={form.provider}
+                  onChange={e => setForm({ ...form, provider: e.target.value as EmailProvider })}
+                  style={inp}
+                >
+                  {EMAIL_PROVIDERS.map(p => (
+                    <option key={p} value={p}>{p === 'SES' ? 'Amazon SES' : p}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>From Email</label>
+                  <input
+                    value={form.from_email}
+                    onChange={e => handleFromEmailChange(e.target.value)}
+                    placeholder="noreply@mystore.com"
+                    style={{ ...inp, borderColor: emailError ? 'var(--red)' : undefined }}
+                  />
+                  {emailError && <p style={{ fontSize: '11px', color: 'var(--red)', marginTop: '4px' }}>{emailError}</p>}
+                </div>
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>From Name</label>
+                  <input
+                    value={form.from_name}
+                    onChange={e => setForm({ ...form, from_name: e.target.value })}
+                    placeholder="Nexus Store"
+                    style={inp}
+                  />
+                </div>
+              </div>
+
+              {form.provider === 'SMTP' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>SMTP Host</label>
+                      <input
+                        value={form.smtp_host}
+                        onChange={e => setForm({ ...form, smtp_host: e.target.value })}
+                        placeholder="smtp.gmail.com"
+                        style={inp}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Port</label>
+                      <input
+                        value={form.smtp_port}
+                        onChange={e => setForm({ ...form, smtp_port: e.target.value })}
+                        placeholder="587"
+                        style={inp}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>SMTP Password</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={form.smtp_password}
+                        onChange={e => setForm({ ...form, smtp_password: e.target.value })}
+                        placeholder="App password or SMTP password"
+                        style={{ ...inp, paddingRight: '40px' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(v => !v)}
+                        style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {(form.provider === 'SENDGRID' || form.provider === 'SES') && (
+                <div>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>
+                    {form.provider === 'SENDGRID' ? 'SendGrid API Key' : 'AWS Access Key (IAM)'}
+                  </label>
+                  <input
+                    value={form.api_key}
+                    onChange={e => setForm({ ...form, api_key: e.target.value })}
+                    placeholder={form.provider === 'SENDGRID' ? 'SG.xxxxxxxxxx' : 'AKIAIOSFODNN7EXAMPLE'}
+                    style={inp}
+                  />
+                  {form.provider === 'SES' && (
+                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      Ensure IAM user has <code>ses:SendEmail</code> and <code>ses:SendRawEmail</code> permissions.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: '16px', display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '180px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', display: 'block' }}>Test Email Address</label>
+                  <input
+                    value={testEmail}
+                    onChange={e => setTestEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    style={inp}
+                  />
+                </div>
+                <button
+                  onClick={handleTestEmail}
+                  disabled={testing}
+                  style={{ ...btnSecondary, flexShrink: 0 }}
+                >
+                  {testing ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                  Send Test Email
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving || !!emailError}
+                  style={{ ...btnPrimary, flexShrink: 0, opacity: emailError ? 0.5 : 1 }}
+                >
+                  {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                  Save
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Main Notifications Tab ───────────────────────────────────────
 const NotificationsTab = () => {
   const [templates, setTemplates] = useState<any[]>([]);
   const [deliveryLogs, setDeliveryLogs] = useState<any[]>([]);
@@ -159,82 +564,95 @@ const NotificationsTab = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Notification Templates</h3>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
-          <button onClick={openCreate} style={btnPrimary}><Plus size={14} /> Create Template</button>
+
+      {/* ─── SMS Gateway ─────────────────────────────────────────── */}
+      <SMSGatewaySection />
+
+      {/* ─── Email Config ─────────────────────────────────────────── */}
+      <EmailConfigSection />
+
+      {/* ─── Notification Templates ──────────────────────────────── */}
+      <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
+        <div style={{ padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--card-border)' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Bell size={18} style={{ color: 'var(--purple)' }} /> Notification Templates
+          </h3>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button onClick={load} style={btnSecondary}><RefreshCw size={13} /> Refresh</button>
+            <button onClick={openCreate} style={btnPrimary}><Plus size={14} /> Create Template</button>
+          </div>
+        </div>
+
+        <div style={{ padding: '20px' }}>
+          {loading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
+              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+            </div>
+          ) : templates.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
+              <Bell size={40} style={{ marginBottom: '12px', opacity: 0.4 }} />
+              <p>No notification templates configured</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {Object.entries(byEvent).map(([event, items]) => (
+                <div key={event}>
+                  <h4 style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '8px' }}>
+                    {event.replace(/_/g, ' ')}
+                  </h4>
+                  <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                      <thead>
+                        <tr>
+                          <th style={th}>Name</th>
+                          <th style={th}>Channel</th>
+                          <th style={th}>Status</th>
+                          <th style={{ ...th, textAlign: 'center' }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.map((t: any) => {
+                          const cs = channelStyle(t.channel);
+                          return (
+                            <tr key={t.id}>
+                              <td style={{ ...td, fontWeight: 600 }}>{t.name}</td>
+                              <td style={td}>
+                                <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: cs.bg, color: cs.color }}>
+                                  {t.channel}
+                                </span>
+                              </td>
+                              <td style={td}>
+                                <button
+                                  onClick={() => handleToggle(t)}
+                                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, color: t.is_active ? 'var(--green)' : 'var(--text-muted)', padding: 0 }}
+                                >
+                                  {t.is_active ? '● Active' : '○ Inactive'}
+                                </button>
+                              </td>
+                              <td style={{ ...td, textAlign: 'center' }}>
+                                <button onClick={() => openEdit(t)} style={{ ...btnSecondary, padding: '4px 10px', fontSize: '11px', display: 'inline-flex' }}>
+                                  <Edit2 size={12} /> Edit
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
-
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--orange)' }} />
-        </div>
-      ) : templates.length === 0 ? (
-        <div style={{ ...cardStyle, textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
-          <Bell size={40} style={{ marginBottom: '12px', opacity: 0.4 }} />
-          <p>No notification templates configured</p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {Object.entries(byEvent).map(([event, items]) => (
-            <div key={event}>
-              <h4 style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                {event.replace(/_/g, ' ')}
-              </h4>
-              <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      <th style={th}>Name</th>
-                      <th style={th}>Channel</th>
-                      <th style={th}>Status</th>
-                      <th style={{ ...th, textAlign: 'center' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((t: any) => {
-                      const cs = channelStyle(t.channel);
-                      return (
-                        <tr key={t.id}>
-                          <td style={{ ...td, fontWeight: 600 }}>{t.name}</td>
-                          <td style={td}>
-                            <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: cs.bg, color: cs.color }}>
-                              {t.channel}
-                            </span>
-                          </td>
-                          <td style={td}>
-                            <button
-                              onClick={() => handleToggle(t)}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: 600, color: t.is_active ? 'var(--green)' : 'var(--text-muted)', padding: 0 }}
-                            >
-                              {t.is_active ? '● Active' : '○ Inactive'}
-                            </button>
-                          </td>
-                          <td style={{ ...td, textAlign: 'center' }}>
-                            <button onClick={() => openEdit(t)} style={{ ...btnSecondary, padding: '4px 10px', fontSize: '11px', display: 'inline-flex' }}>
-                              <Edit2 size={12} /> Edit
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* Recent Delivery Logs */}
       {deliveryLogs.length > 0 && (
         <div style={cardStyle}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
             <h4 style={{ fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Zap size={16} style={{ color: 'var(--orange)' }} /> Recent Delivery Logs
+              <Zap size={16} style={{ color: 'var(--purple)' }} /> Recent Delivery Logs
             </h4>
             <button onClick={load} style={{ ...btnSecondary, padding: '6px 12px', fontSize: '11px' }}>
               <RefreshCw size={12} /> Refresh
@@ -288,7 +706,6 @@ const NotificationsTab = () => {
             </div>
 
             {showPreview ? (
-              /* Preview pane */
               <div>
                 <div style={{ marginBottom: '12px', padding: '10px 14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-secondary)' }}>
                   Preview uses sample data: {Object.entries(SAMPLE_DATA).map(([k, v]) => `{{${k}}} = "${v}"`).join(', ')}
@@ -304,7 +721,6 @@ const NotificationsTab = () => {
                 </div>
               </div>
             ) : (
-              /* Editor */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Template Name *</label>
