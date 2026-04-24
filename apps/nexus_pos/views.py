@@ -20,7 +20,11 @@ class POSSessionViewSet(viewsets.ModelViewSet):
         return POSSession.objects.filter(tenant=self.request.nexus_tenant)
 
     def perform_create(self, serializer):
-        serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            operator=self.request.user,
+            created_by=self.request.user,
+        )
 
     @action(detail=True, methods=['post'], url_path='close')
     def close(self, request, pk=None):

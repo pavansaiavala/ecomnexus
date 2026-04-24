@@ -390,7 +390,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
     >
       <div
         style={{
-          background: 'var(--cream)', borderRadius: '14px', width: '100%',
+          background: '#fff', borderRadius: '14px', width: '100%',
           maxWidth: '860px', maxHeight: 'calc(100vh - 48px)',
           boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
           display: 'flex', flexDirection: 'column', gap: 0,
@@ -401,7 +401,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '20px 24px', borderBottom: '1px solid var(--card-border)',
-          background: 'var(--card-bg)', borderRadius: '14px 14px 0 0',
+          background: '#fff', borderRadius: '14px 14px 0 0',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
@@ -674,7 +674,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '16px 24px', borderTop: '1px solid var(--card-border)',
-          background: 'var(--card-bg)', borderRadius: '0 0 14px 14px',
+          background: '#fff', borderRadius: '0 0 14px 14px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
