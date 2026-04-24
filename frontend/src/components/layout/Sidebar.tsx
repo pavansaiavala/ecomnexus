@@ -108,9 +108,10 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
           </div>
           <button
             onClick={onClose}
+            aria-label="Close sidebar"
             className="p-1 rounded-lg hover:bg-slate-100 lg:hidden text-slate-400"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -137,6 +138,7 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
                           onNavigate(item.id);
                           onClose();
                         }}
+                        aria-current={active ? 'page' : undefined}
                         className={cn(
                           'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition',
                           active
@@ -144,7 +146,7 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                         )}
                       >
-                        <span className={active ? 'text-primary-600' : 'text-slate-400'}>{item.icon}</span>
+                        <span className={active ? 'text-primary-600' : 'text-slate-400'} aria-hidden="true">{item.icon}</span>
                         <span className="flex-1 text-left">{item.label}</span>
                         {item.badge != null && item.badge > 0 && (
                           <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">

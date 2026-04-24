@@ -17,40 +17,40 @@ const FILTER_TABS: { id: TicketFilter; label: string }[] = [
 
 const AI_CATEGORIES = [
   { id: 'refund_request', label: 'Refund Request', icon: CreditCard, color: 'var(--red)' },
-  { id: 'delivery_issue', label: 'Delivery Issue', icon: Package, color: 'var(--purple)' },
-  { id: 'wrong_item', label: 'Wrong Item', icon: AlertCircle, color: 'var(--amber)' },
-  { id: 'product_quality', label: 'Product Quality', icon: ThumbsDown, color: 'var(--purple)' },
+  { id: 'delivery_issue', label: 'Delivery Issue', icon: Package, color: 'var(--secondary)' },
+  { id: 'wrong_item', label: 'Wrong Item', icon: AlertCircle, color: 'var(--accent)' },
+  { id: 'product_quality', label: 'Product Quality', icon: ThumbsDown, color: 'var(--secondary)' },
   { id: 'payment_problem', label: 'Payment Problem', icon: CreditCard, color: 'var(--blue)' },
   { id: 'order_cancellation', label: 'Order Cancellation', icon: X, color: 'var(--text-muted)' },
   { id: 'exchange_request', label: 'Exchange Request', icon: RotateCcw, color: 'var(--teal)' },
-  { id: 'account_issue', label: 'Account Issue', icon: UserCheck, color: 'var(--indigo)' },
-  { id: 'general_inquiry', label: 'General Inquiry', icon: MessageSquare, color: 'var(--cyan)' },
+  { id: 'account_issue', label: 'Account Issue', icon: UserCheck, color: 'var(--blue)' },
+  { id: 'general_inquiry', label: 'General Inquiry', icon: MessageSquare, color: 'var(--teal)' },
   { id: 'other', label: 'Other', icon: FileText, color: 'var(--text-muted)' },
 ];
 
 const AI_VERDICTS = [
   { id: 'approve_refund', label: 'Approve Refund', description: 'Customer eligible for full refund', color: 'var(--green)', action: 'refund' },
-  { id: 'partial_refund', label: 'Partial Refund', description: 'Offer partial refund based on issue', color: 'var(--amber)', action: 'partial_refund' },
+  { id: 'partial_refund', label: 'Partial Refund', description: 'Offer partial refund based on issue', color: 'var(--accent)', action: 'partial_refund' },
   { id: 'replace_item', label: 'Replace Item', description: 'Send replacement product', color: 'var(--blue)', action: 'replace' },
-  { id: 'request_info', label: 'Request Info', description: 'Need more information from customer', color: 'var(--purple)', action: 'request_info' },
+  { id: 'request_info', label: 'Request Info', description: 'Need more information from customer', color: 'var(--secondary)', action: 'request_info' },
   { id: 'reject', label: 'Reject Request', description: 'Request does not meet policy criteria', color: 'var(--red)', action: 'reject' },
-  { id: 'escalate', label: 'Escalate to Human', description: 'Complex case requires manual review', color: 'var(--purple)', action: 'escalate' },
+  { id: 'escalate', label: 'Escalate to Human', description: 'Complex case requires manual review', color: 'var(--red)', action: 'escalate' },
 ];
 
 const priorityCfg: Record<string, { color: string; bg: string; label: string }> = {
-  LOW:      { color: 'var(--text-muted)', bg: 'var(--cream2)',              label: 'Low' },
-  MEDIUM:   { color: 'var(--amber)',      bg: 'rgba(245,158,11,0.1)',        label: 'Medium' },
-  HIGH:     { color: 'var(--purple)',     bg: 'rgba(124,58,237,0.1)',        label: 'High' },
-  URGENT:   { color: 'var(--red)',        bg: 'rgba(239,68,68,0.1)',         label: 'Urgent' },
-  CRITICAL: { color: 'var(--red)',        bg: 'rgba(239,68,68,0.15)',        label: 'Critical' },
+  LOW:      { color: 'var(--text-muted)', bg: 'var(--bg-secondary)',       label: 'Low' },
+  MEDIUM:   { color: 'var(--accent)',      bg: 'rgba(217,119,6,0.1)',         label: 'Medium' },
+  HIGH:     { color: 'var(--secondary)',   bg: 'rgba(13,148,136,0.1)',       label: 'High' },
+  URGENT:   { color: 'var(--red)',         bg: 'rgba(220,38,38,0.1)',        label: 'Urgent' },
+  CRITICAL: { color: 'var(--red)',         bg: 'rgba(220,38,38,0.15)',       label: 'Critical' },
 };
 
 const statusCfg: Record<string, { color: string; bg: string }> = {
-  OPEN:        { color: 'var(--blue)',       bg: 'rgba(59,130,246,0.1)' },
-  IN_PROGRESS: { color: 'var(--purple)',     bg: 'rgba(124,58,237,0.1)' },
-  RESOLVED:    { color: 'var(--green)',      bg: 'rgba(34,197,94,0.1)' },
-  CLOSED:      { color: 'var(--text-muted)', bg: 'var(--cream2)' },
-  ESCALATED:   { color: 'var(--red)',        bg: 'rgba(239,68,68,0.1)' },
+  OPEN:        { color: 'var(--blue)',       bg: 'rgba(37,99,235,0.1)' },
+  IN_PROGRESS: { color: 'var(--secondary)', bg: 'rgba(13,148,136,0.1)' },
+  RESOLVED:    { color: 'var(--green)',      bg: 'rgba(22,163,74,0.1)' },
+  CLOSED:      { color: 'var(--text-muted)', bg: 'var(--bg-secondary)' },
+  ESCALATED:   { color: 'var(--red)',        bg: 'rgba(220,38,38,0.1)' },
 };
 
 function StatusBadge({ status }: { status: string }) {

@@ -62,21 +62,19 @@ html, body, #root {
   margin-top: 4px;
 }
 
-/* Hero section */
+/* Hero section - Industrial, no gradient text */
 .hero {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .hero-amount {
-  font-size: 36px;
-  font-weight: 900;
-  letter-spacing: -1.2px;
-  line-height: 1.1;
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   margin-top: 4px;
-  background: linear-gradient(135deg, #20E2D7 0%, #A7F3D0 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--text-primary);
 }
 
 /* Stats grid */
@@ -152,7 +150,7 @@ html, body, #root {
 }
 
 .view-all:hover {
-  color: var(--purple);
+  color: var(--accent);
 }
 
 /* Add button/link */
@@ -443,20 +441,18 @@ html, body, #root {
   color: var(--text-muted);
 }
 
-/* Campaign card */
+/* Campaign card - Flat, no shadow */
 .campaign-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  padding: 20px;
-  box-shadow: var(--shadow);
-  transition: all var(--transition-base);
+  padding: 16px;
+  transition: border-color var(--transition-base);
   cursor: pointer;
 }
 
 .campaign-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+  border-color: var(--border);
 }
 
 .campaign-card-header {
@@ -478,22 +474,22 @@ html, body, #root {
 }
 
 .campaign-icon.amazon {
-  background: var(--amber-light);
-  color: var(--amber);
+  background: var(--bg-secondary);
+  color: var(--green);
 }
 
 .campaign-icon.google {
-  background: var(--red-light);
+  background: var(--bg-secondary);
   color: var(--red);
 }
 
 .campaign-icon.shopify {
-  background: var(--green-light);
+  background: var(--bg-secondary);
   color: var(--green);
 }
 
 .campaign-icon.meta {
-  background: var(--blue-light);
+  background: var(--bg-secondary);
   color: var(--blue);
 }
 
@@ -524,20 +520,17 @@ html, body, #root {
   color: var(--text-muted);
 }
 
-/* Stat card */
+/* Stat card - Flat, no shadow */
 .stat-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  padding: 22px;
-  box-shadow: var(--shadow);
-  transition: box-shadow var(--transition-base), transform var(--transition-base);
-  cursor: default;
+  padding: 16px;
+  transition: border-color var(--transition-base);
 }
 
 .stat-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  border-color: var(--border);
 }
 
 .stat-header {
@@ -577,12 +570,11 @@ html, body, #root {
   overflow: visible;
 }
 
-/* Chart card */
+/* Chart card - Flat */
 .chart-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
   overflow: hidden;
 }
 
@@ -614,12 +606,11 @@ html, body, #root {
   overflow: visible;
 }
 
-/* Table card */
+/* Table card - Flat */
 .table-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
   overflow: hidden;
 }
 
@@ -637,14 +628,13 @@ html, body, #root {
   gap: 8px;
 }
 
-/* Sidebar CTA */
+/* Sidebar CTA - Flat */
 .sidebar-cta {
   margin: 16px 12px;
-  background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--border) 100%);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-xs);
-  padding: 16px;
-  position: relative;
-  overflow: hidden;
+  padding: 14px;
 }
 
 .sidebar-cta-title {
@@ -663,15 +653,15 @@ html, body, #root {
 
 .sidebar-cta-link {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--purple);
+  font-weight: 500;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
 .sidebar-cta-link:hover {
-  color: var(--purple-dark);
+  color: var(--accent-dark);
 }
 
 /* Breadcrumb */
@@ -692,7 +682,7 @@ html, body, #root {
   color: var(--text-muted);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 2px 7px;
   font-family: var(--mono);
   pointer-events: none;

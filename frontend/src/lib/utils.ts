@@ -41,7 +41,7 @@ const statusColorMap: Record<OrderStatus, string> = {
   CONFIRMED: 'bg-blue-100 text-blue-800',
   PROCESSING: 'bg-indigo-100 text-indigo-800',
   PACKED: 'bg-purple-100 text-purple-800',
-  READY_FOR_PICKUP: 'bg-cyan-100 text-cyan-800',
+  READY_FOR_PICKUP: 'bg-teal-100 text-teal-800',
   SHIPPED: 'bg-sky-100 text-sky-800',
   IN_LOGISTICS: 'bg-sky-100 text-sky-800',
   OUT_FOR_DELIVERY: 'bg-teal-100 text-teal-800',

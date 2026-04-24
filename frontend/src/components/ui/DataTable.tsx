@@ -51,13 +51,32 @@ export default function DataTable<T>({
 
   if (loading) {
     return (
-      <div className="card overflow-hidden">
+      <div
+        style={{
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border-light)',
+          borderRadius: 'var(--radius)',
+          overflow: 'hidden',
+        }}
+      >
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50">
+              <tr style={{ borderBottom: '1px solid var(--border)' }}>
                 {columns.map((col) => (
-                  <th key={col.key} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th
+                    key={col.key}
+                    style={{
+                      padding: '10px 12px',
+                      textAlign: 'left',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      color: 'var(--text-muted)',
+                      background: 'var(--bg-secondary)',
+                    }}
+                  >
                     {col.label}
                   </th>
                 ))}
@@ -65,10 +84,18 @@ export default function DataTable<T>({
             </thead>
             <tbody>
               {Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-slate-50">
+                <tr key={i} style={{ borderBottom: '1px solid var(--border-light)' }}>
                   {columns.map((col) => (
-                    <td key={col.key} className="px-4 py-3">
-                      <div className="h-4 bg-slate-100 rounded animate-pulse w-3/4" />
+                    <td key={col.key} style={{ padding: '10px 12px' }}>
+                      <div
+                        style={{
+                          height: '16px',
+                          background: 'var(--bg-secondary)',
+                          borderRadius: 'var(--radius-xs)',
+                          width: '75%',
+                        }}
+                        className="animate-pulse"
+                      />
                     </td>
                   ))}
                 </tr>
@@ -82,33 +109,65 @@ export default function DataTable<T>({
 
   if (data.length === 0) {
     return (
-      <div className="card p-12 flex flex-col items-center justify-center text-slate-400">
-        <Inbox className="h-12 w-12 mb-3" />
-        <p className="text-sm font-medium">{emptyMessage}</p>
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border-light)',
+          borderRadius: 'var(--radius)',
+          padding: '48px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'var(--text-muted)',
+        }}
+      >
+        <Inbox style={{ width: 48, height: 48, marginBottom: 12 }} aria-hidden="true" />
+        <p style={{ fontSize: '13px', fontWeight: 500 }}>{emptyMessage}</p>
       </div>
     );
   }
 
   return (
-    <div className="card overflow-hidden">
+    <div
+      style={{
+        background: 'var(--bg-elevated)',
+        border: '1px solid var(--border-light)',
+        borderRadius: 'var(--radius)',
+        overflow: 'hidden',
+      }}
+    >
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50">
+            <tr style={{ borderBottom: '1px solid var(--border)' }}>
               {columns.map((col) => (
                 <th
                   key={col.key}
                   onClick={col.sortable ? () => handleSort(col.key) : undefined}
                   className={cn(
-                    'px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider',
-                    col.sortable && 'cursor-pointer select-none hover:text-slate-700',
-                    col.className
+                    'px-3 py-2.5 text-left',
+                    col.sortable && 'cursor-pointer select-none hover:text-primary'
                   )}
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    color: 'var(--text-muted)',
+                    background: 'var(--bg-secondary)',
+                  }}
                 >
-                  <div className="flex items-center gap-1">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     {col.label}
                     {col.sortable && sortKey === col.key && (
-                      sortDir === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                      sortDir === 'asc' ? (
+                        <ChevronUp style={{ width: 12, height: 12 }} aria-label="Sorted ascending" />
+                      ) : (
+                        <ChevronDown style={{ width: 12, height: 12 }} aria-label="Sorted descending" />
+                      )
                     )}
                   </div>
                 </th>
@@ -121,12 +180,16 @@ export default function DataTable<T>({
                 key={keyExtractor(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  'border-b border-slate-50 transition',
-                  onRowClick && 'cursor-pointer hover:bg-slate-50'
+                  'border-b border-[var(--border-light)] transition-colors',
+                  onRowClick && 'cursor-pointer hover:bg-[var(--bg-secondary)]'
                 )}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={cn('px-4 py-3 text-sm text-slate-700', col.className)}>
+                  <td
+                    key={col.key}
+                    className={cn('px-3 py-2.5 text-sm', col.className)}
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
                     {col.render
                       ? col.render(row)
                       : String((row as Record<string, unknown>)[col.key] ?? '')}
@@ -139,43 +202,94 @@ export default function DataTable<T>({
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 bg-slate-50 text-sm">
-        <p className="text-slate-500">
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '10px 16px',
+          borderTop: '1px solid var(--border-light)',
+          fontSize: '12px',
+          color: 'var(--text-muted)',
+          background: 'var(--bg-secondary)',
+        }}
+      >
+        <p>
           Showing {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, totalCount)} of {totalCount}
         </p>
-        <div className="flex items-center gap-1">
+        <nav aria-label="Table pagination" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <button
             onClick={() => onPageChange(1)}
             disabled={page <= 1}
-            className="p-1 rounded hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Go to first page"
+            style={{
+              padding: '4px',
+              borderRadius: 'var(--radius-xs)',
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
+              cursor: page <= 1 ? 'not-allowed' : 'pointer',
+              opacity: page <= 1 ? 0.4 : 1,
+            }}
           >
-            <ChevronsLeft className="h-4 w-4" />
+            <ChevronsLeft style={{ width: 16, height: 16 }} aria-hidden="true" />
           </button>
           <button
             onClick={() => onPageChange(page - 1)}
             disabled={page <= 1}
-            className="p-1 rounded hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Go to previous page"
+            style={{
+              padding: '4px',
+              borderRadius: 'var(--radius-xs)',
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
+              cursor: page <= 1 ? 'not-allowed' : 'pointer',
+              opacity: page <= 1 ? 0.4 : 1,
+            }}
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft style={{ width: 16, height: 16 }} aria-hidden="true" />
           </button>
-          <span className="px-3 py-1 text-slate-600 font-medium">
-            {page} / {totalPages}
+          <span
+            aria-live="polite"
+            aria-atomic="true"
+            style={{
+              padding: '4px 12px',
+              fontWeight: 500,
+              color: 'var(--text-primary)',
+            }}
+          >
+            Page {page} of {totalPages}
           </span>
           <button
             onClick={() => onPageChange(page + 1)}
             disabled={page >= totalPages}
-            className="p-1 rounded hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Go to next page"
+            style={{
+              padding: '4px',
+              borderRadius: 'var(--radius-xs)',
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
+              cursor: page >= totalPages ? 'not-allowed' : 'pointer',
+              opacity: page >= totalPages ? 0.4 : 1,
+            }}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight style={{ width: 16, height: 16 }} aria-hidden="true" />
           </button>
           <button
             onClick={() => onPageChange(totalPages)}
             disabled={page >= totalPages}
-            className="p-1 rounded hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Go to last page"
+            style={{
+              padding: '4px',
+              borderRadius: 'var(--radius-xs)',
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
+              cursor: page >= totalPages ? 'not-allowed' : 'pointer',
+              opacity: page >= totalPages ? 0.4 : 1,
+            }}
           >
-            <ChevronsRight className="h-4 w-4" />
+            <ChevronsRight style={{ width: 16, height: 16 }} aria-hidden="true" />
           </button>
-        </div>
+        </nav>
       </div>
     </div>
   );

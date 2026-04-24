@@ -13,34 +13,75 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     const inputId = id || label?.toLowerCase().replace(/\s+/g, '-');
 
     return (
-      <div className="w-full">
+      <div style={{ width: '100%' }}>
         {label && (
-          <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label
+            htmlFor={inputId}
+            style={{
+              display: 'block',
+              fontSize: '12px',
+              fontWeight: 500,
+              color: 'var(--text-secondary)',
+              marginBottom: '4px',
+            }}
+          >
             {label}
           </label>
         )}
-        <div className="relative">
+        <div style={{ position: 'relative' }}>
           {icon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <div
+              style={{
+                position: 'absolute',
+                left: 12,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-muted)',
+              }}
+            >
               {icon}
             </div>
           )}
           <input
             ref={ref}
             id={inputId}
-            className={cn(
-              'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition',
-              'focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500',
-              'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed',
-              error ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : 'border-slate-300',
-              icon && 'pl-10',
-              className
-            )}
+            className={cn(className)}
+            style={{
+              width: '100%',
+              borderRadius: 'var(--radius-sm)',
+              border: `1px solid ${error ? 'var(--red)' : 'var(--border)'}`,
+              background: 'var(--bg-elevated)',
+              padding: icon ? '8px 12px 8px 36px' : '8px 12px',
+              fontSize: '13px',
+              fontFamily: 'var(--font-body)',
+              color: 'var(--text-primary)',
+              outline: 'none',
+              transition: 'border-color 0.1s ease, box-shadow 0.1s ease',
+              ...props.disabled && {
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-muted)',
+                cursor: 'not-allowed',
+              },
+            }}
+            onFocus={(e) => {
+              e.currentTarget.style.borderColor = error ? 'var(--red)' : 'var(--accent)';
+              e.currentTarget.style.boxShadow = error
+                ? '0 0 0 2px rgba(220, 38, 38, 0.2)'
+                : 'var(--shadow-focus)';
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.borderColor = error ? 'var(--red)' : 'var(--border)';
+              e.currentTarget.style.boxShadow = 'none';
+            }}
             {...props}
           />
         </div>
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
-        {helperText && !error && <p className="mt-1 text-xs text-slate-500">{helperText}</p>}
+        {error && (
+          <p style={{ marginTop: '4px', fontSize: '11px', color: 'var(--red)' }}>{error}</p>
+        )}
+        {helperText && !error && (
+          <p style={{ marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>{helperText}</p>
+        )}
       </div>
     );
   }

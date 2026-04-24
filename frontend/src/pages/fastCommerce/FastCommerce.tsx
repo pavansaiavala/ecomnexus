@@ -898,11 +898,11 @@ export default function FastCommerce() {
 
 const modalOverlay: React.CSSProperties = {
   position: 'fixed', inset: 0, zIndex: 1000,
-  background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
+  background: 'rgba(0,0,0,0.5)',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
 };
 const modalBox: React.CSSProperties = {
-  background: 'var(--bg)', borderRadius: '14px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
+  background: 'var(--bg-elevated)', borderRadius: 'var(--radius)', border: '1px solid var(--border)',
   width: '100%', maxWidth: '480px', margin: '16px', display: 'flex', flexDirection: 'column',
 };
 const modalHead: React.CSSProperties = {

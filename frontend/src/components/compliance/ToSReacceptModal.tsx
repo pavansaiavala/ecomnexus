@@ -91,6 +91,7 @@ export default function ToSReacceptModal() {
   const [pending, setPending] = useState<PendingDoc | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   // Session cache of accepted types so we don't re-prompt after a successful accept
   // even if an endpoint hiccups.
   const acceptedInSessionRef = useRef<Set<DocumentType>>(new Set());
@@ -133,14 +134,18 @@ export default function ToSReacceptModal() {
   const handleAccept = useCallback(async () => {
     if (!pending || !agreed) return;
     setSubmitting(true);
+    setError(null);
     try {
       await compliance.acceptTos(pending.type, pending.currentVersion);
       acceptedInSessionRef.current.add(pending.type);
       setPending(null);
       // After accepting, re-check to surface the next document (e.g., PRIVACY after TOS)
       check();
-    } catch {
-      // Keep modal open on failure; user can retry
+    } catch (err: any) {
+      // Show error to user so they know what happened
+      const msg = err?.response?.data?.error?.message || err?.message || 'Failed to accept. Please try again.';
+      setError(msg);
+      console.error('ToS accept failed:', err);
     } finally {
       setSubmitting(false);
     }
@@ -211,6 +216,20 @@ export default function ToSReacceptModal() {
             I have read and accept the {subject} version {pending.currentVersion}.
           </span>
         </label>
+
+        {error && (
+          <div style={{
+            padding: '10px 14px',
+            background: '#fee2e2',
+            border: '1px solid #ef4444',
+            borderRadius: '8px',
+            color: '#dc2626',
+            fontSize: '13px',
+            marginBottom: '16px',
+          }}>
+            Error: {error}
+          </div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button

@@ -12,12 +12,11 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={`
-          bg-white rounded-[var(--radius)] 
-          border border-[var(--card-border)] 
-          shadow-[var(--shadow)]
+          bg-[var(--bg-elevated)] rounded-[var(--radius)]
+          border border-[var(--border-light)]
           overflow-hidden
-          transition-shadow duration-200
-          ${hover ? 'hover:shadow-[var(--shadow-md)] cursor-pointer' : ''}
+          transition-colors duration-150
+          ${hover ? 'hover:border-[var(--accent)] cursor-pointer' : 'hover:border-[var(--border)]'}
           ${className}
         `}
       >
@@ -38,8 +37,8 @@ interface CardHeaderProps {
 
 export const CardHeader = ({ children, className = '', action, title }: CardHeaderProps) => {
   return (
-    <div className={`flex items-center justify-between px-5 py-4 border-b border-black/5 ${className}`}>
-      <div>{title || children}</div>
+    <div className={`flex items-center justify-between px-4 py-3 border-b border-[var(--border-light)] ${className}`}>
+      <div className="font-[family:var(--font-heading)] text-sm font-semibold text-[var(--text-primary)]">{title || children}</div>
       {action && <div>{action}</div>}
     </div>
   );
@@ -55,7 +54,7 @@ interface CardTitleProps {
 export const CardTitle = ({ children, className = '', subtitle, title }: CardTitleProps) => {
   return (
     <div className={className}>
-      <h3 className="text-sm font-bold text-[var(--text-primary)]">{title || children}</h3>
+      <h3 className="text-sm font-semibold font-[family:var(--font-heading)] text-[var(--text-primary)]">{title || children}</h3>
       {subtitle && (
         <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>
       )}
@@ -69,7 +68,7 @@ interface CardBodyProps {
 }
 
 export const CardBody = ({ children, className = '' }: CardBodyProps) => {
-  return <div className={`p-5 ${className}`}>{children}</div>;
+  return <div className={`p-4 ${className}`}>{children}</div>;
 };
 
 export default Card;

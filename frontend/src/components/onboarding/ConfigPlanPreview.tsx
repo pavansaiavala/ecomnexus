@@ -119,7 +119,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
                 fontSize: '12px',
                 fontWeight: 600,
               }}>
-                <Zap size={11} /> {plan.autoSteps} steps automatic
+                <span><Zap size={11} /> {plan.autoSteps} steps automatic</span>
               </span>
               {plan.inputSteps > 0 && (
                 <span style={{
@@ -133,7 +133,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
                   fontSize: '12px',
                   fontWeight: 600,
                 }}>
-                  <Settings size={11} /> {plan.inputSteps} need your input
+                  <span><Settings size={11} /> {plan.inputSteps} need your input</span>
                 </span>
               )}
               <span style={{
@@ -147,7 +147,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
                 fontSize: '12px',
                 fontWeight: 600,
               }}>
-                <Clock size={11} /> ~{plan.estimatedMinutes} minutes
+                <span><Clock size={11} /> ~{plan.estimatedMinutes} minutes</span>
               </span>
             </div>
           )}
@@ -291,9 +291,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
       <div style={{
         position: 'sticky',
         bottom: 0,
-        background: 'rgba(255,255,255,0.95)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
+        background: 'var(--bg-elevated)',
         borderTop: '1px solid var(--border)',
         padding: '16px 40px',
         display: 'flex',
@@ -315,7 +313,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
             fontWeight: 500,
           }}
         >
-          <ArrowLeft size={14} /> Back to questions
+          <span><ArrowLeft size={14} /> Back to questions</span>
         </button>
 
         <button
@@ -332,8 +330,8 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
             borderRadius: '10px',
           }}
         >
-          Start Setup
-          <ArrowRight size={16} />
+          <span>Start Setup</span>
+          <span><ArrowRight size={16} /></span>
         </button>
       </div>
     </div>

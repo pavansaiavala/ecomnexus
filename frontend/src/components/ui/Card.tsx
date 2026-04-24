@@ -5,6 +5,9 @@ interface CardProps {
   className?: string;
   onClick?: () => void;
   hover?: boolean;
+  noBorder?: boolean;
+  /** Accessible label for clickable cards */
+  ariaLabel?: string;
 }
 
 interface CardHeaderProps {
@@ -23,43 +26,56 @@ interface CardFooterProps {
   className?: string;
 }
 
-export function Card({ children, className, onClick, hover = true }: CardProps) {
+export function Card({ children, className, onClick, hover = true, noBorder = false, ariaLabel }: CardProps) {
+  // Use button element for clickable cards for better accessibility
+  const Component = onClick ? 'button' : 'div';
+
   return (
-    <div
+    <Component
+      type={onClick ? 'button' : undefined}
       className={cn(
         'card',
         hover && 'card-interactive',
-        onClick && 'cursor-pointer',
+        onClick && 'cursor-pointer text-left',
         className
       )}
       onClick={onClick}
+      aria-label={onClick ? ariaLabel : undefined}
       style={{
-        background: 'var(--bg)',
-        border: '1px solid var(--border)',
+        background: 'var(--bg-elevated)',
+        border: noBorder ? 'none' : '1px solid var(--border-light)',
         borderRadius: 'var(--radius)',
-        boxShadow: 'var(--shadow)',
-        transition: 'box-shadow 0.2s ease, transform 0.2s ease',
+        transition: 'border-color 0.15s ease',
+        // Reset button styles when used as button
+        ...(onClick && {
+          width: '100%',
+          padding: 0,
+          margin: 0,
+          font: 'inherit',
+          color: 'inherit',
+        }),
       }}
     >
       {children}
-    </div>
+    </Component>
   );
 }
 
 export function CardHeader({ children, className, action }: CardHeaderProps) {
   return (
-    <div 
+    <div
       className={cn('flex items-center justify-between', className)}
       style={{
-        padding: '18px 22px 14px',
+        padding: '14px 16px 12px',
         borderBottom: '1px solid var(--border-light)',
       }}
     >
-      <div style={{ 
-        fontSize: '15px', 
-        fontWeight: 700, 
+      <div style={{
+        fontFamily: 'var(--font-heading)',
+        fontSize: '14px',
+        fontWeight: 600,
         color: 'var(--text-primary)',
-        letterSpacing: '-0.2px',
+        letterSpacing: '-0.01em',
       }}>
         {children}
       </div>
@@ -70,9 +86,9 @@ export function CardHeader({ children, className, action }: CardHeaderProps) {
 
 export function CardBody({ children, className }: CardBodyProps) {
   return (
-    <div 
+    <div
       className={className}
-      style={{ padding: '20px 22px 24px' }}
+      style={{ padding: '14px 16px' }}
     >
       {children}
     </div>
@@ -81,13 +97,12 @@ export function CardBody({ children, className }: CardBodyProps) {
 
 export function CardFooter({ children, className }: CardFooterProps) {
   return (
-    <div 
+    <div
       className={className}
-      style={{ 
-        padding: '14px 22px',
+      style={{
+        padding: '12px 16px',
         borderTop: '1px solid var(--border-light)',
         background: 'var(--bg-secondary)',
-        borderRadius: '0 0 var(--radius) var(--radius)',
       }}
     >
       {children}

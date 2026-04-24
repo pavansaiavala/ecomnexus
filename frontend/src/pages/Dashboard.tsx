@@ -343,7 +343,7 @@ export default function Dashboard() {
       <PageHead tenantName={tenantName} range={range} onRangeChange={setRange} syncing={syncing} onSync={handleSync} />
 
       {/* KPI Grid */}
-      <div className="nx-kpi-grid">
+      <div className="nx-kpi-grid nx-kpi-grid-responsive">
         {loading
           ? Array.from({ length: 4 }).map((_, i) => <KPICardSkeleton key={i} />)
           : kpis.map((k) => (
@@ -352,7 +352,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main 2-column: Channels + Zeron/Gauge */}
-      <div className="nx-grid-2">
+      <div className="nx-grid-2 nx-grid-responsive">
         {/* Channel Performance */}
         <div className="nx-card clickable" onClick={() => navigateTo('marketplace')}>
           <div className="nx-card-head">
@@ -372,8 +372,8 @@ export default function Dashboard() {
             ) : channels.length === 0 ? (
               <EmptyState message="No channel data available yet" />
             ) : (
-              <div className="table-container">
-                <table className="data-table">
+              <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <table className="data-table" style={{ minWidth: 400 }}>
                   <thead>
                     <tr>
                       <th>Channel</th>
@@ -452,7 +452,7 @@ export default function Dashboard() {
       </div>
 
       {/* Bottom 2-column: SLA risk + Activity feed */}
-      <div className="nx-grid-2">
+      <div className="nx-grid-2 nx-grid-responsive">
         <div className="nx-card ">
           <div className="nx-card-head">
             <div>

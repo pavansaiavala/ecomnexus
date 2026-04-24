@@ -10,9 +10,9 @@ export default function WelcomeScreen({ onStart, onManualSetup }: WelcomeScreenP
     <>
       <style>{`
         @keyframes pulseRing {
-          0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.4); }
-          70% { box-shadow: 0 0 0 16px rgba(124, 58, 237, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); }
+          0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.4); }
+          70% { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
         }
         .welcome-avatar {
           animation: pulseRing 2s ease-out infinite;
@@ -57,12 +57,9 @@ export default function WelcomeScreen({ onStart, onManualSetup }: WelcomeScreenP
           style={{
             width: '100%',
             maxWidth: '480px',
-            background: 'rgba(255, 255, 255, 0.9)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            borderRadius: '24px',
-            border: '1px solid rgba(255, 255, 255, 0.7)',
-            boxShadow: '0 20px 60px rgba(124, 58, 237, 0.12), 0 0 0 1px rgba(255,255,255,0.5)',
+            background: 'var(--bg-elevated)',
+            borderRadius: 'var(--radius)',
+            border: '1px solid var(--border)',
             padding: '48px 40px',
             display: 'flex',
             flexDirection: 'column',

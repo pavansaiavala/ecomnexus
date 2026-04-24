@@ -87,14 +87,7 @@ export default function LoginScreen() {
             }}
           >
             Unified commerce{' '}
-            <span
-              style={{
-                background: 'var(--grad-sun-veggie)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
-              }}
-            >
+            <span style={{ color: 'var(--accent)' }}>
               operations, simplified.
             </span>
           </h1>
@@ -126,11 +119,9 @@ export default function LoginScreen() {
                   alignItems: 'flex-start',
                   gap: '12px',
                   padding: '12px 14px',
-                  background: 'rgba(255, 255, 255, 0.55)',
+                  background: 'var(--bg-elevated)',
                   border: '1px solid var(--border-light)',
                   borderRadius: 'var(--radius-sm)',
-                  backdropFilter: 'blur(8px)',
-                  WebkitBackdropFilter: 'blur(8px)',
                 }}
               >
                 <div
@@ -138,8 +129,8 @@ export default function LoginScreen() {
                     width: '28px',
                     height: '28px',
                     borderRadius: '8px',
-                    background: 'var(--purple-light)',
-                    color: 'var(--purple-dark)',
+                    background: 'var(--accent-soft)',
+                    color: 'var(--accent-dark)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -261,7 +252,7 @@ export default function LoginScreen() {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: 'var(--purple)',
+                    color: 'var(--accent)',
                     cursor: 'pointer',
                     fontSize: '12px',
                     fontWeight: 600,
@@ -303,7 +294,7 @@ export default function LoginScreen() {
                   width: '15px',
                   height: '15px',
                   borderRadius: '4px',
-                  accentColor: 'var(--purple)',
+                  accentColor: 'var(--accent)',
                   cursor: 'pointer',
                 }}
               />

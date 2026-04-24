@@ -41,14 +41,17 @@ export const FormInput: React.FC<FormInputProps> = ({
       
       <div style={{ position: 'relative' }}>
         {icon && (
-          <div style={{
-            position: 'absolute',
-            left: '12px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: hasError ? 'var(--red)' : showValid ? 'var(--green)' : 'var(--text-muted)',
-            zIndex: 1,
-          }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '12px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: hasError ? 'var(--red)' : showValid ? 'var(--green)' : 'var(--text-muted)',
+              zIndex: 1,
+            }}
+          >
             {icon}
           </div>
         )}
@@ -85,12 +88,15 @@ export const FormInput: React.FC<FormInputProps> = ({
         />
         
         {(hasError || showValid) && (
-          <div style={{
-            position: 'absolute',
-            right: '10px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-          }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              right: '10px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+            }}
+          >
             {hasError ? (
               <AlertCircle size={16} style={{ color: 'var(--red)' }} />
             ) : (
@@ -165,6 +171,8 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
         <button
           type="button"
           onClick={() => setShowPassword(!showPassword)}
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          aria-pressed={showPassword}
           style={{
             position: 'absolute',
             right: props.error && props.touched ? '36px' : '10px',
@@ -176,7 +184,11 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
             color: 'var(--text-muted)',
           }}
         >
-          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          {showPassword ? (
+            <EyeOff size={16} aria-hidden="true" />
+          ) : (
+            <Eye size={16} aria-hidden="true" />
+          )}
         </button>
       </div>
       

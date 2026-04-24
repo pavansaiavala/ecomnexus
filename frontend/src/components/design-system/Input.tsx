@@ -20,18 +20,18 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
   }, ref) => {
     const inputBaseStyles = `
       w-full
-      bg-[var(--cream2)]
-      border border-[var(--cream3)]
-      rounded-lg
-      px-4 py-2.5
+      bg-[var(--bg-elevated)]
+      border border-[var(--border)]
+      rounded-[var(--radius-sm)]
+      px-3 py-2
       text-sm
+      font-[family:var(--font-body)]
       text-[var(--text-primary)]
-      placeholder:text-[var(--text-muted)]
-      transition-all duration-150
+      placeholder:text-[var(--text-subtle)]
+      transition-all duration-100
       focus:outline-none
-      focus:bg-white
-      focus:border-[var(--purple)]
-      focus:ring-2 focus:ring-[var(--purple)]/10
+      focus:border-[var(--accent)]
+      focus:ring-2 focus:ring-[var(--accent)]/20
       disabled:opacity-50 disabled:cursor-not-allowed
     `;
 
@@ -44,7 +44,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         <div className="relative">
           {icon && iconPosition === 'left' && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true">
               {icon}
             </div>
           )}
@@ -60,7 +60,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
           {icon && iconPosition === 'right' && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true">
               {icon}
             </div>
           )}

@@ -2,83 +2,93 @@ import { cn } from '../../lib/utils';
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'default' | 'purple' | 'green' | 'red' | 'amber' | 'blue' | 'teal';
+  variant?: 'default' | 'accent' | 'green' | 'red' | 'amber' | 'blue' | 'teal';
   size?: 'sm' | 'md';
   dot?: boolean;
   className?: string;
 }
 
-const variantStyles: Record<string, { bg: string; color: string; dot: string }> = {
+const variantStyles: Record<string, { bg: string; color: string; dot: string; border: string }> = {
   default: {
     bg: 'var(--bg-secondary)',
     color: 'var(--text-secondary)',
     dot: 'var(--text-muted)',
+    border: 'var(--border-light)',
   },
-  purple: {
-    bg: 'var(--purple-light)',
-    color: 'var(--purple-dark)',
-    dot: 'var(--purple)',
+  accent: {
+    bg: 'var(--accent-soft)',
+    color: 'var(--accent-dark)',
+    dot: 'var(--accent)',
+    border: 'var(--accent-light)',
   },
   green: {
-    bg: 'var(--green-light)',
+    bg: 'var(--green-soft)',
     color: 'var(--green-dark)',
     dot: 'var(--green)',
+    border: 'var(--green-light)',
   },
   red: {
-    bg: 'var(--red-light)',
+    bg: 'var(--red-soft)',
     color: 'var(--red-dark)',
     dot: 'var(--red)',
+    border: 'var(--red-light)',
   },
   amber: {
-    bg: 'var(--amber-light)',
-    color: 'var(--amber-dark)',
-    dot: 'var(--amber)',
+    bg: 'var(--accent-soft)',
+    color: 'var(--accent-dark)',
+    dot: 'var(--accent)',
+    border: 'var(--accent-light)',
   },
   blue: {
-    bg: 'var(--blue-light)',
+    bg: 'var(--blue-soft)',
     color: 'var(--blue-dark)',
     dot: 'var(--blue)',
+    border: 'var(--blue-light)',
   },
   teal: {
-    bg: 'var(--teal-light)',
-    color: 'var(--teal-dark)',
-    dot: 'var(--teal)',
+    bg: 'var(--secondary-soft)',
+    color: 'var(--secondary-dark)',
+    dot: 'var(--secondary)',
+    border: 'var(--secondary-light)',
   },
 };
 
-export function Badge({ 
-  children, 
-  variant = 'default', 
-  size = 'md', 
+export function Badge({
+  children,
+  variant = 'default',
+  size = 'md',
   dot = false,
-  className 
+  className
 }: BadgeProps) {
   const styles = variantStyles[variant];
-  
+
   return (
     <span
       className={cn('badge', className)}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '5px',
-        padding: size === 'sm' ? '2px 8px' : '4px 10px',
-        borderRadius: '8px',
+        gap: '4px',
+        padding: size === 'sm' ? '1px 6px' : '2px 8px',
+        borderRadius: 'var(--radius-xs)',
         fontSize: size === 'sm' ? '10px' : '11px',
-        fontWeight: 600,
-        letterSpacing: '0.01em',
+        fontWeight: 500,
+        fontFamily: 'var(--mono)',
+        letterSpacing: '0.02em',
         background: styles.bg,
         color: styles.color,
+        border: `1px solid ${styles.border}`,
       }}
     >
       {dot && (
-        <span 
-          style={{ 
-            width: '5px', 
-            height: '5px', 
-            borderRadius: '50%', 
+        <span
+          aria-hidden="true"
+          style={{
+            width: '4px',
+            height: '4px',
+            borderRadius: '50%',
             background: styles.dot,
-          }} 
+          }}
         />
       )}
       {children}

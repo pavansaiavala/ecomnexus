@@ -323,7 +323,7 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
       )}
 
       {/* Filter pills + search */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      <div className="orders-filter-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div className="filter-pills" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           {TABS.map(tab => (
             <button key={tab.value} onClick={() => setStatusFilter(tab.value)}
@@ -340,8 +340,8 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
       </div>
 
       {/* Orders Table */}
-      <div className="nx-table-card">
-        <table className="data-table">
+      <div className="nx-table-card" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <table className="data-table" style={{ minWidth: 900 }}>
           <thead>
             <tr>
               <th style={{ width: 40 }}>
