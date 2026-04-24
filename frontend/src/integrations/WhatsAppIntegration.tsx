@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   MessageCircle, CheckCircle2, Loader2, RefreshCw, Send,
-  Template, AlertCircle, Phone, Key, ExternalLink,
+  LayoutTemplate, AlertCircle, Phone, Key, ExternalLink,
   ChevronDown, ChevronUp, Copy, Check
 } from 'lucide-react';
 import api from '../services/api';
@@ -145,7 +145,7 @@ export default function WhatsAppIntegration() {
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [expandedTemplate, setExpandedTemplate] = useState<string | null>(null);
+  const [expandedTemplate, setExpandedLayoutTemplate] = useState<string | null>(null);
   const [showTestModal, setShowTestModal] = useState(false);
   const [testPhone, setTestPhone] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<WhatsAppTemplate | null>(null);
@@ -433,7 +433,7 @@ export default function WhatsAppIntegration() {
       <div style={{ ...cardStyle }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Template size={20} style={{ color: 'var(--purple)' }} />
+            <LayoutTemplate size={20} style={{ color: 'var(--purple)' }} />
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Message Templates</h3>
           </div>
           <button
@@ -469,7 +469,7 @@ export default function WhatsAppIntegration() {
               }}
             >
               <button
-                onClick={() => setExpandedTemplate(expandedTemplate === template.id ? null : template.id)}
+                onClick={() => setExpandedLayoutTemplate(expandedTemplate === template.id ? null : template.id)}
                 style={{
                   width: '100%',
                   padding: '14px 16px',

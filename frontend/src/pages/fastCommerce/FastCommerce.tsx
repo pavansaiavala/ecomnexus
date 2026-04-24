@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, KeyboardEvent } from 'react';
+import { useState, useEffect, useCallback, useRef, type KeyboardEvent } from 'react';
 import {
   RefreshCw, MapPin, Warehouse, Clock, Zap,
   Plus, X, Edit2, Trash2, CheckCircle, Package,

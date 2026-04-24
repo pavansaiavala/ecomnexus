@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Truck, Loader2 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
-import { Carrier } from '../../types';
+import type { Carrier } from '../../types';
 
 interface CreateShipmentModalProps {
   orderId: number;

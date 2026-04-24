@@ -512,10 +512,11 @@ export default function WorkflowsTab() {
         </div>
       ) : rules.length === 0 ? (
         <EmptyState
-          icon={<Activity size={48} style={{ color: 'var(--text-muted)' }} />}
+          icon={Activity}
           title="No workflow rules yet"
           description="Create rules to automate actions based on order events, inventory alerts, and more."
-          action={canEdit ? { label: '+ Create Rule', onClick: () => openEditor() } : undefined}
+          actionLabel={canEdit ? '+ Create Rule' : undefined}
+          onAction={canEdit ? () => openEditor() : undefined}
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

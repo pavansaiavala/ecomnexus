@@ -8,7 +8,17 @@ import { hasAccess, canViewSidebarItem, type UserRole } from '../utils/rbac';
  */
 export function usePermission() {
   const { user } = useAuth();
+  const isSuperuser = !!(user as any)?.is_superuser;
   const role = (user?.role as UserRole | undefined);
+
+  if (isSuperuser) {
+    return {
+      canView:   (_module: string) => true,
+      canCreate: (_module: string) => true,
+      canEdit:   (_module: string) => true,
+      canDelete: (_module: string) => true,
+    };
+  }
 
   return {
     canView:   (module: string) => canViewSidebarItem(role, module),

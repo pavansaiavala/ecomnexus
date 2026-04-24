@@ -75,6 +75,7 @@ SHARED_APPS = [
     'apps.nexus_promotions',
     'apps.nexus_channels',
     'apps.nexus_bridges',
+    'apps.nexus_onboarding',
     'django_celery_beat',
 ]
 

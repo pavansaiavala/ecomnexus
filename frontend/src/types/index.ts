@@ -508,41 +508,6 @@ export interface ChannelBreakdown {
   color: string;
 }
 
-export interface Vendor {
-  id: number;
-  name: string;
-  contact_name: string | null;
-  email: string | null;
-  phone: string | null;
-  gstin: string | null;
-  address: string | null;
-  is_active: boolean;
-  kyc_status: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
-  payment_terms: string | null;
-  outstanding_payable: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface PurchaseOrder {
-  id: number;
-  po_number: string;
-  vendor: Vendor;
-  status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'RECEIVED' | 'CLOSED';
-  total_amount: number;
-  created_at: string;
-  expected_delivery: string | null;
-}
-
-export interface VendorInvoice {
-  id: number;
-  vendor: Vendor;
-  invoice_number: string;
-  amount: number;
-  status: 'PENDING' | 'MATCHED' | 'DISCREPANCY' | 'PAID';
-  match_status: string | null;
-  created_at: string;
-}
 
 export interface User {
   id: number;

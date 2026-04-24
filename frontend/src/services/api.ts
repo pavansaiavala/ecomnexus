@@ -281,7 +281,7 @@ export const inventory = {
   getLedger: (sku: string, params?: any) => get(`/inventory/stock-ledger/`, { params: { ...params, sku } }),
 
   // Adjustments
-  adjust: (data: { sku: string; warehouse_id: string; quantity: number; reason: string; notes?: string }) =>
+  adjust: (data: { sku: string; warehouse_id: string; quantity: number; reason: string; notes?: string; adjustment_type?: string }) =>
     post('/inventory/adjustments/', data),
 
   // Transfers
@@ -1049,6 +1049,10 @@ export const settings = {
   listPlugins: () => get('/plugins/'),
   togglePlugin: (key: string, enabled: boolean) =>
     patch(`/plugins/${key}/`, { is_active: enabled }),
+
+  getOnboardingProgress: () => get('/settings/?namespace=onboarding_progress'),
+  updateOnboardingProgress: (data: { stepId: string; completed: boolean }) =>
+    post('/settings/', { namespace: 'onboarding_progress', value: data }),
 };
 
 // ─── Bridges / WooCommerce ──────────────────────────────────────
@@ -1065,6 +1069,59 @@ export const externalIntegrations = {
   connectZohoBooks: (data: any) => post('/integrations/zoho-books/connect/', data),
   getZohoBooksStatus: () => get('/integrations/zoho-books/status/'),
   disconnectZohoBooks: () => post('/integrations/zoho-books/disconnect/'),
+  // Tally integration
+  tally: {
+    connect: (data: any) => post('/integrations/tally/connect/', data),
+    getStatus: () => get('/integrations/tally/status/'),
+    disconnect: () => post('/integrations/tally/disconnect/'),
+    syncVouchers: () => post('/integrations/tally/sync/'),
+    getLedgers: () => get('/integrations/tally/ledgers/'),
+    getReport: () => get('/integrations/tally/report/'),
+    getConfig: () => get('/integrations/tally/config/'),
+    getSyncLogs: () => get('/integrations/tally/sync-logs/'),
+    saveConfig: (data: any) => post('/integrations/tally/config/', data),
+    testConnection: (data?: any) => post('/integrations/tally/test/', data),
+    exportDayBook: (params?: any) => get('/integrations/tally/daybook/', { params }),
+    triggerSync: () => post('/integrations/tally/trigger-sync/'),
+  },
+  // Payment gateway integrations
+  payments: {
+    connect: (provider: string, data: any) => post(`/integrations/payments/${provider}/connect/`, data),
+    disconnect: (provider: string) => post(`/integrations/payments/${provider}/disconnect/`),
+    getStatus: (provider: string) => get(`/integrations/payments/${provider}/status/`),
+    getConfigs: () => get('/integrations/payments/configs/'),
+    saveConfig: (provider: string, data: any) => post(`/integrations/payments/${provider}/config/`, data),
+    testConnection: (provider: string, data?: any) => post(`/integrations/payments/${provider}/test/`, data),
+    test: (provider: string, data: any) => post(`/integrations/payments/${provider}/test/`, data),
+  },
+  // WhatsApp integration
+  whatsapp: {
+    connect: (data: any) => post('/integrations/whatsapp/connect/', data),
+    disconnect: () => post('/integrations/whatsapp/disconnect/'),
+    getStatus: () => get('/integrations/whatsapp/status/'),
+    sendMessage: (data: any) => post('/integrations/whatsapp/send/', data),
+    sendTestMessage: (data: any) => post('/integrations/whatsapp/test-send/', data),
+    getTemplates: () => get('/integrations/whatsapp/templates/'),
+    syncTemplates: () => post('/integrations/whatsapp/sync-templates/'),
+    getConfig: () => get('/integrations/whatsapp/config/'),
+    saveConfig: (data: any) => post('/integrations/whatsapp/config/', data),
+    testConnection: (data?: any) => post('/integrations/whatsapp/test/', data),
+  },
+  // ONDC integration
+  ondc: {
+    connect: (data: any) => post('/integrations/ondc/connect/', data),
+    disconnect: () => post('/integrations/ondc/disconnect/'),
+    getStatus: () => get('/integrations/ondc/status/'),
+    getOrders: (params?: any) => get('/integrations/ondc/orders/', { params }),
+    syncCatalog: () => post('/integrations/ondc/sync-catalog/'),
+    getConfig: () => get('/integrations/ondc/config/'),
+    getCatalogStats: () => get('/integrations/ondc/catalog-stats/'),
+    generateKeys: () => post('/integrations/ondc/generate-keys/'),
+    saveConfig: (data: any) => post('/integrations/ondc/config/', data),
+  },
+  // Generic list/save for custom integrations
+  list: () => get('/integrations/'),
+  save: (namespace: string, data: any) => post('/integrations/', { namespace, ...data }),
 };
 
 // ─── API Keys ───────────────────────────────────────────────────
@@ -1333,6 +1390,25 @@ export const erp = {
   deleteMapping: (id: string) => del(`/erp/mappings/${id}/`),
 };
 
+// ─── Onboarding ─────────────────────────────────────────────────
+
+export const onboarding = {
+  createSession: () => post('/onboarding/sessions/'),
+  getSession: (id: string) => get(`/onboarding/sessions/${id}/`),
+  submitAnswer: (sessionId: string, data: { question_id: string; answer_value: unknown }) =>
+    post(`/onboarding/sessions/${sessionId}/answers/`, data),
+  classify: (sessionId: string) =>
+    post(`/onboarding/sessions/${sessionId}/classify/`),
+  generatePlan: (sessionId: string) =>
+    post(`/onboarding/sessions/${sessionId}/generate-plan/`),
+  executeStep: (sessionId: string, data: { step_id: string; credential_inputs?: Record<string, string> }) =>
+    post(`/onboarding/sessions/${sessionId}/execute-step/`, data),
+  completeSession: (sessionId: string) =>
+    post(`/onboarding/sessions/${sessionId}/complete/`),
+  getQuestion: (sessionId: string, questionId: string) =>
+    get(`/onboarding/sessions/${sessionId}/questions/${questionId}/`),
+};
+
 // ─── Default Export ─────────────────────────────────────────────
 
 // Raw HTTP helpers (exposed for pages that need to hit ad-hoc endpoints)
@@ -1383,6 +1459,7 @@ const api = {
   bridges,
   externalIntegrations,
   integrations: externalIntegrations,
+  onboarding,
 };
 
 export default api;

@@ -330,7 +330,7 @@ export default function ProductFormModal({
 
       let savedProduct: any;
       if (product) {
-        savedProduct = await api.products.update(product.id, productPayload);
+        savedProduct = await api.products.update(String(product.id), productPayload);
       } else {
         savedProduct = await api.products.create(productPayload);
       }

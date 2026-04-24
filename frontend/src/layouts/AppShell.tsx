@@ -8,6 +8,7 @@ import AiRail, { loadRailCollapsed, saveRailCollapsed } from '../components/ai/A
 import { usePermission } from '../hooks/usePermission';
 import { ShieldOff } from 'lucide-react';
 import OnboardingWizard from '../components/onboarding/OnboardingWizard';
+import OnboardingFlow from '../components/onboarding/OnboardingFlow';
 import api from '../services/api';
 
 // Lazy load all page components
@@ -103,7 +104,9 @@ function AppShellContent() {
   const [viewError, setViewError] = useState<Error | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(() => loadRailCollapsed());
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showLegacyWizard, setShowLegacyWizard] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { canView } = usePermission();
 
   const toggleRail = () => {
     setRailCollapsed(prev => {
@@ -139,16 +142,16 @@ function AppShellContent() {
       .then((res: any) => {
         const value = res?.value ?? res?.results?.[0]?.value ?? null;
         if (value?.onboarding_complete === true) {
-          // Mark complete in localStorage so we skip the API call next time
           localStorage.setItem('nx_onboarding_complete', '1');
-        } else if (value && value.onboarding_complete === false) {
-          setShowOnboarding(true);
-        } else if (!value) {
-          // No core settings yet — new user, show onboarding
+        } else {
+          // Show onboarding for all other cases: null value, missing field, explicit false
           setShowOnboarding(true);
         }
       })
-      .catch(() => { /* ignore — don't block app if settings call fails */ });
+      .catch(() => {
+        // API unavailable — show onboarding so new users can set up
+        setShowOnboarding(true);
+      });
   }, [user]);
 
   if (loading) {
@@ -166,8 +169,6 @@ function AppShellContent() {
       </div>
     );
   }
-
-  const { canView } = usePermission();
 
   if (!user) {
     return (
@@ -226,7 +227,14 @@ function AppShellContent() {
         onToggle={toggleRail}
       />
       {showOnboarding && (
-        <OnboardingWizard onComplete={() => setShowOnboarding(false)} />
+        showLegacyWizard
+          ? <OnboardingWizard onComplete={() => setShowOnboarding(false)} />
+          : (
+            <OnboardingFlow
+              onComplete={() => setShowOnboarding(false)}
+              onManualSetup={() => setShowLegacyWizard(true)}
+            />
+          )
       )}
     </div>
   );

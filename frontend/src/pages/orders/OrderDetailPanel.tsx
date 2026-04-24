@@ -825,7 +825,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                     borderLeft: (n.is_pinned || n.pinned) ? '3px solid var(--amber)' : '3px solid var(--cream3)',
                   }}>
                     <div style={{ color: 'var(--text-primary)', lineHeight: 1.5 }}>
-                      {n.text || n.note || n.content || n}
+                      {n.text || n.note || n.content || ''}
                     </div>
                     {(n.created_at || n.created_by || n.author) && (
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
