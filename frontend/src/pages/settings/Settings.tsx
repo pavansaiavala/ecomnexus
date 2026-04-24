@@ -7,7 +7,8 @@ import {
   Store, Tag, Truck, RotateCcw, Users, BarChart3,
   Link as LinkIcon, UserCheck, ShoppingBag, FileText, RefreshCw,
   Bell, Shield, ToggleLeft, Eye, EyeOff, Webhook,
-  Terminal, ChevronDown, ChevronRight, Zap, X, Brain, Edit2, ShieldCheck
+  Terminal, ChevronDown, ChevronRight, Zap, X, Brain, Edit2, ShieldCheck,
+  GitBranch, Workflow
 } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
@@ -18,8 +19,10 @@ import IntegrationsTab from './IntegrationsTab';
 import NotificationsTab from './NotificationsTab';
 import FeatureFlagsTab from './FeatureFlagsTab';
 import PrivacyCenter from './PrivacyCenter';
+import FlowsPage from '../flows/Flows';
+import WorkflowsPage from '../workflows/Workflows';
 
-type SettingsTab = 'finance' | 'workflows' | 'developers' | 'audit' | 'modules' | 'notifications' | 'security' | 'feature_flags' | 'ai_decisions' | 'integrations' | 'privacy';
+type SettingsTab = 'finance' | 'workflows' | 'flows' | 'developers' | 'audit' | 'modules' | 'notifications' | 'security' | 'feature_flags' | 'ai_decisions' | 'integrations' | 'privacy';
 
 const inp = {
   width: '100%', padding: '10px 12px', borderRadius: '8px',
@@ -841,58 +844,126 @@ const ModulesTab = () => {
 };
 
 // ─── Main component ───────────────────────────────────────────────────────────
+type NavGroup = { title: string; items: { id: SettingsTab; label: string; icon: React.ReactNode }[] };
+
 export default function Settings() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('finance');
 
-  const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'finance', label: 'Finance', icon: <IndianRupee size={16} /> },
-    { id: 'workflows', label: 'Workflows', icon: <Activity size={16} /> },
-    { id: 'developers', label: 'Developers', icon: <Code size={16} /> },
-    { id: 'audit', label: 'Audit Logs', icon: <History size={16} /> },
-    { id: 'modules', label: 'Modules', icon: <Puzzle size={16} /> },
-    { id: 'integrations', label: 'Integrations', icon: <LinkIcon size={16} /> },
-    { id: 'notifications', label: 'Notifications', icon: <Bell size={16} /> },
-    { id: 'security', label: 'Security', icon: <Shield size={16} /> },
-    { id: 'feature_flags', label: 'Feature Flags', icon: <ToggleLeft size={16} /> },
-    { id: 'ai_decisions', label: 'AI Decisions', icon: <Brain size={16} /> },
-    { id: 'privacy', label: 'Privacy Center', icon: <ShieldCheck size={16} /> },
+  const navGroups: NavGroup[] = [
+    {
+      title: 'General',
+      items: [
+        { id: 'finance',       label: 'Finance',        icon: <IndianRupee size={15} /> },
+        { id: 'modules',       label: 'Modules',        icon: <Puzzle size={15} /> },
+        { id: 'notifications', label: 'Notifications',  icon: <Bell size={15} /> },
+      ],
+    },
+    {
+      title: 'Automation',
+      items: [
+        { id: 'flows',     label: 'Order Flows',     icon: <GitBranch size={15} /> },
+        { id: 'workflows', label: 'Workflow Rules',  icon: <Workflow size={15} /> },
+      ],
+    },
+    {
+      title: 'Integrations',
+      items: [
+        { id: 'integrations', label: 'Integrations', icon: <LinkIcon size={15} /> },
+      ],
+    },
+    {
+      title: 'Developer',
+      items: [
+        { id: 'developers', label: 'API & Webhooks', icon: <Code size={15} /> },
+      ],
+    },
+    {
+      title: 'Security & Privacy',
+      items: [
+        { id: 'security',      label: 'Security',       icon: <Shield size={15} /> },
+        { id: 'ai_decisions',  label: 'AI Decisions',   icon: <Brain size={15} /> },
+        { id: 'privacy',       label: 'Privacy Center', icon: <ShieldCheck size={15} /> },
+        { id: 'feature_flags', label: 'Feature Flags',  icon: <ToggleLeft size={15} /> },
+      ],
+    },
+    {
+      title: 'Audit',
+      items: [
+        { id: 'audit', label: 'Audit Logs', icon: <History size={15} /> },
+      ],
+    },
   ];
 
-  return (
-    <div className="animate-fade-in">
-      {/* Tabs */}
-      <div style={{
-        display: 'flex', gap: '4px', marginBottom: '24px',
-        background: 'var(--card-bg)', borderRadius: '10px', padding: '4px', width: 'fit-content'
-      }}>
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px',
-              padding: '10px 20px', borderRadius: '8px', border: 'none',
-              fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-              background: activeTab === tab.id ? 'var(--grad-sun-veggie)' : 'transparent',
-              color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)'
-            }}
-          >
-            {tab.icon} {tab.label}
-          </button>
-        ))}
-      </div>
+  const activeLabel = navGroups.flatMap(g => g.items).find(i => i.id === activeTab)?.label ?? 'Settings';
 
-      {activeTab === 'finance' && <FinanceTab />}
-      {activeTab === 'workflows' && <WorkflowsTab />}
-      {activeTab === 'developers' && <DevelopersTab />}
-      {activeTab === 'audit' && <AuditTab />}
-      {activeTab === 'modules' && <ModulesTab />}
-      {activeTab === 'notifications' && <NotificationsTab />}
-      {activeTab === 'security' && <SecurityTab />}
-      {activeTab === 'feature_flags' && <FeatureFlagsTab />}
-      {activeTab === 'ai_decisions' && <AIDecisionsTab />}
-      {activeTab === 'integrations' && <IntegrationsTab />}
-      {activeTab === 'privacy' && <PrivacyCenter />}
+  return (
+    <div className="animate-fade-in" style={{ display: 'flex', gap: '0', height: 'calc(100vh - 120px)', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
+
+      {/* ── Left sidebar nav ── */}
+      <nav style={{
+        width: '220px', flexShrink: 0,
+        borderRight: '1px solid var(--card-border)',
+        overflowY: 'auto',
+        padding: '16px 0',
+        display: 'flex', flexDirection: 'column', gap: '4px',
+        background: 'var(--cream2)',
+      }}>
+        {/* Settings header */}
+        <div style={{ padding: '4px 16px 12px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid var(--card-border)', marginBottom: '8px' }}>
+          <SettingsIcon size={15} style={{ color: 'var(--purple)', flexShrink: 0 }} />
+          <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Settings</span>
+        </div>
+
+        {navGroups.map(group => (
+          <div key={group.title} style={{ marginBottom: '4px' }}>
+            <div style={{ padding: '6px 16px 4px', fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              {group.title}
+            </div>
+            {group.items.map(item => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '9px',
+                    width: '100%', padding: '8px 16px', border: 'none',
+                    background: isActive ? 'var(--card-bg)' : 'transparent',
+                    color: isActive ? 'var(--purple)' : 'var(--text-secondary)',
+                    fontSize: '13px', fontWeight: isActive ? 600 : 500,
+                    cursor: 'pointer', textAlign: 'left', borderRadius: '0',
+                    borderLeft: `3px solid ${isActive ? 'var(--purple)' : 'transparent'}`,
+                    transition: 'all 0.1s',
+                  }}
+                  onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = 'rgba(0,0,0,0.03)'; }}
+                  onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}
+                >
+                  <span style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)', flexShrink: 0 }}>{item.icon}</span>
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* ── Content area ── */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', minWidth: 0 }}>
+        <h2 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '20px', color: 'var(--text-primary)' }}>{activeLabel}</h2>
+
+        {activeTab === 'finance'       && <FinanceTab />}
+        {activeTab === 'workflows'     && <WorkflowsPage />}
+        {activeTab === 'flows'         && <FlowsPage />}
+        {activeTab === 'developers'    && <DevelopersTab />}
+        {activeTab === 'audit'         && <AuditTab />}
+        {activeTab === 'modules'       && <ModulesTab />}
+        {activeTab === 'notifications' && <NotificationsTab />}
+        {activeTab === 'security'      && <SecurityTab />}
+        {activeTab === 'feature_flags' && <FeatureFlagsTab />}
+        {activeTab === 'ai_decisions'  && <AIDecisionsTab />}
+        {activeTab === 'integrations'  && <IntegrationsTab />}
+        {activeTab === 'privacy'       && <PrivacyCenter />}
+      </div>
     </div>
   );
 }

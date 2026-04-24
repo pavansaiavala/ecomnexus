@@ -119,8 +119,10 @@ export default function CreateShipmentModal({
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0,0,0,0.45)',
-        zIndex: 1000,
+        background: 'rgba(15,10,30,0.28)',
+        backdropFilter: 'blur(3px)',
+        WebkitBackdropFilter: 'blur(3px)',
+        zIndex: 9000,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

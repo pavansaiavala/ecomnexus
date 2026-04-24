@@ -12,6 +12,7 @@ from .models import (
     CarrierReconciliation,
     Invoice,
     PlatformSettlement,
+    ReportTemplate,
     SettlementFile,
     TaxRule,
 )

@@ -381,16 +381,18 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
   return (
     <div
       style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-        zIndex: 300, display: 'flex', alignItems: 'flex-start',
-        justifyContent: 'center', padding: '32px 16px', overflowY: 'auto',
+        position: 'fixed', inset: 0, background: 'rgba(15,10,30,0.28)',
+        backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)',
+        zIndex: 9000, display: 'flex', alignItems: 'center',
+        justifyContent: 'center', padding: '24px 16px',
       }}
       onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}
     >
       <div
         style={{
           background: 'var(--cream)', borderRadius: '14px', width: '100%',
-          maxWidth: '860px', boxShadow: '0 24px 64px rgba(0,0,0,0.22)',
+          maxWidth: '860px', maxHeight: 'calc(100vh - 48px)',
+          boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
           display: 'flex', flexDirection: 'column', gap: 0,
         }}
         onClick={e => e.stopPropagation()}
@@ -427,7 +429,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto', flex: 1 }}>
 
           {/* Rule Name + Description */}
           <div style={sectionCard}>

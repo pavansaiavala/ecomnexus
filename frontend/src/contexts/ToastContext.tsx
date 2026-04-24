@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -75,16 +75,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [removeToast]
   );
 
-  const value: ToastContextValue = {
-    success: (msg, dur) => addToast('success', msg, dur),
-    error: (msg, dur) => addToast('error', msg, dur),
-    warning: (msg, dur) => addToast('warning', msg, dur),
-    info: (msg, dur) => addToast('info', msg, dur),
+  const value: ToastContextValue = useMemo(() => ({
+    success: (msg: string, dur?: number) => addToast('success', msg, dur),
+    error: (msg: string, dur?: number) => addToast('error', msg, dur),
+    warning: (msg: string, dur?: number) => addToast('warning', msg, dur),
+    info: (msg: string, dur?: number) => addToast('info', msg, dur),
     confirm: (message: string) =>
       new Promise<boolean>((resolve) => {
         setConfirmState({ message, resolve });
       }),
-  };
+  }), [addToast]);
 
   const handleConfirm = (result: boolean) => {
     confirmState?.resolve(result);
