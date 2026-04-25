@@ -259,13 +259,6 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
     ],
   },
   {
-    title: 'Automation',
-    items: [
-      { id: 'flows', label: 'Order Flows' },
-      { id: 'workflows', label: 'Workflow Rules' },
-    ],
-  },
-  {
     title: 'Support',
     items: [{ id: 'tickets', label: 'Tickets' }],
   },

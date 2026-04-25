@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2, ChevronRight, AlertTriangle, CheckCircle2, ArrowUpCircle, RefreshCw, Sparkles, X, Bot, UserCheck, AlertCircle, ThumbsUp, ThumbsDown, Clock, FileText, Package, CreditCard, RotateCcw, MessageSquare, ShoppingBag, StickyNote, ChevronDown } from 'lucide-react';
+import { Loader2, ChevronRight, AlertTriangle, CheckCircle2, ArrowUpCircle, RefreshCw, Sparkles, X, Bot, UserCheck, AlertCircle, ThumbsUp, ThumbsDown, Clock, FileText, Package, CreditCard, RotateCcw, MessageSquare, ShoppingBag, StickyNote, ChevronDown, Plus } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import type { Ticket } from '../../types';
@@ -384,6 +384,146 @@ function OverrideModal({
   );
 }
 
+// ─── New Ticket Modal ─────────────────────────────────────────────────────────
+function NewTicketModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [subject, setSubject] = useState('');
+  const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState('MEDIUM');
+  const [category, setCategory] = useState('');
+  const [orderNumber, setOrderNumber] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { success, error: toastError } = useToast();
+
+  const handleSubmit = async () => {
+    if (!subject.trim()) return;
+    setLoading(true);
+    try {
+      await api.tickets.create({
+        subject: subject.trim(),
+        description: description.trim(),
+        priority,
+        ...(category && { ai_category: category }),
+        ...(orderNumber.trim() && { order_number: orderNumber.trim() }),
+      });
+      success('Ticket created successfully');
+      onCreated();
+      onClose();
+    } catch {
+      toastError('Failed to create ticket');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 9000,
+      background: 'rgba(15,10,30,0.28)', backdropFilter: 'blur(3px)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+    }}>
+      <div style={{
+        background: '#fff', borderRadius: 'var(--radius)', padding: '28px',
+        width: '500px', maxWidth: '94vw', maxHeight: 'calc(100vh - 48px)',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: '18px',
+        overflowY: 'auto',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>New Ticket</h3>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Subject <span style={{ color: 'var(--red)' }}>*</span></label>
+            <input
+              value={subject}
+              onChange={e => setSubject(e.target.value)}
+              placeholder="Brief description of the issue"
+              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Description</label>
+            <textarea
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              rows={4}
+              placeholder="Detailed description of the issue..."
+              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', resize: 'vertical', boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Priority</label>
+              <select
+                value={priority}
+                onChange={e => setPriority(e.target.value)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}
+              >
+                {Object.entries({ LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', URGENT: 'Urgent', CRITICAL: 'Critical' }).map(([val, label]) => (
+                  <option key={val} value={val}>{label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Category</label>
+              <select
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff', color: category ? 'var(--text-primary)' : 'var(--text-muted)' }}
+              >
+                <option value="">Select category...</option>
+                {AI_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Order Number <span style={{ fontSize: '11px', fontWeight: 400, color: 'var(--text-muted)' }}>(optional)</span></label>
+            <input
+              value={orderNumber}
+              onChange={e => setOrderNumber(e.target.value)}
+              placeholder="e.g. ORD-12345"
+              style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' }}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+          <button
+            onClick={onClose}
+            style={{ flex: 1, padding: '10px', background: 'var(--cream2)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={!subject.trim() || loading}
+            style={{
+              flex: 1, padding: '10px', background: 'var(--purple)', color: '#fff',
+              border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
+              cursor: subject.trim() && !loading ? 'pointer' : 'not-allowed',
+              opacity: subject.trim() && !loading ? 1 : 0.5,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+            }}
+          >
+            {loading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+            Create Ticket
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Tickets() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -394,6 +534,7 @@ export default function Tickets() {
   const [aiVerdict, setAiVerdict] = useState<any>(null);
   const [loadingVerdict, setLoadingVerdict] = useState(false);
   const [showOverrideModal, setShowOverrideModal] = useState(false);
+  const [showNewTicket, setShowNewTicket] = useState(false);
   const { success, error: toastError } = useToast();
 
   const load = useCallback(() => {
@@ -512,9 +653,14 @@ export default function Tickets() {
             }}>{tab.label}</button>
           ))}
         </div>
-        <button onClick={load} style={{ padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: 'var(--shadow)' }}>
-          <RefreshCw size={13} /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button onClick={load} style={{ padding: '8px 14px', background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: 'var(--shadow)' }}>
+            <RefreshCw size={13} /> Refresh
+          </button>
+          <button onClick={() => setShowNewTicket(true)} style={{ padding: '8px 16px', background: 'var(--purple)', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: 'var(--shadow)' }}>
+            <Plus size={13} /> New Ticket
+          </button>
+        </div>
       </div>
 
       {/* Two-panel layout */}
@@ -783,6 +929,14 @@ export default function Tickets() {
           onClose={() => setShowOverrideModal(false)}
           onSubmit={handleOverrideAI}
           loading={actionLoading === 'override'}
+        />
+      )}
+
+      {/* New Ticket Modal */}
+      {showNewTicket && (
+        <NewTicketModal
+          onClose={() => setShowNewTicket(false)}
+          onCreated={load}
         />
       )}
     </div>

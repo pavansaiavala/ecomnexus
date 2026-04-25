@@ -343,14 +343,14 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
     <>
       {/* Backdrop */}
       <div
-        style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 49 }}
+        style={{ position: 'fixed', inset: 0, background: 'rgba(15,10,30,0.28)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', zIndex: 9000 }}
         onClick={onClose}
       />
 
       {/* Panel */}
       <div style={{
         position: 'fixed', top: 0, right: 0, width: '520px', height: '100vh',
-        background: '#fff', zIndex: 50, display: 'flex', flexDirection: 'column',
+        background: '#fff', zIndex: 9001, display: 'flex', flexDirection: 'column',
         boxShadow: '-4px 0 32px rgba(0,0,0,0.12)',
         animation: 'slide-in-right 0.25s ease-out',
       }}>

@@ -285,10 +285,10 @@ export const inventory = {
     post('/inventory/adjustments/', data),
 
   // Transfers
-  listTransfers: (params?: any) => get('/inventory/transfers/', { params }),
-  createTransfer: (data: any) => post('/inventory/transfers/', data),
-  approveTransfer: (id: string) => post(`/inventory/transfers/${id}/approve/`),
-  cancelTransfer: (id: string) => post(`/inventory/transfers/${id}/cancel/`),
+  listTransfers: (params?: any) => get('/inventory/transfer-orders/', { params }),
+  createTransfer: (data: any) => post('/inventory/transfer-orders/', data),
+  approveTransfer: (id: string) => post(`/inventory/transfer-orders/${id}/approve/`),
+  cancelTransfer: (id: string) => post(`/inventory/transfer-orders/${id}/cancel/`),
 
   // Reorder rules
   listReorderRules: (params?: any) => get('/inventory/reorder-rules/', { params }),
