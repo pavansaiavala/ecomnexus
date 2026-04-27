@@ -317,7 +317,7 @@ export default function WorkflowsTab() {
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button onClick={() => setShowEditor(false)}
-              style={{ padding: '10px 16px', background: '#fff', border: '1px solid var(--card-border)',
+              style={{ padding: '10px 16px', background: 'var(--bg)', border: '1px solid var(--card-border)',
                 borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
               Cancel
             </button>
@@ -545,7 +545,7 @@ export default function WorkflowsTab() {
                     </button>
                     <div style={{
                       width: '40px', height: '40px', borderRadius: '10px',
-                      background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
+                      background: isActive ? 'rgba(200,64,10,0.1)' : 'var(--cream2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -572,7 +572,7 @@ export default function WorkflowsTab() {
                       }}
                     >
                       <div style={{
-                        width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+                        width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg)',
                         transform: isActive ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
                       }} />
                     </button>
@@ -607,7 +607,7 @@ export default function WorkflowsTab() {
                         {rule.conditions?.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             {rule.conditions.map((cond, i) => (
-                              <div key={i} style={{ fontSize: '12px', padding: '6px 10px', background: '#fff', borderRadius: '6px' }}>
+                              <div key={i} style={{ fontSize: '12px', padding: '6px 10px', background: 'var(--bg)', borderRadius: '6px' }}>
                                 {i > 0 && <span style={{ color: 'var(--purple)', fontWeight: 600, marginRight: '8px' }}>{cond.logic}</span>}
                                 <span style={{ color: 'var(--text-secondary)' }}>
                                   {CONDITION_FIELDS.find(f => f.value === cond.field)?.label || cond.field}
@@ -631,7 +631,7 @@ export default function WorkflowsTab() {
                         {rule.actions?.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             {rule.actions.map((action, i) => (
-                              <div key={i} style={{ fontSize: '12px', padding: '6px 10px', background: '#fff', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <div key={i} style={{ fontSize: '12px', padding: '6px 10px', background: 'var(--bg)', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {(() => {
                                   const ActionIcon = ACTION_TYPES.find(a => a.value === action.type)?.icon || Zap;
                                   return <ActionIcon size={14} style={{ color: 'var(--purple)' }} />;
@@ -923,7 +923,7 @@ const inputStyle: React.CSSProperties = {
   borderRadius: '6px',
   border: '1px solid var(--card-border)', 
   fontSize: '13px',
-  background: '#fff',
+  background: 'var(--bg)',
   fontFamily: 'var(--font)'
 };
 
@@ -939,7 +939,7 @@ const labelStyle: React.CSSProperties = {
 
 const btnStyle = () => ({
   padding: '6px 10px', 
-  background: '#fff', 
+  background: 'var(--bg)', 
   border: '1px solid var(--cream3)',
   borderRadius: '6px', 
   fontSize: '11px', 

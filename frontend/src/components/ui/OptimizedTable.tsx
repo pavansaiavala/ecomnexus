@@ -291,7 +291,7 @@ const paginationButtonStyle: React.CSSProperties = {
   padding: '6px',
   borderRadius: '6px',
   border: '1px solid var(--card-border)',
-  background: '#fff',
+  background: 'var(--bg)',
   cursor: 'pointer',
   display: 'flex',
   alignItems: 'center',

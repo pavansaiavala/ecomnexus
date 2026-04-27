@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import logging
+from decimal import Decimal
 
 from apps.nexus_core.models import TenantSettings
 from apps.nexus_orders.models import (
@@ -116,7 +117,7 @@ class WooCommerceIngest:
                 "product_id": product_id,
                 "variant_id": variation_id if variation_id else None,
                 "quantity": line_item.get('quantity', 1),
-                "unit_price_paise": int(float(line_item.get('price', 0)) * 100),
+                "unit_price_paise": int(Decimal(str(line_item.get('price', 0) or 0)) * 100),
                 "line_discount_paise": 0,
                 "custom_spec": custom_spec,
             })
@@ -141,8 +142,8 @@ class WooCommerceIngest:
             "payment_method": payment_method,
             "comm_channel": comm_channel,
             "coupon_code": wc_payload.get('coupon_lines', [{}])[0].get('code', ''),
-            "coupon_discount_paise": int(float(wc_payload.get('discount_total', 0)) * 100),
-            "shipping_paise": int(float(wc_payload.get('shipping_total', 0)) * 100),
+            "coupon_discount_paise": int(Decimal(str(wc_payload.get('discount_total', 0) or 0)) * 100),
+            "shipping_paise": int(Decimal(str(wc_payload.get('shipping_total', 0) or 0)) * 100),
             "external_order_id": str(wc_payload.get('id', '')),
             "source_metadata": {
                 "wc_order_id": wc_payload.get('id'),

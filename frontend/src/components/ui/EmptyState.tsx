@@ -229,7 +229,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 4px 12px rgba(124,58,237,0.3)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(200,64,10,0.25)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.transform = 'translateY(0)';
@@ -329,7 +329,7 @@ export const TableSkeleton: React.FC<SkeletonProps> = ({
   showHeader = true,
 }) => (
   <div style={{
-    background: '#fff',
+    background: 'var(--bg)',
     borderRadius: '8px',
     overflow: 'hidden',
   }}>
@@ -377,7 +377,7 @@ export const TableSkeleton: React.FC<SkeletonProps> = ({
 // Card skeleton for dashboard
 export const CardSkeleton: React.FC = () => (
   <div style={{
-    background: '#fff',
+    background: 'var(--bg)',
     borderRadius: '12px',
     padding: '24px',
     border: '1px solid var(--card-border)',

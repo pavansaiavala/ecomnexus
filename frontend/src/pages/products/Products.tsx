@@ -4,6 +4,7 @@ import { CanDo } from '../../components/auth/CanDo';
 import api from '../../services/api';
 import type { Product } from '../../types';
 import ProductFormModal from './ProductFormModal';
+import ProductImporter from './ProductImporter';
 import { useToast } from '../../contexts/ToastContext';
 
 const fmt = (n: number) => `₹${((n || 0) / 100).toLocaleString('en-IN')}`;
@@ -25,6 +26,7 @@ function CategoriesTab() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const { success, error: toastError } = useToast();
 
   const fetchCategories = useCallback(async () => {
@@ -87,18 +89,24 @@ function CategoriesTab() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete category "${name}"? This cannot be undone.`)) return;
-    setDeletingId(id);
-    try {
-      await api.products.deleteCategory(id);
-      success('Category deleted');
-      fetchCategories();
-    } catch {
-      toastError('Failed to delete category');
-    } finally {
-      setDeletingId(null);
-    }
+  const handleDelete = (id: string, name: string) => {
+    setConfirmState({
+      title: 'Delete Category',
+      message: `Delete category "${name}"? This cannot be undone.`,
+      onConfirm: async () => {
+        setConfirmState(null);
+        setDeletingId(id);
+        try {
+          await api.products.deleteCategory(id);
+          success('Category deleted');
+          fetchCategories();
+        } catch {
+          toastError('Failed to delete category');
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
   };
 
   const inp = {
@@ -125,7 +133,7 @@ function CategoriesTab() {
           <select
             value={newParent}
             onChange={e => setNewParent(e.target.value)}
-            style={{ ...inp, flex: '1 1 180px', background: '#fff' }}
+            style={{ ...inp, flex: '1 1 180px', background: 'var(--bg)' }}
           >
             <option value="">— No parent (top level) —</option>
             {categories.map((c: any) => (
@@ -225,6 +233,19 @@ function CategoriesTab() {
           </table>
         )}
       </div>
+
+      {confirmState && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 1000 }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>{confirmState.title}</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>{confirmState.message}</p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button onClick={() => setConfirmState(null)} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Cancel</button>
+              <button onClick={confirmState.onConfirm} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: 'none', background: 'var(--red)', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Confirm</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -264,7 +285,7 @@ function ImageUploadModal({ product, onClose, onSaved }: { product: Product; onC
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: 24, width: 400, boxShadow: 'var(--shadow-lg)' }}>
+      <div style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: 24, width: 400, boxShadow: 'var(--shadow-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700 }}>Upload Product Image</h3>
           <button onClick={onClose} className="icon-btn"><X size={14} /></button>
@@ -322,7 +343,7 @@ function DeleteModal({ product, onClose, onDeleted }: { product: Product; onClos
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: 24, width: 360, boxShadow: 'var(--shadow-lg)' }}>
+      <div style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: 24, width: 360, boxShadow: 'var(--shadow-lg)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
           <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--red-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Trash2 size={20} style={{ color: 'var(--red-dark)' }} />
@@ -348,7 +369,7 @@ function DeleteModal({ product, onClose, onDeleted }: { product: Product; onClos
 
 // ─── Main Products Page ────────────────────────────────────────────────────────
 export default function Products() {
-  const [pageTab, setPageTab] = useState<'products' | 'categories'>('products');
+  const [pageTab, setPageTab] = useState<'products' | 'categories' | 'import'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -459,9 +480,9 @@ export default function Products() {
         </div>
       </div>
 
-      {/* Page-level tabs: Products | Categories */}
+      {/* Page-level tabs: Products | Categories | Import */}
       <div style={{ display: 'flex', borderBottom: '1px solid var(--card-border)', gap: 0 }}>
-        {([['products', 'Products'], ['categories', 'Categories']] as const).map(([id, label]) => (
+        {([['products', 'Products'], ['categories', 'Categories'], ['import', 'Import']] as const).map(([id, label]) => (
           <button
             key={id}
             onClick={() => setPageTab(id)}
@@ -483,6 +504,9 @@ export default function Products() {
 
       {/* Categories tab */}
       {pageTab === 'categories' && <CategoriesTab />}
+
+      {/* Import tab */}
+      {pageTab === 'import' && <ProductImporter />}
 
       {/* Products tab content */}
       {pageTab === 'products' && <>

@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.nexus_core.models import AuditLog
-from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove
+from apps.nexus_core.permissions import IsNexusAuthenticated, IsCSROrAbove
 
 from .models import AIOverride, Ticket, TicketContext
 from .serializers import (
@@ -28,7 +28,7 @@ class TicketViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'list':
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsCSROrAbove()]
 
     def get_queryset(self):
         return Ticket.objects.filter(tenant=self.request.nexus_tenant)
@@ -141,7 +141,7 @@ class TicketViewSet(viewsets.ModelViewSet):
 class AIOverrideViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only access to AI overrides — used for prompt improvement analysis."""
     serializer_class = AIOverrideSerializer
-    permission_classes = [IsOpsManagerOrAbove]
+    permission_classes = [IsCSROrAbove]
     filterset_fields = ['ticket__type']
 
     def get_queryset(self):

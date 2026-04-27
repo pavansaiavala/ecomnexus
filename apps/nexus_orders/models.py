@@ -508,6 +508,9 @@ class Order(NexusBaseModel):
             Index(fields=['external_order_id']),
             Index(fields=['checkout_token']),
             Index(fields=['tenant', 'flow_definition', 'flow_status_code']),
+            # Composite indexes for common list queries (Phase 7.2)
+            Index(fields=['tenant', 'status', '-created_at']),
+            Index(fields=['tenant', 'channel', 'status']),
         ]
 
     def save(self, *args, **kwargs):
@@ -849,3 +852,54 @@ class CancellationPolicy(NexusBaseModel):
             f'gate={self.approval_required_above_paise}p, '
             f'blocked_at={self.blocked_after_status})'
         )
+
+
+# ─── RTORecord MODEL ─────────────────────────────────────────
+
+
+class RTORecord(NexusBaseModel):
+    """Tracks RTO (Return-To-Origin) lifecycle for failed deliveries."""
+    STATUS_CHOICES = [
+        ('INITIATED', 'Initiated'),
+        ('PICKED_UP', 'Picked Up'),
+        ('IN_TRANSIT', 'In Transit'),
+        ('DELIVERED', 'Delivered to Warehouse'),
+        ('QC_PENDING', 'QC Pending'),
+        ('RESTOCKED', 'Restocked'),
+        ('DAMAGED', 'Damaged'),
+        ('LOST', 'Lost in Transit'),
+    ]
+    REASON_CHOICES = [
+        ('CUSTOMER_REFUSED', 'Customer Refused'),
+        ('ADDRESS_NOT_FOUND', 'Address Not Found'),
+        ('CUSTOMER_UNAVAILABLE', 'Customer Unavailable'),
+        ('FAKE_ATTEMPT', 'Fake Delivery Attempt'),
+        ('COD_NOT_READY', 'COD Amount Not Ready'),
+        ('OTHER', 'Other'),
+    ]
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='rto_records')
+    awb_number = models.CharField(max_length=50, blank=True, db_index=True)
+    carrier_code = models.CharField(max_length=30, blank=True)
+    reason = models.CharField(max_length=30, choices=REASON_CHOICES, default='OTHER')
+    reason_detail = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='INITIATED', db_index=True)
+    initiated_at = models.DateTimeField(auto_now_add=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    restocked_at = models.DateTimeField(null=True, blank=True)
+    warehouse_id = models.UUIDField(null=True, blank=True)
+    ndr_attempt_count = models.IntegerField(default=0)
+    qc_notes = models.TextField(blank=True)
+    refund_issued = models.BooleanField(default=False)
+    refund_amount_paise = models.BigIntegerField(default=0)
+
+    class Meta:
+        app_label = 'nexus_orders'
+        indexes = [
+            models.Index(fields=['tenant', 'status', '-initiated_at']),
+            models.Index(fields=['order']),
+        ]
+
+    def __str__(self):
+        return f"RTO {self.order.order_number} ({self.status})"

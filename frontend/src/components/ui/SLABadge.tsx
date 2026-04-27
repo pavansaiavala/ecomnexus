@@ -173,8 +173,8 @@ function calculateSLAMetrics(deadline: string): SLAMetrics {
       timeRemaining: diffMinutes,
       percentageRemaining,
       label,
-      color: 'var(--purple)',
-      bgColor: 'rgba(124,58,237,0.1)'
+      color: 'var(--orange)',
+      bgColor: 'rgba(249,115,22,0.08)'
     };
   }
 }

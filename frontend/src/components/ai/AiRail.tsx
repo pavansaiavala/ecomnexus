@@ -211,7 +211,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
       <div className="nx-rail-head">
         <div style={{
           width: 28, height: 28, borderRadius: 8,
-          background: 'var(--grad-sun-veggie)',
+          background: 'var(--grad-ai)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
           flexShrink: 0,
         }}>
@@ -244,8 +244,8 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
           style={{
             flex: 1, padding: '9px 0', fontSize: '12px', fontWeight: 600,
             background: 'none', border: 'none', cursor: 'pointer',
-            borderBottom: mode === 'actions' ? '2px solid var(--purple)' : '2px solid transparent',
-            color: mode === 'actions' ? 'var(--purple)' : 'var(--text-muted)',
+            borderBottom: mode === 'actions' ? '2px solid var(--ai)' : '2px solid transparent',
+            color: mode === 'actions' ? 'var(--ai)' : 'var(--text-muted)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             transition: 'color 0.15s',
           }}
@@ -257,8 +257,8 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
           style={{
             flex: 1, padding: '9px 0', fontSize: '12px', fontWeight: 600,
             background: 'none', border: 'none', cursor: 'pointer',
-            borderBottom: mode === 'chat' ? '2px solid var(--purple)' : '2px solid transparent',
-            color: mode === 'chat' ? 'var(--purple)' : 'var(--text-muted)',
+            borderBottom: mode === 'chat' ? '2px solid var(--ai)' : '2px solid transparent',
+            color: mode === 'chat' ? 'var(--ai)' : 'var(--text-muted)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             transition: 'color 0.15s',
           }}
@@ -348,7 +348,7 @@ export default function AiRail({ currentView, collapsed, onToggle }: AiRailProps
                           color: 'var(--text-secondary)', cursor: 'pointer',
                           transition: 'border-color 0.15s, color 0.15s',
                         }}
-                        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(124,58,237,0.4)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--purple)'; }}
+                        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(99,102,241,0.4)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--ai)'; }}
                         onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)'; }}
                       >
                         {p}

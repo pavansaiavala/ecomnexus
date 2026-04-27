@@ -313,7 +313,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', width: '580px', maxWidth: '96vw', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.22)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', width: '580px', maxWidth: '96vw', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(0,0,0,0.22)', display: 'flex', flexDirection: 'column' }}>
 
         {/* Header */}
         <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid rgba(0,0,0,0.07)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
@@ -432,7 +432,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                         position: 'absolute', top: '3px',
                         left: abEnabled ? '20px' : '3px',
                         width: '16px', height: '16px', borderRadius: '50%',
-                        background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                        background: 'var(--bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
                         transition: 'left 0.2s',
                       }} />
                     </span>
@@ -440,7 +440,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                 </div>
 
                 {abEnabled && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '14px', background: 'rgba(124,58,237,0.04)', borderRadius: '10px', border: '1px solid rgba(124,58,237,0.15)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '14px', background: 'rgba(200,64,10,0.04)', borderRadius: '10px', border: '1px solid rgba(200,64,10,0.15)' }}>
                     {/* Subject A & B — only for EMAIL */}
                     {channel === 'EMAIL' && (
                       <>
@@ -554,7 +554,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                         display: 'flex', alignItems: 'center', gap: '12px',
                         padding: '10px 12px', borderRadius: '8px', textAlign: 'left', cursor: 'pointer',
                         border: `2px solid ${selected ? 'var(--purple)' : 'var(--card-border)'}`,
-                        background: selected ? 'rgba(124,58,237,0.05)' : 'var(--card-bg)',
+                        background: selected ? 'rgba(200,64,10,0.05)' : 'var(--card-bg)',
                         transition: 'all 0.15s',
                       }}
                     >
@@ -596,7 +596,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                           display: 'flex', alignItems: 'center', gap: '8px',
                           padding: '9px 12px', borderRadius: '7px', textAlign: 'left', cursor: 'pointer',
                           border: `2px solid ${sel ? 'var(--purple)' : 'var(--card-border)'}`,
-                          background: sel ? 'rgba(124,58,237,0.05)' : 'var(--card-bg)',
+                          background: sel ? 'rgba(200,64,10,0.05)' : 'var(--card-bg)',
                         }}
                       >
                         <FileText size={13} style={{ color: sel ? 'var(--purple)' : 'var(--text-muted)', flexShrink: 0 }} />
@@ -658,7 +658,7 @@ export default function CampaignBuilder({ onClose, onCreated }: CampaignBuilderP
                       style={{
                         flex: 1, padding: '9px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '13px',
                         border: `2px solid ${scheduleMode === mode ? 'var(--purple)' : 'var(--card-border)'}`,
-                        background: scheduleMode === mode ? 'rgba(124,58,237,0.07)' : 'var(--card-bg)',
+                        background: scheduleMode === mode ? 'rgba(200,64,10,0.07)' : 'var(--card-bg)',
                         color: scheduleMode === mode ? 'var(--purple)' : 'var(--text-secondary)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
                       }}

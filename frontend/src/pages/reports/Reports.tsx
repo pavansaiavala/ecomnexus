@@ -60,7 +60,7 @@ function CssBarChart({
   data,
   xKey,
   yKey,
-  color = '#7c3aed',
+  color = '#C8400A',
   formatY,
   height = 200,
 }: {
@@ -75,7 +75,7 @@ function CssBarChart({
   const max = Math.max(...data.map(d => Number(d[yKey]) || 0), 1);
   const fmt = formatY ?? ((v: number) => v.toLocaleString());
   return (
-    <div style={{ width: '100%', overflowX: 'auto' }}>
+    <div role="img" aria-label={`Bar chart: ${data.map(d => `${d[xKey]} ${fmt(Number(d[yKey]) || 0)}`).join(', ')}`} style={{ width: '100%', overflowX: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height, minWidth: data.length * 28 }}>
         {data.map((d, i) => {
           const val = Number(d[yKey]) || 0;
@@ -102,7 +102,7 @@ function CssBarChart({
 }
 
 // Horizontal bar — e.g. carrier breakdown
-function HorizBar({ label, value, total, color = '#7c3aed', suffix = '' }: {
+function HorizBar({ label, value, total, color = '#C8400A', suffix = '' }: {
   label: string; value: number; total: number; color?: string; suffix?: string;
 }) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
@@ -244,7 +244,7 @@ function SalesTab({ dateRange }: { dateRange: DateRange }) {
               data={chartData}
               xKey="date"
               yKey="revenue"
-              color="#7c3aed"
+              color="#C8400A"
               formatY={v => `₹${(v / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`}
               height={220}
             />
@@ -254,7 +254,7 @@ function SalesTab({ dateRange }: { dateRange: DateRange }) {
         {/* AI card */}
         <div style={{
           ...card,
-          background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 60%, #7c3aed 100%)',
+          background: 'linear-gradient(135deg, #4338CA 0%, #6366F1 60%, #818CF8 100%)',
           border: 'none', color: '#fff', display: 'flex', flexDirection: 'column', gap: 12,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -293,7 +293,7 @@ interface AgingBucket {
   value_paise: number;
 }
 
-const BUCKET_COLORS = ['#7c3aed', '#a78bfa', '#f59e0b', '#f97316'];
+const BUCKET_COLORS = ['#C8400A', '#CC4E23', '#f59e0b', '#f97316'];
 
 function InventoryTab() {
   const [buckets, setBuckets] = useState<AgingBucket[]>([]);
@@ -547,7 +547,7 @@ function CustomersTab({ dateRange }: { dateRange: DateRange }) {
   if (loading) return <Spinner />;
 
   const kpiCards = [
-    { label: 'New Customers (period)', value: kpis.newCustomers.toLocaleString(), color: '#7c3aed' },
+    { label: 'New Customers (period)', value: kpis.newCustomers.toLocaleString(), color: 'var(--purple, #C8400A)' },
     { label: 'Repeat Customers', value: kpis.repeatCustomers.toLocaleString(), color: '#16a34a' },
     { label: 'Acquisition Rate', value: kpis.newCustomers > 0 && kpis.repeatCustomers > 0
         ? `${((kpis.newCustomers / (kpis.newCustomers + kpis.repeatCustomers)) * 100).toFixed(1)}%`
@@ -590,7 +590,7 @@ function CustomersTab({ dateRange }: { dateRange: DateRange }) {
                     {c.email && <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>{c.email}</div>}
                   </td>
                   <td style={{ padding: '10px 12px', fontSize: 13 }}>{(c.total_orders ?? c.order_count ?? '—').toLocaleString?.() ?? '—'}</td>
-                  <td style={{ padding: '10px 12px', fontSize: 13, fontWeight: 700, color: '#7c3aed' }}>
+                  <td style={{ padding: '10px 12px', fontSize: 13, fontWeight: 700, color: 'var(--purple, #C8400A)' }}>
                     {c.lifetime_value_paise != null
                       ? `₹${(c.lifetime_value_paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
                       : '—'}
@@ -707,7 +707,7 @@ function ScheduledTab() {
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>Create a schedule to automate report delivery</div>
             <button onClick={() => setScheduling({} as ScheduledReport)} style={{
               padding: '8px 18px', borderRadius: 8, border: '1px solid var(--border)',
-              background: '#fff', cursor: 'pointer', fontWeight: 600, fontSize: 13,
+              background: 'var(--bg)', cursor: 'pointer', fontWeight: 600, fontSize: 13,
             }}>Create Schedule</button>
           </div>
         ) : (
@@ -726,7 +726,7 @@ function ScheduledTab() {
                   <td style={{ ...tdStyle, color: 'var(--text-secondary)', textTransform: 'capitalize' }}>{r.domain ?? '—'}</td>
                   <td style={tdStyle}>
                     {r.schedule?.frequency ? (
-                      <span style={{ padding: '3px 8px', borderRadius: 4, background: 'rgba(124,58,237,0.1)', color: '#7c3aed', fontSize: 11, fontWeight: 700 }}>
+                      <span style={{ padding: '3px 8px', borderRadius: 4, background: 'rgba(200,64,10,0.1)', color: 'var(--purple, #C8400A)', fontSize: 11, fontWeight: 700 }}>
                         {r.schedule.frequency}
                       </span>
                     ) : <span style={{ color: 'var(--text-muted)' }}>—</span>}
@@ -747,7 +747,7 @@ function ScheduledTab() {
                   <td style={tdStyle}>
                     <button onClick={() => setScheduling(r)} style={{
                       padding: '4px 10px', borderRadius: 5, border: '1px solid var(--border)',
-                      background: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                      background: 'var(--bg)', fontSize: 11, fontWeight: 600, cursor: 'pointer',
                     }}>Edit</button>
                   </td>
                 </tr>
@@ -848,7 +848,7 @@ function ScheduledTab() {
 function Spinner() {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}>
-      <Loader2 size={24} style={{ color: 'var(--purple, #7c3aed)', animation: 'spin 1s linear infinite' }} />
+      <Loader2 size={24} style={{ color: 'var(--purple, #C8400A)', animation: 'spin 1s linear infinite' }} />
     </div>
   );
 }

@@ -105,7 +105,7 @@ function LoyaltyTab({ customer }: { customer: any }) {
   const tierColor: Record<string, string> = {
     GOLD: 'var(--lemon)',
     SILVER: '#9ca3af',
-    PLATINUM: '#a78bfa',
+    PLATINUM: '#64748b',
     BRONZE: '#d97706',
   };
 
@@ -261,6 +261,7 @@ type PanelTab = 'overview' | 'orders' | 'loyalty' | 'notes';
 export default function CustomerDetailPanel({ customer, onClose, onUpdate }: CustomerDetailPanelProps) {
   const [activeTab, setActiveTab] = useState<PanelTab>('overview');
   const [blocking, setBlocking] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const { success, error: toastError } = useToast();
 
   const c = customer;
@@ -278,18 +279,24 @@ export default function CustomerDetailPanel({ customer, onClose, onUpdate }: Cus
     { value: 'notes',    label: 'Notes' },
   ];
 
-  const handleBlock = async () => {
-    if (!window.confirm(`Block ${fullName}? They will not be able to place orders.`)) return;
-    setBlocking(true);
-    try {
-      const updated = await api.customers.update(String(c.id), { is_blocked: true });
-      success(`${fullName} has been blocked`);
-      onUpdate(updated);
-    } catch {
-      toastError('Failed to block customer');
-    } finally {
-      setBlocking(false);
-    }
+  const handleBlock = () => {
+    setConfirmState({
+      title: 'Block Customer',
+      message: `Block ${fullName}? They will not be able to place orders.`,
+      onConfirm: async () => {
+        setConfirmState(null);
+        setBlocking(true);
+        try {
+          const updated = await api.customers.update(String(c.id), { is_blocked: true });
+          success(`${fullName} has been blocked`);
+          onUpdate(updated);
+        } catch {
+          toastError('Failed to block customer');
+        } finally {
+          setBlocking(false);
+        }
+      },
+    });
   };
 
   return (
@@ -479,6 +486,19 @@ export default function CustomerDetailPanel({ customer, onClose, onUpdate }: Cus
           </button>
           <button onClick={onClose} className="nx-btn" style={{ marginLeft: 'auto' }}>Close</button>
         </div>
+
+        {confirmState && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 1000 }}>
+            <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
+              <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>{confirmState.title}</h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>{confirmState.message}</p>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <button onClick={() => setConfirmState(null)} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Cancel</button>
+                <button onClick={confirmState.onConfirm} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: 'none', background: 'var(--red)', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Confirm</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

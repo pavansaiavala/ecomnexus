@@ -108,7 +108,7 @@ export default function FlowTestModal({ flowId, flowName, onClose }: FlowTestMod
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '8px',
-              background: 'rgba(124,58,237,0.1)',
+              background: 'rgba(200,64,10,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: 'var(--purple)',
             }}>
@@ -198,7 +198,7 @@ export default function FlowTestModal({ flowId, flowName, onClose }: FlowTestMod
                     <div style={{
                       padding: '14px 16px',
                       border: `2px solid ${currentNode.color ?? '#6b7280'}`,
-                      borderRadius: '10px', background: '#fff',
+                      borderRadius: '10px', background: 'var(--bg)',
                     }}>
                       <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '4px' }}>
                         {currentNode.label}
@@ -289,13 +289,13 @@ export default function FlowTestModal({ flowId, flowName, onClose }: FlowTestMod
                         fontSize: '9px', fontWeight: 700, color: 'var(--text-muted)',
                         fontFamily: 'var(--mono)', minWidth: '20px',
                       }}>#{i + 1}</span>
-                      <span style={{ background: '#fff', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 600 }}>
+                      <span style={{ background: 'var(--bg)', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 600 }}>
                         {entry.fromLabel}
                       </span>
                       <span style={{ color: 'var(--text-muted)', fontSize: '10px' }}>
                         —{entry.transitionLabel}→
                       </span>
-                      <span style={{ background: '#fff', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 600 }}>
+                      <span style={{ background: 'var(--bg)', borderRadius: '4px', padding: '2px 6px', fontSize: '10px', fontWeight: 600 }}>
                         {entry.toLabel}
                       </span>
                       <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontFamily: 'var(--mono)', fontSize: '10px' }}>
@@ -319,7 +319,7 @@ export default function FlowTestModal({ flowId, flowName, onClose }: FlowTestMod
             onClick={restart}
             disabled={!flow}
             style={{
-              padding: '8px 14px', background: '#fff', border: '1px solid var(--cream3)',
+              padding: '8px 14px', background: 'var(--bg)', border: '1px solid var(--cream3)',
               borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: '6px',
             }}
@@ -353,13 +353,13 @@ const modalStyle: React.CSSProperties = {
   transform: 'translate(-50%, -50%)',
   width: '760px', maxWidth: 'calc(100vw - 40px)',
   maxHeight: '85vh',
-  background: '#fff', borderRadius: '12px', zIndex: 60,
+  background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
   boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
   display: 'flex', flexDirection: 'column',
 };
 
 const miniBtn: React.CSSProperties = {
-  padding: '3px 8px', background: '#fff',
+  padding: '3px 8px', background: 'var(--bg)',
   border: '1px solid var(--cream3)', borderRadius: '4px',
   fontSize: '10px', fontWeight: 600, cursor: 'pointer',
 };

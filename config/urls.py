@@ -4,8 +4,12 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.nexus_core.views import GlobalSearchView, HealthCheckView, SentryTestView
 from apps.nexus_core.observability.views import MetricsView
+from apps.nexus_core.health import health, readiness
 
 urlpatterns = [
+    path('', include('django_prometheus.urls')),
+    path('health/', health, name='liveness'),
+    path('ready/', readiness, name='readiness'),
     path('api/health/', HealthCheckView.as_view(), name='health-check'),
     path('api/health/sentry-test/', SentryTestView.as_view(), name='sentry-test'),
     path('api/metrics/', MetricsView.as_view(), name='prometheus-metrics'),
@@ -14,6 +18,7 @@ urlpatterns = [
     path('api/compliance/', include('apps.nexus_core.compliance.urls')),
     path('api/', include('apps.nexus_core.urls')),
     path('api/', include('apps.nexus_products.urls')),
+    path('api/', include('apps.nexus_import.urls')),
     path('api/', include('apps.nexus_customers.urls')),
     path('api/inventory/', include('apps.nexus_inventory.urls')),
     path('api/', include('apps.nexus_payments.urls')),
@@ -38,6 +43,7 @@ urlpatterns = [
     path('api/promotions/', include('apps.nexus_promotions.urls')),
     path('api/v1/bridges/', include('apps.nexus_bridges.urls')),
     path('api/onboarding/', include('apps.nexus_onboarding.urls')),
+    path('api/', include('apps.nexus_integrations.urls')),
     path('api/search/', GlobalSearchView.as_view(), name='global-search'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),

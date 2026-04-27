@@ -15,6 +15,7 @@ from apps.nexus_orders.models import (
     Order,
     OrderNote,
     OrderStatus,
+    RTORecord,
 )
 from apps.nexus_orders.serializers import (
     BulkOperationSerializer,
@@ -51,21 +52,22 @@ class OrderViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         tenant = getattr(self.request, 'nexus_tenant', None)
         if tenant is None:
             return Order.objects.none()
+        base = Order.objects.select_related('customer')
         # Filter by view type
         view_param = self.request.query_params.get('view', 'all')
         if view_param == 'ongoing':
-            return Order.objects.ongoing().filter(tenant=tenant)
+            return base.ongoing().filter(tenant=tenant)
         elif view_param == 'dispatch':
-            return Order.objects.pending_dispatch().filter(tenant=tenant)
+            return base.pending_dispatch().filter(tenant=tenant)
         elif view_param == 'transit':
-            return Order.objects.in_transit().filter(tenant=tenant)
+            return base.in_transit().filter(tenant=tenant)
         elif view_param == 'completed':
-            return Order.objects.completed().filter(tenant=tenant)
+            return base.completed().filter(tenant=tenant)
         elif view_param == 'high_risk':
-            return Order.objects.high_risk().filter(tenant=tenant)
+            return base.high_risk().filter(tenant=tenant)
         elif view_param == 'cod':
-            return Order.objects.cod_orders().filter(tenant=tenant)
-        return Order.objects.self_ship().filter(tenant=tenant)
+            return base.cod_orders().filter(tenant=tenant)
+        return base.self_ship().filter(tenant=tenant)
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -166,7 +168,7 @@ class OrderViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         order_ids = serializer.validated_data['order_ids']
 
         # Get order numbers for display
-        orders = Order.objects.filter(id__in=order_ids)
+        orders = Order.objects.filter(id__in=order_ids, tenant=request.tenant)
         order_numbers = [o.order_number for o in orders]
 
         # Create bulk operation record
@@ -282,6 +284,16 @@ class CheckoutAssessView(APIView):
             return Response(
                 {'error': 'Invalid tenant'},
                 status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Validate checkout API key — prevents unauthenticated access to fraud signals
+        from apps.nexus_core.models import TenantSettings
+        checkout_api_key = TenantSettings.get(tenant, 'checkout_api_key', '')
+        request_api_key = request.headers.get('X-Checkout-Key', '')
+        if checkout_api_key and request_api_key != checkout_api_key:
+            return Response(
+                {'error': 'Invalid or missing checkout API key'},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         # Get or create customer
@@ -552,3 +564,105 @@ class CancellationPolicyViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+
+# ── RTO Management ─────────────────────────────────────────────
+
+
+class RTORecordViewSet(TenantScopedMixin, viewsets.ModelViewSet):
+    """ViewSet for RTORecord model. Manages RTO lifecycle for failed deliveries."""
+    permission_classes = [IsNexusAuthenticated]
+    ordering = ['-initiated_at']
+
+    def get_serializer_class(self):
+        from rest_framework import serializers
+
+        class RTORecordSerializer(serializers.ModelSerializer):
+            order_number = serializers.CharField(source='order.order_number', read_only=True)
+
+            class Meta:
+                model = RTORecord
+                fields = [
+                    'id', 'order', 'order_number', 'awb_number', 'carrier_code',
+                    'reason', 'reason_detail', 'status', 'initiated_at',
+                    'picked_up_at', 'delivered_at', 'restocked_at', 'warehouse_id',
+                    'ndr_attempt_count', 'qc_notes', 'refund_issued',
+                    'refund_amount_paise', 'created_at', 'updated_at',
+                ]
+                read_only_fields = ['id', 'initiated_at', 'created_at', 'updated_at']
+
+        return RTORecordSerializer
+
+    def get_queryset(self):
+        tenant = getattr(self.request, 'nexus_tenant', None)
+        if tenant is None:
+            return RTORecord.objects.none()
+        qs = RTORecord.objects.select_related('order').filter(
+            tenant=tenant, is_deleted=False
+        )
+        params = self.request.query_params
+        if status_filter := params.get('status'):
+            qs = qs.filter(status=status_filter)
+        if carrier := params.get('carrier_code'):
+            qs = qs.filter(carrier_code=carrier)
+        if date_from := params.get('date_from'):
+            qs = qs.filter(initiated_at__date__gte=date_from)
+        if date_to := params.get('date_to'):
+            qs = qs.filter(initiated_at__date__lte=date_to)
+        return qs.order_by('-initiated_at')
+
+    def perform_create(self, serializer):
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
+        )
+
+    @action(detail=True, methods=['post'])
+    def update_status(self, request, pk=None):
+        """POST /api/v1/rto/{id}/update_status/ — Move RTO to a new status."""
+        rto = self.get_object()
+        new_status = request.data.get('status')
+        if not new_status:
+            return Response(
+                {'error': 'status is required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        valid_statuses = [s[0] for s in RTORecord.STATUS_CHOICES]
+        if new_status not in valid_statuses:
+            return Response(
+                {'error': f'Invalid status. Valid choices: {valid_statuses}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        now = timezone.now()
+        update_fields = ['status', 'updated_at']
+        rto.status = new_status
+        if new_status == 'PICKED_UP' and not rto.picked_up_at:
+            rto.picked_up_at = now
+            update_fields.append('picked_up_at')
+        elif new_status == 'DELIVERED' and not rto.delivered_at:
+            rto.delivered_at = now
+            update_fields.append('delivered_at')
+        elif new_status == 'RESTOCKED' and not rto.restocked_at:
+            rto.restocked_at = now
+            update_fields.append('restocked_at')
+        if notes := request.data.get('notes'):
+            rto.qc_notes = notes
+            update_fields.append('qc_notes')
+        rto.save(update_fields=update_fields)
+        return Response({'status': rto.status, 'id': str(rto.id)})
+
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """GET /api/v1/rto/summary/ — Count of RTOs grouped by status for the tenant."""
+        from django.db.models import Count
+        tenant = getattr(request, 'nexus_tenant', None)
+        if tenant is None:
+            return Response({'counts': {}})
+        counts = (
+            RTORecord.objects.filter(tenant=tenant, is_deleted=False)
+            .values('status')
+            .annotate(count=Count('id'))
+            .order_by('status')
+        )
+        result = {item['status']: item['count'] for item in counts}
+        return Response({'counts': result, 'total': sum(result.values())})

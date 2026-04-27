@@ -399,7 +399,7 @@ export default function ONDCIntegration() {
             </div>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--blue)' }}>
-                {catalogStats.last_sync ? new Date(catalogStats.last_sync).toLocaleDateString() : 'Never'}
+                {catalogStats.last_sync ? new Date(catalogStats.last_sync).toLocaleDateString('en-IN') : 'Never'}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Last Sync</div>
             </div>

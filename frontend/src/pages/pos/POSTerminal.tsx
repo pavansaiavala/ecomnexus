@@ -11,6 +11,7 @@ interface CartItem {
   name: string;
   quantity: number;
   unit_price_paise: number;
+  gst_rate?: number;
 }
 
 interface ProductResult {
@@ -20,6 +21,7 @@ interface ProductResult {
   default_variant_id?: string;
   variants?: { id: string; sku: string; price_paise: number; name?: string }[];
   price_paise?: number;
+  gst_rate?: number;
 }
 
 interface Customer {
@@ -49,7 +51,7 @@ function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--bg)', borderRadius: '16px', padding: '28px', width: '380px', maxWidth: '95vw' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', padding: '28px', width: '380px', maxWidth: '95vw' }}>
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <Receipt size={32} style={{ color: 'var(--green-dark)', margin: '0 auto 8px' }} />
           <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>Sale Complete</div>
@@ -98,9 +100,6 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
 
   // Cart
   const [cart, setCart] = useState<CartItem[]>([]);
-
-  // GST rate — TODO: fetch from store settings API
-  const [gstRate, setGstRate] = useState(0.18);
 
   // Payment
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
@@ -175,7 +174,7 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
         next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
         return next;
       }
-      return [...prev, { variant_id: variantId, sku, name, quantity: 1, unit_price_paise: pricePaise }];
+      return [...prev, { variant_id: variantId, sku, name, quantity: 1, unit_price_paise: pricePaise, gst_rate: product.gst_rate }];
     });
   };
 
@@ -198,7 +197,7 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
   // ─── Totals ──────────────────────────────────────────────────
 
   const subtotalPaise = cart.reduce((s, i) => s + i.unit_price_paise * i.quantity, 0);
-  const gstPaise = Math.round(subtotalPaise * gstRate);
+  const gstPaise = cart.reduce((s, i) => s + Math.round(i.unit_price_paise * i.quantity * ((i.gst_rate ?? 18) / 100)), 0);
   const totalPaise = subtotalPaise + gstPaise;
   const tenderedPaise = Math.round(parseFloat(amountTendered || '0') * 100);
   const changeDuePaise = paymentMethod === 'CASH' ? Math.max(0, tenderedPaise - totalPaise) : 0;
@@ -363,7 +362,7 @@ export default function POSTerminal({ session, onSaleComplete }: POSTerminalProp
                   <span>Subtotal</span><span>₹{(subtotalPaise / 100).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', marginBottom: '8px' }}>
-                  <span>GST ({Math.round(gstRate * 100)}%)</span><span>₹{(gstPaise / 100).toFixed(2)}</span>
+                  <span>GST</span><span>₹{(gstPaise / 100).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '15px' }}>
                   <span>Total</span><span>₹{(totalPaise / 100).toFixed(2)}</span>

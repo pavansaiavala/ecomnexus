@@ -8,6 +8,8 @@ interface SidebarProps {
   onNavigate: (view: string) => void;
   isOpen?: boolean;
   onOverlayClick?: () => void;
+  onToggleDemo?: () => void;
+  demoOpen?: boolean;
 }
 
 // Icon Components — clean stroke style, inherit currentColor
@@ -272,7 +274,7 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
   },
 ];
 
-export default function Sidebar({ currentView, onNavigate, isOpen, onOverlayClick }: SidebarProps) {
+export default function Sidebar({ currentView, onNavigate, isOpen, onOverlayClick, onToggleDemo, demoOpen }: SidebarProps) {
   const { user, logout } = useAuth();
   const userRole = user?.role as UserRole | undefined;
 
@@ -379,16 +381,63 @@ export default function Sidebar({ currentView, onNavigate, isOpen, onOverlayClic
         ))}
       </nav>
 
+      {/* Demo Wizard Toggle */}
+      {onToggleDemo && (
+        <button
+          onClick={onToggleDemo}
+          title="User Guide"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            width: '100%',
+            padding: '9px 14px',
+            border: 'none',
+            borderRadius: 8,
+            cursor: 'pointer',
+            background: demoOpen ? 'var(--purple)' : 'transparent',
+            color: demoOpen ? '#fff' : 'var(--text-muted)',
+            fontSize: 12.5,
+            fontWeight: 500,
+            marginBottom: 4,
+            transition: 'background 0.15s, color 0.15s',
+          }}
+          onMouseEnter={e => {
+            if (!demoOpen) {
+              (e.currentTarget as HTMLButtonElement).style.background = '#f0ecf8';
+              (e.currentTarget as HTMLButtonElement).style.color = 'var(--purple)';
+            }
+          }}
+          onMouseLeave={e => {
+            if (!demoOpen) {
+              (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
+              (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-muted)';
+            }
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="10" cy="10" r="8" />
+            <path d="M10 14v-4M10 7v.5" strokeWidth="2" />
+          </svg>
+          User Guide
+          <span
+            style={{
+              marginLeft: 'auto',
+              fontSize: 10,
+              fontWeight: 600,
+              background: demoOpen ? 'rgba(255,255,255,0.25)' : 'var(--purple)',
+              color: '#fff',
+              borderRadius: 4,
+              padding: '1px 5px',
+            }}
+          >
+            TOUR
+          </span>
+        </button>
+      )}
+
       {/* Footer / User */}
-      <div
-        className="nx-sidebar-footer"
-        onClick={logout}
-        role="button"
-        tabIndex={0}
-        title="Sign out"
-        aria-label="Sign out"
-        style={{ cursor: 'pointer' }}
-      >
+      <div className="nx-sidebar-footer" style={{ cursor: 'default' }}>
         <div
           style={{
             width: '32px',
@@ -423,18 +472,31 @@ export default function Sidebar({ currentView, onNavigate, isOpen, onOverlayClic
             {roleLabel}
           </div>
         </div>
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="var(--text-muted)"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        <button
+          type="button"
+          aria-label="Sign out"
+          title="Sign out"
+          onClick={() => {
+            if (window.confirm('Sign out of Nexus OMS?')) logout();
+          }}
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            color: 'var(--text-muted)',
+            display: 'flex',
+            alignItems: 'center',
+            padding: '4px',
+            borderRadius: '6px',
+            flexShrink: 0,
+          }}
+          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--red-dark)'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-muted)'; }}
         >
-          <path d="M12 5l-5 5 5 5" />
-        </svg>
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 5l5 5-5 5M18 10H7M10 3H4a1 1 0 00-1 1v12a1 1 0 001 1h6" />
+          </svg>
+        </button>
       </div>
       </aside>
     </>

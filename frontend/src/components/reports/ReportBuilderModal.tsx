@@ -95,7 +95,7 @@ export default function ReportBuilderModal({
         position: 'fixed', top: '40px', left: '50%', transform: 'translateX(-50%)',
         width: '860px', maxWidth: 'calc(100vw - 40px)',
         maxHeight: 'calc(100vh - 80px)',
-        background: '#fff', borderRadius: '12px', zIndex: 60,
+        background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
         display: 'flex', flexDirection: 'column',
         boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
       }}>
@@ -145,7 +145,7 @@ export default function ReportBuilderModal({
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream3)',
           display: 'flex', justifyContent: 'space-between' }}>
           <button onClick={() => step > 0 ? setStep(step - 1) : onClose()}
-            style={{ padding: '9px 16px', background: '#fff', border: '1px solid var(--cream3)',
+            style={{ padding: '9px 16px', background: 'var(--bg)', border: '1px solid var(--cream3)',
               borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
           >{step === 0 ? 'Cancel' : '← Back'}</button>
 
@@ -193,7 +193,7 @@ function StepDomain({ draft, onChange }: { draft: ReportDraft; onChange: (d: Rep
                 onClick={() => onChange({ ...draft, domain: d.id, columns: [], filters: [] })}
                 style={{
                   textAlign: 'left', padding: '12px 14px',
-                  background: selected ? 'rgba(124,58,237,0.08)' : '#fff',
+                  background: selected ? 'rgba(200,64,10,0.08)' : '#fff',
                   border: `1.5px solid ${selected ? 'var(--purple)' : 'var(--cream3)'}`,
                   borderRadius: '10px', cursor: 'pointer',
                 }}
@@ -277,7 +277,7 @@ function FilterBuilder({ draft, onChange }: { draft: ReportDraft; onChange: (d: 
           <button onClick={() => removeFilter(idx)} style={{ color: 'var(--red)', fontSize: '18px', cursor: 'pointer', background: 'none', border: 'none' }}>×</button>
         </div>
       ))}
-      <button onClick={addFilter} style={{ padding: '8px 16px', background: '#fff', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', alignSelf: 'flex-start' }}>
+      <button onClick={addFilter} style={{ padding: '8px 16px', background: 'var(--bg)', border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', alignSelf: 'flex-start' }}>
         + Add Filter
       </button>
     </div>
@@ -493,11 +493,11 @@ function StepReview({ draft, previewRows, previewLoading, onPreview }: { draft: 
 const inputStyle = () => ({
   width: '100%', padding: '9px 12px',
   border: '1px solid var(--cream3)', borderRadius: '6px',
-  fontSize: '13px', fontFamily: 'var(--font)', outline: 'none', background: '#fff',
+  fontSize: '13px', fontFamily: 'var(--font)', outline: 'none', background: 'var(--bg)',
 });
 
 const reorderBtn = (disabled: boolean) => ({
-  padding: '3px 7px', background: '#fff',
+  padding: '3px 7px', background: 'var(--bg)',
   border: '1px solid var(--cream3)', borderRadius: '3px',
   fontSize: '11px', cursor: disabled ? 'not-allowed' : 'pointer',
   opacity: disabled ? 0.4 : 1,

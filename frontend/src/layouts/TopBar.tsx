@@ -18,7 +18,7 @@ function timeAgo(date: string): string {
   if (h < 24) return `${h}h ago`;
   const d = Math.floor(h / 24);
   if (d < 7) return `${d}d ago`;
-  return new Date(date).toLocaleDateString();
+  return new Date(date).toLocaleDateString('en-IN');
 }
 
 // Map API result type to sidebar view name
@@ -26,6 +26,13 @@ const TYPE_VIEW: Record<string, string> = {
   order: 'orders', orders: 'orders',
   customer: 'customers', customers: 'customers',
   product: 'products', products: 'products',
+  invoice: 'finance', invoices: 'finance', payment: 'finance', payments: 'finance',
+  vendor: 'vendors', vendors: 'vendors',
+  ticket: 'tickets', tickets: 'tickets',
+  inventory: 'inventory', stock: 'inventory',
+  warehouse: 'warehouse',
+  return: 'returns', returns: 'returns',
+  shipment: 'logistics', shipments: 'logistics',
 };
 
 // Colors per result type group (no orange)

@@ -18,7 +18,7 @@ type FinanceTab =
   | 'gst_settings'
   | 'tds';
 
-const fmt = (n: any) => formatCurrency(Number(n || 0) * 100);
+const fmt = (n: any) => formatCurrency(Number(n || 0));
 const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '—';
 
 const cardStyle = { background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)' };
@@ -91,7 +91,7 @@ function TaxRuleModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '440px', maxWidth: '95vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Add Tax Rule</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
@@ -113,7 +113,7 @@ function TaxRuleModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
           </div>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Tax Type</label>
-            <select value={form.tax_type} onChange={e => setF('tax_type', e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}>
+            <select value={form.tax_type} onChange={e => setF('tax_type', e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)' }}>
               <option value="GST">GST</option>
               <option value="IGST">IGST</option>
               <option value="VAT">VAT</option>
@@ -1376,7 +1376,7 @@ const GSTSettingsTab = () => {
             }}
           >
             <span style={{
-              position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+              position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: 'var(--bg)',
               left: form.e_invoice_enabled ? '23px' : '3px', transition: 'left 0.2s',
             }} />
           </button>
@@ -1431,7 +1431,7 @@ const GSTSettingsTab = () => {
             }}
           >
             <span style={{
-              position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+              position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: 'var(--bg)',
               left: form.sandbox_mode ? '23px' : '3px', transition: 'left 0.2s',
             }} />
           </button>
@@ -1539,7 +1539,7 @@ const TDSTab = () => {
                   <td style={{ padding: '12px 16px', fontWeight: 500 }}>{e.vendor_name || e.customer_name || '—'}</td>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--mono)', fontSize: '12px', letterSpacing: '0.05em' }}>{e.pan || '—'}</td>
                   <td style={{ padding: '12px 16px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '5px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '5px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)' }}>
                       {e.section || '—'}
                     </span>
                   </td>

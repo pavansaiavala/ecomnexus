@@ -3,12 +3,12 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
 
-from apps.nexus_core.permissions import IsOpsManagerOrAbove, IsPluginActive
+from apps.nexus_core.permissions import IsWarehouseOperatorOrAbove, IsPluginActive
 
 from .models import ClickCollectOrder, POSSale, POSSession
 from .serializers import ClickCollectOrderSerializer, POSSaleSerializer, POSSessionSerializer
 
-POS_PERMS = [IsOpsManagerOrAbove, IsPluginActive.for_plugin('POS')]
+POS_PERMS = [IsWarehouseOperatorOrAbove, IsPluginActive.for_plugin('POS')]
 
 
 class POSSessionViewSet(viewsets.ModelViewSet):

@@ -72,14 +72,14 @@ function OpenSessionModal({ onClose, onCreated }: OpenSessionModalProps) {
         value={form[key]}
         onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
         placeholder={placeholder}
-        style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: '#fff', color: 'var(--text-primary)', boxSizing: 'border-box' }}
+        style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg)', color: 'var(--text-primary)', boxSizing: 'border-box' }}
       />
     </div>
   );
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,10,30,0.28)', backdropFilter: 'blur(3px)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: '16px', padding: '28px', width: '420px', maxWidth: '95vw' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', padding: '28px', width: '420px', maxWidth: '95vw' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>Open New Session</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
@@ -129,7 +129,7 @@ function CashMovementModal({ sessionId, onClose }: CashMovementModalProps) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,10,30,0.28)', backdropFilter: 'blur(3px)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: '16px', padding: '28px', width: '380px', maxWidth: '95vw' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', padding: '28px', width: '380px', maxWidth: '95vw' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div style={{ fontSize: '16px', fontWeight: 700 }}>Cash Movement</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
@@ -149,12 +149,12 @@ function CashMovementModal({ sessionId, onClose }: CashMovementModalProps) {
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Amount (₹)</label>
             <input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} placeholder="0.00" required
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: '#fff', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg)', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Reason</label>
             <input type="text" value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))} placeholder="e.g. Petty cash" required
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: '#fff', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg)', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
           </div>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' }}>
             <button type="button" onClick={onClose} className="nx-btn" disabled={saving}>Cancel</button>
@@ -202,7 +202,7 @@ function CloseSessionModal({ session, onClose, onClosed }: CloseSessionModalProp
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,10,30,0.28)', backdropFilter: 'blur(3px)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: '16px', padding: '28px', width: '400px', maxWidth: '95vw' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', padding: '28px', width: '400px', maxWidth: '95vw' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <div style={{ fontSize: '16px', fontWeight: 700 }}>Close Session</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
@@ -225,12 +225,12 @@ function CloseSessionModal({ session, onClose, onClosed }: CloseSessionModalProp
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Closing Float (₹)</label>
             <input type="number" value={form.closing_float} onChange={e => setForm(f => ({ ...f, closing_float: e.target.value }))} placeholder="0.00" required
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: '#fff', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg)', color: 'var(--text-primary)', boxSizing: 'border-box' }} />
           </div>
           <div>
             <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Notes</label>
             <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2}
-              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: '#fff', color: 'var(--text-primary)', boxSizing: 'border-box', resize: 'vertical' }} />
+              style={{ width: '100%', padding: '8px 12px', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '13px', background: 'var(--bg)', color: 'var(--text-primary)', boxSizing: 'border-box', resize: 'vertical' }} />
           </div>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' }}>
             <button type="button" onClick={onClose} className="nx-btn" disabled={saving}>Cancel</button>

@@ -1,4 +1,6 @@
 import logging
+from decimal import Decimal
+
 from celery import shared_task
 from django.utils import timezone
 
@@ -45,6 +47,25 @@ def sync_all_platforms():
         except Exception:
             logger.exception('sync_all_platforms: Amazon sync failed for tenant %s', tenant.id)
 
+        try:
+            from apps.nexus_marketplace.services.flipkart_sync import pull_orders as flipkart_pull_orders
+            flipkart_orders = flipkart_pull_orders(tenant)
+
+            for fo in flipkart_orders:
+                _upsert_marketplace_order(tenant, 'FLIPKART', fo)
+                synced_marketplace_orders += 1
+                try:
+                    _ingest_flipkart_oms_order(tenant, fo)
+                    synced_oms_orders += 1
+                except Exception:
+                    logger.exception(
+                        'OMS order creation failed for Flipkart order %s',
+                        fo.get('orderId'),
+                    )
+
+        except Exception:
+            logger.exception('sync_all_platforms: Flipkart sync failed for tenant %s', tenant.id)
+
     logger.info(
         'sync_all_platforms: %d marketplace orders, %d OMS orders created',
         synced_marketplace_orders, synced_oms_orders,
@@ -73,12 +94,12 @@ def _extract_primary_line(order_data: dict) -> dict:
     def _to_paise(val) -> int:
         try:
             if isinstance(val, dict):
-                # Amazon shape: {Amount: '299.00', CurrencyCode: 'INR'}
                 amt = val.get('Amount') or val.get('amount') or 0
-                return int(float(amt) * 100)
-            if val is None:
+            else:
+                amt = val
+            if amt is None:
                 return 0
-            return int(float(val) * 100)
+            return int(Decimal(str(amt)) * 100)
         except (TypeError, ValueError):
             return 0
 
@@ -194,6 +215,147 @@ def _ingest_amazon_oms_order(tenant, amazon_order: dict):
     # Full item pull requires: GET /orders/v0/orders/{orderId}/orderItems
     from apps.nexus_orders.ingest.marketplace import MarketplaceIngest
     MarketplaceIngest.ingest_amazon_order(tenant, amazon_order)
+
+
+def _ingest_flipkart_oms_order(tenant, flipkart_order: dict):
+    """
+    Create a nexus_orders.Order for a Flipkart MFN order.
+    Idempotent: checks external_order_id before creating.
+    """
+    from apps.nexus_orders.models import Order
+    order_id = flipkart_order.get('orderId', '')
+    if not order_id:
+        return
+    if Order.objects.filter(
+        tenant=tenant, external_order_id=order_id, is_deleted=False
+    ).exists():
+        return
+    from apps.nexus_orders.ingest.marketplace import MarketplaceIngest
+    MarketplaceIngest.ingest_flipkart_order(tenant, flipkart_order)
+
+
+@shared_task(bind=True, max_retries=2)
+def sync_platform_products(self, tenant_id: str, platform: str, direction: str = 'BOTH', triggered_by_id: str = None):
+    """
+    Orchestrate product sync for a single platform and direction.
+    direction: 'PUSH' | 'PULL' | 'BOTH'
+    Creates a MarketplaceSyncLog, calls the appropriate service, then updates the log.
+    """
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_core.managers import set_current_tenant
+    from apps.nexus_marketplace.models import MarketplaceSyncLog
+    from django.utils import timezone
+
+    try:
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+    except Exception as exc:
+        logger.error('sync_platform_products: tenant %s not found: %s', tenant_id, exc)
+        return
+
+    triggered_by = None
+    if triggered_by_id:
+        try:
+            from django.contrib.auth import get_user_model
+            triggered_by = get_user_model().objects.get(pk=triggered_by_id)
+        except Exception:
+            pass
+
+    sync_log = MarketplaceSyncLog.objects.create(
+        tenant=tenant,
+        platform=platform,
+        direction=direction,
+        status='RUNNING',
+        triggered_by=triggered_by,
+    )
+
+    try:
+        result = _run_platform_sync(tenant, platform, direction)
+
+        errors = result.get('errors', [])
+        pushed = result.get('pushed', 0)
+        pulled = result.get('pulled', 0)
+        total = pushed + pulled + len(errors)
+        success_count = pushed + pulled
+        error_count = len(errors)
+        status = 'SUCCESS' if error_count == 0 else ('PARTIAL' if success_count > 0 else 'FAILED')
+
+        MarketplaceSyncLog.objects.filter(pk=sync_log.pk).update(
+            status=status,
+            completed_at=timezone.now(),
+            total_items=total,
+            success_count=success_count,
+            error_count=error_count,
+            error_details=errors,
+        )
+        logger.info(
+            'sync_platform_products: %s %s done — pushed=%d pulled=%d errors=%d',
+            platform, direction, pushed, pulled, error_count,
+        )
+        return {'log_id': str(sync_log.id), 'status': status, 'pushed': pushed, 'pulled': pulled}
+
+    except Exception as exc:
+        logger.error('sync_platform_products: %s %s failed: %s', platform, direction, exc)
+        MarketplaceSyncLog.objects.filter(pk=sync_log.pk).update(
+            status='FAILED',
+            completed_at=timezone.now(),
+            error_details=[{'error': str(exc)[:300]}],
+        )
+        raise self.retry(exc=exc, countdown=60)
+
+
+def _run_platform_sync(tenant, platform: str, direction: str) -> dict:
+    """Dispatch to the correct platform service based on platform name."""
+    platform_upper = platform.upper()
+
+    if platform_upper == 'SHOPIFY':
+        from apps.nexus_marketplace.services.shopify_sync import sync_products_bidirectional
+        return sync_products_bidirectional(tenant)
+
+    if platform_upper in ('AMAZON_IN', 'AMAZON_AE', 'AMAZON'):
+        from apps.nexus_marketplace.services.amazon_sync import sync_products_bidirectional
+        return sync_products_bidirectional(tenant)
+
+    if platform_upper == 'FLIPKART':
+        from apps.nexus_marketplace.services.flipkart_sync import sync_products_bidirectional
+        return sync_products_bidirectional(tenant)
+
+    logger.warning('_run_platform_sync: no sync handler for platform %s', platform)
+    return {'pushed': 0, 'pulled': 0, 'errors': [{'error': f'No handler for platform {platform}'}]}
+
+
+@shared_task
+def sync_all_platform_products(tenant_id: str):
+    """
+    Dispatch sync_platform_products for each platform that has credentials configured
+    for the given tenant.
+    """
+    from apps.nexus_core.models import Tenant, TenantSettings
+    from apps.nexus_core.managers import set_current_tenant
+
+    try:
+        tenant = Tenant.objects.get(id=tenant_id)
+        set_current_tenant(tenant)
+    except Exception as exc:
+        logger.error('sync_all_platform_products: tenant %s not found: %s', tenant_id, exc)
+        return
+
+    dispatched = []
+
+    if TenantSettings.get(tenant, 'shopify_access_token', ''):
+        sync_platform_products.delay(tenant_id, 'SHOPIFY', 'BOTH')
+        dispatched.append('SHOPIFY')
+
+    if TenantSettings.get(tenant, 'amazon_sp_refresh_token', '') or TenantSettings.get(tenant, 'amazon_sp_access_token', ''):
+        sync_platform_products.delay(tenant_id, 'AMAZON_IN', 'BOTH')
+        dispatched.append('AMAZON_IN')
+
+    if TenantSettings.get(tenant, 'flipkart_client_id', ''):
+        sync_platform_products.delay(tenant_id, 'FLIPKART', 'BOTH')
+        dispatched.append('FLIPKART')
+
+    logger.info('sync_all_platform_products: dispatched for %s', dispatched)
+    return {'dispatched': dispatched}
 
 
 @shared_task

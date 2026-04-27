@@ -176,7 +176,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
     return (
       <div style={{
         padding: '24px',
-        background: '#fff',
+        background: 'var(--bg)',
         borderRadius: '12px',
         marginBottom: '16px',
         border: '1px solid var(--card-border)',
@@ -197,7 +197,7 @@ export default function OnboardingChecklist({ dismissible = true, onDismiss }: O
   return (
     <div style={{
       padding: '24px',
-      background: '#fff',
+      background: 'var(--bg)',
       borderRadius: '12px',
       marginBottom: '16px',
       border: '1px solid var(--card-border)',
@@ -414,7 +414,7 @@ export function OnboardingProgressMini() {
   return (
     <div style={{
       padding: '16px',
-      background: 'linear-gradient(135deg, rgba(124,58,237,0.1), rgba(139,92,246,0.1))',
+      background: 'linear-gradient(135deg, rgba(200,64,10,0.1), rgba(200,64,10,0.1))',
       borderRadius: '10px',
       marginBottom: '16px'
     }}>

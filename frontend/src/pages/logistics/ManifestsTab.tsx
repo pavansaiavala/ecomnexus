@@ -81,7 +81,7 @@ const CreateManifestModal = ({
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '440px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Create Manifest</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '22px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -274,7 +274,7 @@ const ManifestsTab = () => {
                   <tr
                     key={s.id}
                     onClick={() => toggleSelect(s.id)}
-                    style={{ cursor: 'pointer', background: checked ? 'rgba(139,92,246,0.04)' : undefined, borderBottom: '1px solid var(--cream2)' }}
+                    style={{ cursor: 'pointer', background: checked ? 'rgba(200,64,10,0.04)' : undefined, borderBottom: '1px solid var(--cream2)' }}
                   >
                     <td style={{ ...td, width: '40px', paddingRight: '8px' }}>
                       <div style={{ color: checked ? 'var(--purple)' : 'var(--text-muted)' }}>

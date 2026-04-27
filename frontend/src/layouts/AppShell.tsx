@@ -1,4 +1,5 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useCallback } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import { PageLoader } from '../components/ui/PageLoader';
@@ -9,6 +10,11 @@ import { usePermission } from '../hooks/usePermission';
 import { ShieldOff } from 'lucide-react';
 import OnboardingWizard from '../components/onboarding/OnboardingWizard';
 import OnboardingFlow from '../components/onboarding/OnboardingFlow';
+import DemoWizard from '../components/demo/DemoWizard';
+import TourEngine from '../components/tour/TourEngine';
+import UserGuide from '../components/tour/UserGuide';
+import { getTourByModule } from '../components/tour/tourDefinitions';
+import type { TourDefinition } from '../components/tour/tourDefinitions';
 import api from '../services/api';
 
 // Lazy load all page components
@@ -39,7 +45,47 @@ import {
   LazyFastCommerce,
   LazyERP,
   LazyReports,
+  LazyRTO,
 } from '../routes/lazyRoutes';
+
+// URL path ↔ view key mappings for React Router
+const PATH_VIEW_MAP: Record<string, string> = {
+  '/': 'dashboard',
+  '/orders': 'orders',
+  '/products': 'products',
+  '/customers': 'customers',
+  '/inventory': 'inventory',
+  '/warehouse': 'warehouse',
+  '/logistics': 'logistics',
+  '/returns': 'returns',
+  '/finance': 'finance',
+  '/zeron': 'zeron',
+  '/reports': 'reports',
+  '/users': 'users',
+  '/settings': 'settings',
+  '/vendors': 'vendors',
+  '/marketplace': 'marketplace',
+  '/b2b': 'b2b',
+  '/engagement': 'engagement',
+  '/tickets': 'tickets',
+  '/flows': 'flows',
+  '/workflows': 'workflows',
+  '/promotions': 'promotions',
+  '/pos': 'pos',
+  '/warranty': 'warranty',
+  '/fast-commerce': 'fastCommerce',
+  '/erp': 'erp',
+  '/rto': 'rto',
+};
+
+const VIEW_PATH_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries(PATH_VIEW_MAP).map(([k, v]) => [v, k])
+);
+
+function getViewFromPath(pathname: string): string {
+  const base = `/${pathname.slice(1).split('/')[0]}`;
+  return PATH_VIEW_MAP[pathname] ?? PATH_VIEW_MAP[base] ?? 'dashboard';
+}
 
 const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Real-time operations overview' },
@@ -67,6 +113,7 @@ const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   warranty: { title: 'Warranty', subtitle: 'Product warranties and claims' },
   fastCommerce: { title: 'Fast Commerce', subtitle: 'Quick commerce and delivery slots' },
   erp: { title: 'ERP Integration', subtitle: 'Sync logs and field mappings' },
+  rto: { title: 'RTO Management', subtitle: 'Return-To-Origin tracking and lifecycle' },
 };
 
 const viewComponents: Record<string, React.ComponentType<any>> = {
@@ -95,17 +142,23 @@ const viewComponents: Record<string, React.ComponentType<any>> = {
   warranty: LazyWarranty,
   fastCommerce: LazyFastCommerce,
   erp: LazyERP,
+  rto: LazyRTO,
 };
 
 function AppShellContent() {
   const { user, loading } = useAuth();
-  const [currentView, setCurrentView] = useState('dashboard');
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const [currentView, setCurrentView] = useState(() => getViewFromPath(location.pathname));
   const [searchQuery, setSearchQuery] = useState('');
   const [viewError, setViewError] = useState<Error | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(() => loadRailCollapsed());
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showLegacyWizard, setShowLegacyWizard] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
+  const [activeTour, setActiveTour] = useState<TourDefinition | null>(null);
+  const [showUserGuide, setShowUserGuide] = useState(false);
   const { canView } = usePermission();
 
   const toggleRail = () => {
@@ -116,17 +169,40 @@ function AppShellContent() {
     });
   };
 
+  // Sync view state when the browser URL changes (back/forward navigation)
+  useEffect(() => {
+    setCurrentView(getViewFromPath(location.pathname));
+    setViewError(null);
+  }, [location.pathname]);
+
+  const navigateTo = useCallback((view: string, search?: string) => {
+    const path = VIEW_PATH_MAP[view] ?? `/${view}`;
+    routerNavigate(path);
+    setCurrentView(view);
+    setViewError(null);
+    if (search) setSearchQuery(search);
+  }, [routerNavigate]);
+
   useEffect(() => {
     const handleNavigate = (e: CustomEvent<{ view: string; search?: string }>) => {
-      const { view, search } = e.detail;
-      setCurrentView(view);
-      setViewError(null);
-      if (search) {
-        setSearchQuery(search);
-      }
+      navigateTo(e.detail.view, e.detail.search);
     };
     window.addEventListener('navigate', handleNavigate as EventListener);
     return () => window.removeEventListener('navigate', handleNavigate as EventListener);
+  }, [navigateTo]);
+
+  useEffect(() => {
+    const handler = () => setShowDemo(true);
+    window.addEventListener('launch-demo-tour', handler);
+    return () => window.removeEventListener('launch-demo-tour', handler);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey) setShowUserGuide(v => !v);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
   }, []);
 
   useEffect(() => {
@@ -185,9 +261,11 @@ function AppShellContent() {
     <div className={`nx-shell ${railCollapsed ? 'with-rail-collapsed' : 'with-rail'}`}>
       <Sidebar
         currentView={currentView}
-        onNavigate={(view) => { setCurrentView(view); setSidebarOpen(false); }}
+        onNavigate={(view) => { navigateTo(view); setSidebarOpen(false); }}
         isOpen={sidebarOpen}
         onOverlayClick={() => setSidebarOpen(false)}
+        onToggleDemo={() => setShowUserGuide(g => !g)}
+        demoOpen={showUserGuide}
       />
       <div className="nx-main">
         <TopBar title={pageInfo.title} subtitle={pageInfo.subtitle} onMenuClick={() => setSidebarOpen(true)} />
@@ -204,7 +282,7 @@ function AppShellContent() {
               <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: 20 }}>
                 Your role does not have access to this module.
               </div>
-              <button className="nx-btn nx-btn-primary" onClick={() => setCurrentView('dashboard')}>
+              <button className="nx-btn nx-btn-primary" onClick={() => navigateTo('dashboard')}>
                 Back to Dashboard
               </button>
             </div>
@@ -226,6 +304,38 @@ function AppShellContent() {
         collapsed={railCollapsed}
         onToggle={toggleRail}
       />
+      {showDemo && (
+        <DemoWizard
+          onClose={() => setShowDemo(false)}
+          onNavigate={(view) => navigateTo(view)}
+          onStartTour={(moduleId) => {
+            setShowDemo(false);
+            const tour = getTourByModule(moduleId);
+            if (tour) {
+              navigateTo(moduleId);
+              setTimeout(() => setActiveTour(tour), 400);
+            }
+          }}
+        />
+      )}
+      {showUserGuide && (
+        <UserGuide
+          onClose={() => setShowUserGuide(false)}
+          onStartTour={(tour) => {
+            setShowUserGuide(false);
+            if (tour.module) navigateTo(tour.module);
+            setTimeout(() => setActiveTour(tour), 400);
+          }}
+          currentView={currentView}
+        />
+      )}
+      {activeTour && (
+        <TourEngine
+          tour={activeTour}
+          onClose={() => setActiveTour(null)}
+          onNavigate={(view) => navigateTo(view)}
+        />
+      )}
       {showOnboarding && (
         showLegacyWizard
           ? <OnboardingWizard onComplete={() => setShowOnboarding(false)} />

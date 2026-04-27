@@ -33,7 +33,7 @@ class PickTaskSerializer(serializers.ModelSerializer):
             'id', 'tenant', 'order_id', 'operator', 'bin_locations_json',
             'status', 'started_at', 'completed_at',
             # Phase 6 fields
-            'wave_id', 'task_type', 'pick_priority', 'packing_station',
+            'wave', 'task_type', 'pick_priority', 'packing_station',
             'pick_list', 'items_picked', 'total_items', 'short_picks',
             'scan_errors', 'weight_actual_g', 'weight_expected_g',
             'weight_check_passed', 'label_printed',

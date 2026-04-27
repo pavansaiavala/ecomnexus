@@ -43,7 +43,7 @@ export default function VersionPinIndicator({
           gap: '6px',
           padding: '4px 10px',
           background: isPinned 
-            ? 'rgba(124,58,237,0.1)' 
+            ? 'rgba(200,64,10,0.1)' 
             : 'var(--cream2)',
           border: `1px solid ${isPinned ? 'var(--purple)' : 'var(--cream3)'}`,
           borderRadius: '6px',
@@ -73,7 +73,7 @@ export default function VersionPinIndicator({
             right: 0,
             marginTop: '8px',
             width: '360px',
-            background: '#fff',
+            background: 'var(--bg)',
             borderRadius: '12px',
             boxShadow: '0 16px 48px rgba(0,0,0,0.15)',
             border: '1px solid var(--card-border)',
@@ -128,7 +128,7 @@ export default function VersionPinIndicator({
                         padding: '14px 20px',
                         borderBottom: '1px solid var(--card-border)',
                         cursor: 'pointer',
-                        background: isSelected ? 'rgba(124,58,237,0.05)' : 'transparent'
+                        background: isSelected ? 'rgba(200,64,10,0.05)' : 'transparent'
                       }}
                     >
                       <div style={{
@@ -172,7 +172,7 @@ export default function VersionPinIndicator({
                           )}
                         </div>
                         <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                          {new Date(version.created_at).toLocaleDateString()}
+                          {new Date(version.created_at).toLocaleDateString('en-IN')}
                         </span>
                       </div>
                       <p style={{ 
@@ -212,7 +212,7 @@ export default function VersionPinIndicator({
                   style={{
                     flex: 1,
                     padding: '10px',
-                    background: '#fff',
+                    background: 'var(--bg)',
                     border: '1px solid var(--card-border)',
                     borderRadius: '8px',
                     fontSize: '12px',
@@ -258,7 +258,7 @@ export default function VersionPinIndicator({
                 onClick={() => setShowHistory(false)}
                 style={{
                   padding: '10px 16px',
-                  background: '#fff',
+                  background: 'var(--bg)',
                   border: '1px solid var(--card-border)',
                   borderRadius: '8px',
                   fontSize: '12px',
@@ -291,7 +291,7 @@ export function CompactVersionPin({ version, isPinned, flowName }: CompactVersio
         alignItems: 'center',
         gap: '4px',
         padding: '2px 8px',
-        background: isPinned ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
+        background: isPinned ? 'rgba(200,64,10,0.1)' : 'var(--cream2)',
         borderRadius: '4px',
         fontSize: '10px',
         fontFamily: 'var(--mono)',

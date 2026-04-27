@@ -73,7 +73,7 @@ const CarrierConfigModal = ({ carrier, onClose }: { carrier: any; onClose: () =>
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '460px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '460px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <div>
             <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Configure API — {carrier.name}</h3>
@@ -144,7 +144,7 @@ const CarrierConfigModal = ({ carrier, onClose }: { carrier: any; onClose: () =>
               }}
             >
               <span style={{
-                position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+                position: 'absolute', top: '3px', width: '18px', height: '18px', borderRadius: '50%', background: 'var(--bg)',
                 left: form.sandbox_mode ? '23px' : '3px', transition: 'left 0.2s',
               }} />
             </button>

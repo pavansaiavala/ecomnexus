@@ -3,7 +3,7 @@ Channel integration data model.
 
 Schema:
   - ChannelConnection: per (tenant, channel) credentials + config
-  - ChannelSKUMapping: bidirectional map between channel SKU and Nexus variant
+  - ChannelAdapterSkuMapping: connection-scoped channel SKU ↔ Nexus variant (adapter layer)
   - ChannelWebhookLog: every inbound webhook for audit + idempotency
   - ChannelPushLog: every outbound push (inventory, price, fulfillment)
 """
@@ -22,8 +22,10 @@ CHANNEL_CODES = [
     ('FLIPKART', 'Flipkart'),
     ('MEESHO', 'Meesho'),
     ('MYNTRA', 'Myntra'),
+    ('NYKAA', 'Nykaa'),
     ('JIOMART', 'JioMart'),
     ('SNAPDEAL', 'SnapDeal'),
+    ('ONDC', 'ONDC'),
     ('WIX', 'Wix'),
     ('WEBFLOW', 'Webflow'),
 ]
@@ -77,8 +79,11 @@ class ChannelConnection(NexusBaseModel):
         return f"{self.channel_code}:{self.connection_name}"
 
 
-class ChannelSKUMapping(NexusBaseModel):
-    """Bidirectional map from channel SKU to Nexus variant."""
+class ChannelAdapterSkuMapping(NexusBaseModel):
+    """Connection-scoped channel SKU ↔ Nexus variant (adapter layer).
+
+    Distinct from nexus_marketplace.ChannelSkuMapping which is product-FK-based (catalog layer).
+    """
 
     # Override tenant FK to avoid reverse-accessor clash with nexus_marketplace.ChannelSkuMapping
     tenant = models.ForeignKey(
@@ -108,6 +113,10 @@ class ChannelSKUMapping(NexusBaseModel):
 
     def __str__(self):
         return f"{self.connection} {self.channel_sku} → {self.nexus_variant_id}"
+
+
+# Backwards-compat alias so any code still importing ChannelSKUMapping doesn't break immediately
+ChannelSKUMapping = ChannelAdapterSkuMapping
 
 
 class ChannelWebhookLog(NexusBaseModel):

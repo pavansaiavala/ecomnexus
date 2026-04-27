@@ -1,11 +1,13 @@
+from rest_framework import serializers as drf_serializers
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove
+from apps.nexus_core.permissions import IsNexusAuthenticated, IsWarehouseOperatorOrAbove
 
 from .models import (
     ChannelInventoryRule,
+    DemandForecast,
     InventoryTransaction,
     PlatformInventory,
     PlatformThreshold,
@@ -37,7 +39,7 @@ class StockBucketViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'by_product'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return StockBucket.objects.filter(tenant=self.request.nexus_tenant)
@@ -61,7 +63,7 @@ class PlatformInventoryViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return PlatformInventory.objects.filter(tenant=self.request.nexus_tenant)
@@ -78,7 +80,7 @@ class InventoryTransactionViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'list':
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return InventoryTransaction.objects.filter(tenant=self.request.nexus_tenant)
@@ -96,7 +98,7 @@ class TransferOrderViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return TransferOrder.objects.filter(tenant=self.request.nexus_tenant)
@@ -112,7 +114,7 @@ class PlatformThresholdViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return PlatformThreshold.objects.filter(tenant=self.request.nexus_tenant)
@@ -165,7 +167,7 @@ class StockLedgerViewSet(viewsets.ReadOnlyModelViewSet):
 
 class StockAdjustmentView(viewsets.GenericViewSet):
     serializer_class = StockAdjustmentSerializer
-    permission_classes = [IsOpsManagerOrAbove]
+    permission_classes = [IsWarehouseOperatorOrAbove]
 
     def create(self, request):
         from .services.stock_service import StockService, StockError
@@ -213,7 +215,7 @@ class ReorderRuleViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return ReorderRule.objects.filter(
@@ -240,7 +242,7 @@ class ChannelInventoryRuleViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsWarehouseOperatorOrAbove()]
 
     def get_queryset(self):
         return ChannelInventoryRule.objects.filter(
@@ -252,3 +254,55 @@ class ChannelInventoryRuleViewSet(viewsets.ModelViewSet):
             tenant=self.request.nexus_tenant,
             created_by=self.request.user,
         )
+
+
+class _DemandForecastSerializer(drf_serializers.ModelSerializer):
+    class Meta:
+        model = DemandForecast
+        fields = [
+            'id', 'variant_id', 'sku', 'period_type', 'period_start',
+            'predicted_qty', 'lower_bound', 'upper_bound', 'confidence',
+            'model_used', 'reorder_suggested', 'reorder_qty',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = fields
+
+
+class DemandForecastViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = _DemandForecastSerializer
+    permission_classes = [IsNexusAuthenticated]
+
+    def get_queryset(self):
+        qs = DemandForecast.objects.filter(
+            tenant=self.request.nexus_tenant,
+            is_deleted=False,
+        ).order_by('-period_start')
+
+        reorder_param = self.request.query_params.get('reorder_suggested')
+        if reorder_param is not None:
+            qs = qs.filter(reorder_suggested=reorder_param.lower() == 'true')
+
+        sku_param = self.request.query_params.get('sku')
+        if sku_param:
+            qs = qs.filter(sku__icontains=sku_param)
+
+        return qs
+
+    @action(detail=False, methods=['get'], url_path='reorder-report')
+    def reorder_report(self, request):
+        """Return SKUs where reorder is suggested for the current week, ordered by reorder_qty desc."""
+        from django.utils import timezone
+
+        today = timezone.now().date()
+        week_start = today - timezone.timedelta(days=today.weekday())
+
+        qs = DemandForecast.objects.filter(
+            tenant=request.nexus_tenant,
+            reorder_suggested=True,
+            period_start=week_start,
+            period_type='WEEK',
+            is_deleted=False,
+        ).order_by('-reorder_qty')
+
+        serializer = self.get_serializer(qs, many=True)
+        return Response(serializer.data)

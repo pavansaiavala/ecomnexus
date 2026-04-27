@@ -62,9 +62,9 @@ const TIER_CONFIG = {
     multiplier: 1.5,
     label: 'Gold'
   },
-  PLATINUM: { 
-    color: '#8b5cf6', 
-    bgColor: 'rgba(139,92,246,0.1)',
+  PLATINUM: {
+    color: '#64748b',
+    bgColor: 'rgba(100,116,139,0.1)',
     icon: Crown,
     multiplier: 2.0,
     label: 'Platinum'
@@ -82,7 +82,7 @@ function Modal({ title, onClose, children, width = '440px' }: {
 }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -218,7 +218,7 @@ const LoyaltyTab = () => {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px', fontSize: '12px' }}>
-              <div style={{ padding: '8px', background: 'rgba(124,58,237,0.06)', borderRadius: '6px' }}>
+              <div style={{ padding: '8px', background: 'rgba(200,64,10,0.06)', borderRadius: '6px' }}>
                 <div style={{ color: 'var(--text-muted)', marginBottom: '2px' }}>Earn Rate</div>
                 <div style={{ fontWeight: 700, color: 'var(--purple)' }}>{prog.points_per_currency || prog.earn_rate || '—'} pts/₹100</div>
               </div>
@@ -583,7 +583,7 @@ const CampaignsTab = () => {
     EMAIL: { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
     SMS: { bg: 'rgba(20,184,166,0.1)', color: '#14b8a6' },
     WHATSAPP: { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
-    PUSH: { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+    PUSH: { bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' },
   };
 
   const rate = (n: number, d: number) => d > 0 ? `${((n / d) * 100).toFixed(1)}%` : '—';
@@ -613,7 +613,7 @@ const CampaignsTab = () => {
               const isExpanded = expandedId === c.id;
               return (
                 <>
-                  <tr key={c.id} style={{ background: isExpanded ? 'rgba(124,58,237,0.02)' : undefined }}>
+                  <tr key={c.id} style={{ background: isExpanded ? 'rgba(200,64,10,0.02)' : undefined }}>
                     <td style={{ ...td, width: '36px', paddingRight: 0 }}>
                       <button
                         onClick={() => setExpandedId(isExpanded ? null : c.id)}
@@ -786,7 +786,7 @@ const AutomationTab = () => {
                   <label style={{ position: 'relative', display: 'inline-block', width: '36px', height: '20px', cursor: 'pointer' }}>
                     <input type="checkbox" checked={flow.is_active} onChange={() => handleToggle(flow.id, flow.is_active)} style={{ opacity: 0, width: 0, height: 0, position: 'absolute' }} />
                     <span style={{ position: 'absolute', inset: 0, borderRadius: '10px', transition: 'background 0.2s', background: flow.is_active ? 'var(--green)' : 'var(--cream3, #d1d5db)' }}>
-                      <span style={{ position: 'absolute', top: '2px', left: flow.is_active ? '18px' : '2px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.2s' }} />
+                      <span style={{ position: 'absolute', top: '2px', left: flow.is_active ? '18px' : '2px', width: '16px', height: '16px', borderRadius: '50%', background: 'var(--bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.2)', transition: 'left 0.2s' }} />
                     </span>
                   </label>
                 </td>
@@ -813,7 +813,7 @@ const AutomationTab = () => {
                     style={{
                       display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
                       padding: '10px 12px', borderRadius: '8px', border: `2px solid ${createForm.trigger === opt.value ? 'var(--purple)' : 'var(--card-border)'}`,
-                      background: createForm.trigger === opt.value ? 'rgba(124,58,237,0.05)' : 'var(--card-bg)',
+                      background: createForm.trigger === opt.value ? 'rgba(200,64,10,0.05)' : 'var(--card-bg)',
                       cursor: 'pointer', textAlign: 'left',
                     }}
                   >
@@ -1151,7 +1151,7 @@ function TemplateFormModal({
             </button>
             {showPreview && (
               <div
-                style={{ marginTop: '10px', padding: '14px', border: '1px solid var(--card-border)', borderRadius: '8px', background: '#fff', fontSize: '13px', lineHeight: 1.6, maxHeight: '200px', overflowY: 'auto' }}
+                style={{ marginTop: '10px', padding: '14px', border: '1px solid var(--card-border)', borderRadius: '8px', background: 'var(--bg)', fontSize: '13px', lineHeight: 1.6, maxHeight: '200px', overflowY: 'auto' }}
                 dangerouslySetInnerHTML={{ __html: form.body }}
               />
             )}
@@ -1211,7 +1211,7 @@ const TemplatesTab = () => {
   const channelStyle: Record<string, { bg: string; color: string }> = {
     EMAIL: { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
     SMS:   { bg: 'rgba(20,184,166,0.1)', color: '#14b8a6' },
-    PUSH:  { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+    PUSH:  { bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' },
   };
 
   return (

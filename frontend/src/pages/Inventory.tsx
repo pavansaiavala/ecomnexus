@@ -98,7 +98,7 @@ function AdjustmentModal({ onClose, onDone, initialSku, initialWarehouseId }: { 
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: 24, width: 440, boxShadow: 'var(--shadow-lg)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: 24, width: 440, boxShadow: 'var(--shadow-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700 }}>Stock Adjustment</h3>
           <button onClick={onClose} className="icon-btn"><X size={14} /></button>
@@ -193,7 +193,7 @@ function TransferModal({ onClose, onDone }: { onClose: () => void; onDone: () =>
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: 24, width: 480, boxShadow: 'var(--shadow-lg)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: 24, width: 480, boxShadow: 'var(--shadow-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700 }}>Create Transfer Order</h3>
           <button onClick={onClose} className="icon-btn"><X size={14} /></button>
@@ -279,7 +279,7 @@ function ReorderRuleModal({ onClose, onDone }: { onClose: () => void; onDone: ()
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: 24, width: 440, boxShadow: 'var(--shadow-lg)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: 24, width: 440, boxShadow: 'var(--shadow-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700 }}>Create Reorder Rule</h3>
           <button onClick={onClose} className="icon-btn"><X size={14} /></button>

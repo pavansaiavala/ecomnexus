@@ -19,7 +19,7 @@ interface OrderDetailPanelProps {
 const CHANNEL_COLORS: Record<string, { bg: string; color: string }> = {
   AMAZON:   { bg: 'rgba(245,158,11,0.12)',  color: 'var(--amber)' },
   SHOPIFY:  { bg: 'rgba(34,197,94,0.12)',   color: 'var(--green)' },
-  FLIPKART: { bg: 'rgba(124,58,237,0.12)',  color: 'var(--purple)' },
+  FLIPKART: { bg: 'rgba(20,184,166,0.12)',  color: 'var(--teal)' },
   WEBSITE:  { bg: 'rgba(59,130,246,0.12)',  color: 'var(--blue)' },
   MANUAL:   { bg: 'rgba(148,163,184,0.15)', color: 'var(--text-muted)' },
 };
@@ -29,12 +29,12 @@ const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   PENDING:          { bg: 'rgba(245,158,11,0.1)',  color: 'var(--amber)' },
   PENDING_PAYMENT:  { bg: 'rgba(245,158,11,0.1)',  color: 'var(--amber)' },
   CONFIRMED:        { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
-  PROCESSING:       { bg: 'rgba(124,58,237,0.1)',  color: 'var(--purple)' },
+  PROCESSING:       { bg: 'rgba(200,64,10,0.08)',  color: 'var(--purple)' },
   PACKED:           { bg: 'rgba(20,184,166,0.1)',  color: 'var(--teal)' },
   READY_FOR_PICKUP: { bg: 'rgba(20,184,166,0.1)',  color: 'var(--teal)' },
   IN_LOGISTICS:     { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
   SHIPPED:          { bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
-  OUT_FOR_DELIVERY: { bg: 'rgba(139,92,246,0.1)',  color: 'var(--purple)' },
+  OUT_FOR_DELIVERY: { bg: 'rgba(200,64,10,0.08)',  color: 'var(--purple)' },
   DELIVERED:        { bg: 'rgba(34,197,94,0.1)',   color: 'var(--green)' },
   CANCELLED:        { bg: 'rgba(239,68,68,0.1)',   color: 'var(--red)' },
   RTO_INITIATED:    { bg: 'rgba(239,68,68,0.1)',   color: 'var(--red)' },
@@ -111,13 +111,13 @@ function AIRiskPanel({ order, onUpdate }: { order: Order; onUpdate: (o: Order) =
   return (
     <div style={{
       padding: '14px',
-      background: 'linear-gradient(135deg, rgba(139,92,246,0.04), rgba(109,40,217,0.04))',
-      border: '1px solid rgba(139,92,246,0.18)',
+      background: 'linear-gradient(135deg, rgba(99,102,241,0.04), rgba(99,102,241,0.06))',
+      border: '1px solid rgba(99,102,241,0.18)',
       borderRadius: '10px',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
         <span style={{ fontSize: '14px' }}>✨</span>
-        <span style={{ fontSize: '12px', fontWeight: 700, color: '#6d28d9' }}>Zeron Risk Analysis</span>
+        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ai, #6366F1)' }}>Zeron Risk Analysis</span>
         {isReviewed && (
           <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '10px', background: 'rgba(34,197,94,0.1)', color: '#15803d', fontWeight: 700 }}>
             REVIEWED
@@ -134,7 +134,7 @@ function AIRiskPanel({ order, onUpdate }: { order: Order; onUpdate: (o: Order) =
       </div>
 
       {riskReason && (
-        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '10px', padding: '8px 10px', background: '#fff', borderRadius: '6px', border: '1px solid var(--cream3)' }}>
+        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '6px', border: '1px solid var(--cream3)' }}>
           {riskReason}
         </div>
       )}
@@ -154,7 +154,7 @@ function AIRiskPanel({ order, onUpdate }: { order: Order; onUpdate: (o: Order) =
           onClick={handleMarkReviewed}
           disabled={markingReviewed}
           style={{
-            padding: '7px 14px', background: '#6d28d9', color: '#fff',
+            padding: '7px 14px', background: 'var(--ai, #6366F1)', color: '#fff',
             border: 'none', borderRadius: '7px', fontSize: '12px', fontWeight: 600,
             cursor: markingReviewed ? 'not-allowed' : 'pointer',
             opacity: markingReviewed ? 0.7 : 1,
@@ -348,9 +348,9 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
       />
 
       {/* Panel */}
-      <div style={{
+      <div role="dialog" aria-modal={true} style={{
         position: 'fixed', top: 0, right: 0, width: '520px', height: '100vh',
-        background: '#fff', zIndex: 9001, display: 'flex', flexDirection: 'column',
+        background: 'var(--bg)', zIndex: 9001, display: 'flex', flexDirection: 'column',
         boxShadow: '-4px 0 32px rgba(0,0,0,0.12)',
         animation: 'slide-in-right 0.25s ease-out',
       }}>
@@ -496,7 +496,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                   onClick={() => setShowReassign(true)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '6px',
-                    padding: '8px 14px', background: '#fff',
+                    padding: '8px 14px', background: 'var(--bg)',
                     border: '1px solid var(--cream3)', borderRadius: '7px',
                     fontSize: '12px', fontWeight: 600, cursor: 'pointer',
                     color: 'var(--text-secondary)',
@@ -526,7 +526,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: '7px',
                       border: '1px solid var(--cream3)', fontSize: '13px',
-                      background: '#fff', marginBottom: '10px', boxSizing: 'border-box',
+                      background: 'var(--bg)', marginBottom: '10px', boxSizing: 'border-box',
                     }}
                   >
                     <option value="">— Select a published flow —</option>
@@ -554,7 +554,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                     <button
                       onClick={() => { setShowReassign(false); setSelectedNewFlow(''); }}
                       style={{
-                        flex: 1, padding: '9px', background: '#fff',
+                        flex: 1, padding: '9px', background: 'var(--bg)',
                         border: '1px solid var(--cream3)', borderRadius: '7px',
                         fontWeight: 600, fontSize: '12px', cursor: 'pointer',
                       }}
@@ -795,7 +795,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
               onChange={e => handlePriorityChange(e.target.value)}
               style={{ 
                 padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--cream3)', 
-                fontSize: '12px', fontWeight: 600, background: '#fff', cursor: 'pointer',
+                fontSize: '12px', fontWeight: 600, background: 'var(--bg)', cursor: 'pointer',
                 color: PRIORITY_COLORS[currentPriority]?.color || 'inherit'
               }}
             >
@@ -930,7 +930,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                     style={{
                       width: '100%', padding: '10px 12px', borderRadius: '7px',
                       border: '1px solid rgba(239,68,68,0.25)', fontSize: '13px',
-                      background: '#fff', marginBottom: '12px', boxSizing: 'border-box',
+                      background: 'var(--bg)', marginBottom: '12px', boxSizing: 'border-box',
                     }}
                   >
                     <option value="">— Select a reason —</option>
@@ -953,7 +953,7 @@ export default function OrderDetailPanel({ order, onClose, onUpdate }: OrderDeta
                     <button
                       onClick={() => { setShowCancel(false); setCancelReason(''); }}
                       style={{
-                        flex: 1, padding: '10px', background: '#fff',
+                        flex: 1, padding: '10px', background: 'var(--bg)',
                         border: '1px solid var(--cream3)', borderRadius: '7px',
                         fontWeight: 600, fontSize: '13px', cursor: 'pointer',
                       }}

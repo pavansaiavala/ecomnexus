@@ -29,6 +29,12 @@ def on_order_confirmed(self, order_id: str, tenant_id: str):
     6. Publish to event bus for workflow rules
     """
     try:
+        from django.core.cache import cache
+        lock_key = f'task:order_confirmed:{order_id}'
+        if not cache.add(lock_key, 1, timeout=3600):
+            logger.info(f"Order {order_id}: on_order_confirmed already processed, skipping duplicate")
+            return
+
         order = Order.objects.get(id=order_id, tenant_id=tenant_id)
 
         # 1. Confirm inventory reservation
@@ -233,6 +239,12 @@ def on_order_packed(self, order_id: str, tenant_id: str):
     2. Log packed timestamp
     """
     try:
+        from django.core.cache import cache
+        lock_key = f'task:order_packed:{order_id}'
+        if not cache.add(lock_key, 1, timeout=3600):
+            logger.info(f"Order {order_id}: on_order_packed already processed, skipping duplicate")
+            return
+
         order = Order.objects.get(id=order_id, tenant_id=tenant_id)
 
         from apps.nexus_orders.services.inventory_service import InventoryService
@@ -628,44 +640,45 @@ def create_order_audit_log(self, order_id: str, tenant_id: str, from_status: str
 def auto_cancel_unpaid_orders():
     """
     Celery Beat periodic task — runs every 30 minutes.
-    Finds PENDING_PAYMENT orders older than TenantSettings 
-    'order_auto_cancel_minutes' (default: 30 minutes for prepaid, 
-    0 for COD meaning never auto-cancel).
-    Cancels each with reason=AUTO_CANCEL_TIMEOUT.
+    Iterates active tenants explicitly to ensure correct tenant scoping
+    and respects per-tenant 'order_auto_cancel_minutes' setting.
     """
-    from apps.nexus_core.models import TenantSettings
+    from django.db import connection
+    from apps.nexus_core.models import Tenant, TenantSettings
+    from apps.nexus_core.managers import set_current_tenant
 
     logger.info("Running auto_cancel_unpaid_orders task")
 
-    cutoff = timezone.now() - timedelta(minutes=30)
-
-    # Find pending payment orders older than 30 minutes
-    orders = Order.objects.filter(
-        status=OrderStatus.PENDING_PAYMENT,
-        created_at__lt=cutoff,
-        is_cod=False,  # Never auto-cancel COD
-    )
-
     cancelled_count = 0
-    for order in orders:
-        # Check tenant-specific auto-cancel setting
-        auto_cancel_minutes = int(TenantSettings.get(
-            order.tenant, 'order_auto_cancel_minutes', 30
-        ))
+    for tenant in Tenant.objects.filter(is_active=True):
+        try:
+            set_current_tenant(tenant)
+            auto_cancel_minutes = int(TenantSettings.get(
+                tenant, 'order_auto_cancel_minutes', 30
+            ))
+            if auto_cancel_minutes <= 0:
+                continue
 
-        if auto_cancel_minutes > 0:
-            order_cutoff = timezone.now() - timedelta(minutes=auto_cancel_minutes)
-            if order.created_at < order_cutoff:
+            cutoff = timezone.now() - timedelta(minutes=auto_cancel_minutes)
+            tenant_orders = Order.objects.filter(
+                tenant=tenant,
+                status=OrderStatus.PENDING_PAYMENT,
+                created_at__lt=cutoff,
+                is_cod=False,
+            )
+            for order in tenant_orders:
                 order.cancellation_reason = CancellationReason.AUTO_CANCEL_TIMEOUT
                 order.save(update_fields=['cancellation_reason'])
                 order.transition_to(
                     OrderStatus.CANCELLED,
-                    automation_trigger='celery_beat_auto_cancel'
+                    automation_trigger='celery_beat_auto_cancel',
                 )
                 cancelled_count += 1
-                logger.info(f"Order {order.id}: Auto-cancelled due to timeout")
+                logger.info("Order %s (tenant %s): Auto-cancelled due to timeout", order.id, tenant.schema_name)
+        except Exception:
+            logger.exception("auto_cancel_unpaid_orders failed for tenant %s", tenant.schema_name)
 
-    logger.info(f"auto_cancel_unpaid_orders: Cancelled {cancelled_count} orders")
+    logger.info("auto_cancel_unpaid_orders: Cancelled %d orders", cancelled_count)
     return cancelled_count
 
 

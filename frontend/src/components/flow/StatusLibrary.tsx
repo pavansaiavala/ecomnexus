@@ -14,7 +14,7 @@ export default function StatusLibrary() {
 
   return (
     <div style={{
-      width: '220px', background: '#fff',
+      width: '220px', background: 'var(--bg)',
       borderRight: '1px solid var(--cream3)',
       padding: '20px 16px',
       overflow: 'auto',

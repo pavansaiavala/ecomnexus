@@ -5,6 +5,7 @@ from .views import (
     ChannelSkuMappingViewSet,
     MarketplaceOrderViewSet,
     MarketplacePnLViewSet,
+    MarketplaceSyncViewSet,
     PlatformFeeViewSet,
 )
 
@@ -14,5 +15,6 @@ router.register('platform-fees', PlatformFeeViewSet, basename='platform-fee')
 router.register('pnl', MarketplacePnLViewSet, basename='marketplace-pnl')
 router.register('sku-mappings', ChannelSkuMappingViewSet, basename='channel-sku-mapping')
 router.register('health', ChannelHealthViewSet, basename='channel-health')
+router.register('sync', MarketplaceSyncViewSet, basename='marketplace-sync')
 
 urlpatterns = router.urls

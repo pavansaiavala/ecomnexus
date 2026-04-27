@@ -8,11 +8,13 @@ from apps.nexus_orders.views import (
     WooCommerceWebhookView,
     ShopifyWebhookView,
     CancellationPolicyViewSet,
+    RTORecordViewSet,
 )
 
 router = DefaultRouter()
 router.register('', OrderViewSet, basename='order')
 router.register('cancellation-policies', CancellationPolicyViewSet, basename='cancellation-policy')
+router.register('rto', RTORecordViewSet, basename='rto')
 
 urlpatterns = [
     path('', include(router.urls)),

@@ -144,7 +144,7 @@ export default function ReportRunPanel({
       <div style={{
         position: 'fixed', top: '0', right: '0', bottom: '0',
         width: '680px', maxWidth: '100vw',
-        background: '#fff', zIndex: 60,
+        background: 'var(--bg)', zIndex: 60,
         display: 'flex', flexDirection: 'column',
         boxShadow: '-8px 0 40px rgba(0,0,0,0.2)',
       }}>
@@ -185,7 +185,7 @@ export default function ReportRunPanel({
               }}
             >{isRunning ? 'Running...' : (status === 'IDLE' ? '▶ Run Report' : '↺ Re-Run')}</button>
             <button onClick={onClose} style={{
-              padding: '8px 14px', background: '#fff', border: '1px solid var(--cream3)',
+              padding: '8px 14px', background: 'var(--bg)', border: '1px solid var(--cream3)',
               borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
             }}>Close</button>
           </div>

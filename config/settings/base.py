@@ -11,7 +11,7 @@ from decouple import config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-change-me-in-production')
+SECRET_KEY = config('SECRET_KEY')  # Raises ImproperlyConfigured if not set — intentional
 
 DEBUG = config('DEBUG', default=False, cast=bool)
 
@@ -36,6 +36,7 @@ TENANT_DOMAIN_MODEL = 'nexus_core.Domain'
 
 SHARED_APPS = [
     'django_tenants',
+    'django_prometheus',
     'django.contrib.contenttypes',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -44,6 +45,7 @@ SHARED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'csp',
     'drf_spectacular',
@@ -76,6 +78,8 @@ SHARED_APPS = [
     'apps.nexus_channels',
     'apps.nexus_bridges',
     'apps.nexus_onboarding',
+    'apps.nexus_import',
+    'apps.nexus_integrations',
     'django_celery_beat',
 ]
 
@@ -107,6 +111,8 @@ TENANT_APPS = [
     'apps.nexus_promotions',
     'apps.nexus_channels',
     'apps.nexus_bridges',
+    'apps.nexus_import',
+    'apps.nexus_integrations',
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -114,6 +120,7 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 ]
 
 MIDDLEWARE = [
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'django_tenants.middleware.main.TenantMainMiddleware',
     'apps.nexus_core.middleware.NexusTenantMiddleware',
     'apps.nexus_core.middleware.XSSQueryStringMiddleware',
@@ -133,6 +140,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -169,6 +177,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # --- REST Framework ---
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        'apps.nexus_core.cookie_jwt_authentication.CookieJWTAuthentication',
         'rest_framework_simplejwt.authentication.JWTAuthentication',
         'apps.nexus_core.api_key_auth.ApiKeyAuthentication',
     ],
@@ -202,8 +211,10 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
     'TOKEN_OBTAIN_SERIALIZER': 'apps.nexus_core.serializers.NexusTokenObtainPairSerializer',
 }
 
@@ -489,11 +500,17 @@ SPECTACULAR_SETTINGS = {
     ],
 }
 
-# --- OpenTelemetry (optional; set NEXUS_OTEL_ENABLED=True to activate) ---
+# ── Observability ─────────────────────────────────────────────────────────────
+PROMETHEUS_EXPORT_MIGRATIONS = False  # don't export migration counts
+
+# OpenTelemetry (optional; set NEXUS_OTEL_ENABLED=True to activate)
 NEXUS_OTEL_ENABLED = config('NEXUS_OTEL_ENABLED', default=False, cast=bool)
-OTEL_SERVICE_NAME = config('OTEL_SERVICE_NAME', default='nexus-oms')
+OTEL_SERVICE_NAME = os.environ.get('OTEL_SERVICE_NAME', config('OTEL_SERVICE_NAME', default='nexus-api'))
 OTEL_EXPORTER = config('OTEL_EXPORTER', default='none')  # otlp | console | none
-OTEL_EXPORTER_OTLP_ENDPOINT = config('OTEL_EXPORTER_OTLP_ENDPOINT', default='http://localhost:4317')
+OTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get(
+    'OTEL_EXPORTER_OTLP_ENDPOINT',
+    config('OTEL_EXPORTER_OTLP_ENDPOINT', default='http://localhost:4317'),
+)
 
 # --- Sentry ---
 sentry_sdk.init(

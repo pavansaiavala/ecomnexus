@@ -21,25 +21,32 @@ const TABS = [
   { value: 'PACKED',        label: 'Ready' },
   { value: 'SHIPPED',       label: 'Shipped' },
   { value: 'DELIVERED',     label: 'Delivered' },
+  { value: 'NDR',           label: 'NDR' },
   { value: 'RTO_INITIATED', label: 'Returns' },
+  { value: 'FRAUD_HOLD',    label: 'Fraud Hold' },
   { value: 'CANCELLED',     label: 'Cancelled' },
 ];
 
 const STATUS_CLASS: Record<string, string> = {
   PENDING_PAYMENT:    'badge-pending',
+  PAYMENT_FAILED:     'badge-cancelled',
   CONFIRMED:          'badge-confirmed',
   PROCESSING:         'badge-processing',
+  PICK_ASSIGNED:      'badge-processing',
+  PICKED:             'badge-processing',
   PACKED:             'badge-shipped',
   READY_FOR_PICKUP:   'badge-shipped',
   SHIPPED:            'badge-shipped',
   IN_LOGISTICS:       'badge-shipped',
   OUT_FOR_DELIVERY:   'badge-pending',
   DELIVERED:          'badge-delivered',
+  NDR:                'badge-pending',
   CANCELLED:          'badge-cancelled',
   RTO_INITIATED:      'badge-cancelled',
   RTO_DELIVERED:      'badge-cancelled',
   UNDER_REVIEW:       'badge-processing',
   ON_HOLD:            'badge-processing',
+  FRAUD_HOLD:         'badge-cancelled',
 };
 
 const CHANNEL_KEY: Record<string, { cls: string; dot: string; label: string }> = {
@@ -303,7 +310,7 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
       {showBulkCancelModal && (
         <>
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 60 }} onClick={() => setShowBulkCancelModal(false)} />
-          <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: '#fff', padding: 24, borderRadius: 12, zIndex: 61, minWidth: 320, maxWidth: 400 }}>
+          <div role="dialog" aria-modal={true} style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--bg)', padding: 24, borderRadius: 12, zIndex: 61, minWidth: 320, maxWidth: 400 }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>Cancel {selectedIds.size} Orders</h3>
             <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)' }}>Please select a reason for cancellation.</p>
             <select value={bulkCancelReason} onChange={e => setBulkCancelReason(e.target.value)}

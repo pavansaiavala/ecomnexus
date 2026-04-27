@@ -94,7 +94,13 @@ class ZeronChatView(APIView):
         if not question:
             return Response({'error': 'question is required'}, status=400)
 
-        from apps.nexus_zeron.services.rate_limiter import check_rate_limit
+        history = [
+            {'role': msg['role'], 'content': msg['content']}
+            for msg in request.data.get('history', [])
+            if isinstance(msg, dict) and msg.get('role') in ('user', 'assistant') and msg.get('content')
+        ]
+
+        from apps.nexus_zeron.services.rate_limiter import check_rate_limit, record_usage
 
         allowed, reason = check_rate_limit(request.nexus_tenant)
         if not allowed:
@@ -105,7 +111,7 @@ class ZeronChatView(APIView):
             tenant=request.nexus_tenant,
             created_by=request.user,
             task_type='zeron_chat',
-            input_json={'question': question},
+            input_json={'question': question, 'history_turns': len(history)},
             provider='OLLAMA',
             model='llama3.1:8b',
             status='RUNNING',
@@ -118,6 +124,7 @@ class ZeronChatView(APIView):
             result = ask_with_context(
                 tenant_id=str(request.nexus_tenant.id),
                 question=question,
+                history=history,
                 collection_types=['orders', 'products', 'tickets'],
                 n_results=5,
             )
@@ -125,8 +132,14 @@ class ZeronChatView(APIView):
             task.status = 'COMPLETED'
             task.save(update_fields=['output_json', 'status', 'updated_at'])
 
+            # Rough token estimate: input (history + question + context) + output
+            answer_text = result.get('answer', '')
+            history_chars = sum(len(m['content']) for m in history)
+            tokens_used = max(1, (len(question) + history_chars + len(answer_text)) // 4)
+            record_usage(request.nexus_tenant, tokens_used)
+
             return Response({
-                'answer': result.get('answer', ''),
+                'answer': answer_text,
                 'sources': result.get('sources', []),
                 'task_id': str(task.id),
             })

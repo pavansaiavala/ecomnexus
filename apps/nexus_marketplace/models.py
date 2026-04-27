@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from apps.nexus_core.models import NexusBaseModel
@@ -187,3 +188,42 @@ class MarketplacePnL(NexusBaseModel):
 
     def __str__(self):
         return f"{self.platform} {self.sku} {self.period_date}: margin {self.true_margin_pct}%"
+
+
+class MarketplaceSyncLog(NexusBaseModel):
+    """Records each product sync run (push or pull) per platform per tenant."""
+
+    DIRECTION_CHOICES = [
+        ('PUSH', 'Push to platform'),
+        ('PULL', 'Pull from platform'),
+        ('BOTH', 'Bidirectional'),
+    ]
+    STATUS_CHOICES = [
+        ('SUCCESS', 'Success'),
+        ('PARTIAL', 'Partial'),
+        ('FAILED', 'Failed'),
+        ('RUNNING', 'Running'),
+    ]
+
+    platform = models.CharField(max_length=30)
+    direction = models.CharField(max_length=10, choices=DIRECTION_CHOICES)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='RUNNING')
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    total_items = models.IntegerField(default=0)
+    success_count = models.IntegerField(default=0)
+    error_count = models.IntegerField(default=0)
+    error_details = models.JSONField(default=list)
+    triggered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+    )
+
+    class Meta:
+        app_label = 'nexus_marketplace'
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f"{self.platform} {self.direction} {self.status} @ {self.started_at}"

@@ -480,8 +480,71 @@ def _notify_customer_refund(refund, payment, tenant):
 @shared_task(bind=True, max_retries=3)
 def process_cashfree_webhook(self, tenant_id: str, event_type: str, payload: dict):
     """Processes a verified Cashfree webhook event."""
-    logger.info("Cashfree webhook: %s for tenant %s", event_type, tenant_id)
-    # Same pattern as Razorpay — dispatch by event_type
+    try:
+        from django.db import models as db_models
+        from apps.nexus_core.models import Tenant
+        from apps.nexus_payments.models import Payment
+
+        tenant = Tenant.objects.get(id=tenant_id)
+        logger.info("Cashfree webhook: %s for tenant %s", event_type, tenant_id)
+
+        if event_type in ('PAYMENT_SUCCESS_WEBHOOK', 'payment.captured'):
+            cf_payment_id = str(
+                payload.get('data', {}).get('payment', {}).get('cf_payment_id', '')
+                or payload.get('cfPaymentId', '')
+            )
+            payment = Payment.objects.all_tenants().filter(
+                tenant=tenant, gateway='CASHFREE', gateway_ref=cf_payment_id,
+            ).first()
+            if payment and payment.status != 'CAPTURED':
+                payment.status = 'CAPTURED'
+                payment.captured_at = timezone.now()
+                payment.webhook_payload = payload
+                payment.save(update_fields=['status', 'captured_at', 'webhook_payload', 'updated_at'])
+
+                from apps.nexus_orders.models import Order
+                order = Order.objects.all_tenants().filter(
+                    tenant=tenant, id=str(payment.order_id),
+                ).first()
+                if order:
+                    order.payment_status = 'PAID'
+                    order.save(update_fields=['payment_status', 'updated_at'])
+                    try:
+                        from apps.nexus_orders.tasks import auto_confirm_paid_order
+                        auto_confirm_paid_order.delay(str(order.id), str(tenant.id))
+                    except Exception:
+                        logger.exception('auto_confirm_paid_order failed for order %s', order.id)
+
+        elif event_type in ('PAYMENT_FAILED_WEBHOOK', 'payment.failed'):
+            cf_payment_id = str(
+                payload.get('data', {}).get('payment', {}).get('cf_payment_id', '')
+                or payload.get('cfPaymentId', '')
+            )
+            payment = Payment.objects.all_tenants().filter(
+                tenant=tenant, gateway='CASHFREE', gateway_ref=cf_payment_id,
+            ).first()
+            if payment:
+                payment.status = 'FAILED'
+                payment.webhook_payload = payload
+                payment.save(update_fields=['status', 'webhook_payload', 'updated_at'])
+
+        elif event_type in ('REFUND_PROCESSED_WEBHOOK', 'refund.processed'):
+            cf_refund_id = str(
+                payload.get('data', {}).get('refund', {}).get('cf_refund_id', '')
+                or payload.get('cfRefundId', '')
+            )
+            from apps.nexus_payments.models import Refund
+            refund = Refund.objects.all_tenants().filter(
+                tenant=tenant, gateway_ref=cf_refund_id,
+            ).first()
+            if refund:
+                refund.status = 'COMPLETED'
+                refund.completed_at = timezone.now()
+                refund.save(update_fields=['status', 'completed_at', 'updated_at'])
+
+    except Exception as exc:
+        logger.exception("Error processing Cashfree webhook: %s", exc)
+        raise self.retry(exc=exc, countdown=60)
 
 
 @shared_task(bind=True, max_retries=3)
@@ -528,6 +591,11 @@ def process_phonepe_webhook(self, tenant_id: str, event: dict):
                     order.payment_status = 'PAID'
                     order.save(update_fields=['payment_status', 'updated_at'])
                     logger.info("PhonePe payment success: order %s", order.order_number)
+                    try:
+                        from apps.nexus_orders.tasks import auto_confirm_paid_order
+                        auto_confirm_paid_order.delay(str(order.id), str(tenant.id))
+                    except Exception:
+                        logger.exception('auto_confirm_paid_order failed for order %s', order.id)
 
         elif code in ('PAYMENT_DECLINED', 'PAYMENT_CANCELLED'):
             logger.info("PhonePe payment failed: %s — code: %s", merchant_txn_id, code)

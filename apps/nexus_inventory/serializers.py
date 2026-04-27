@@ -89,12 +89,15 @@ class PlatformThresholdSerializer(serializers.ModelSerializer):
 class StockBalanceSerializer(serializers.ModelSerializer):
     product_sku = serializers.CharField(source='product.sku', read_only=True)
     qty_available = serializers.IntegerField(read_only=True)
+    # Frontend-compatibility alias
+    available_quantity = serializers.IntegerField(source='qty_available', read_only=True)
 
     class Meta:
         model = StockBalance
         fields = [
             'id', 'tenant', 'product', 'product_sku', 'variant',
             'warehouse_id', 'qty_on_hand', 'qty_reserved', 'qty_available',
+            'available_quantity',
             'qty_incoming', 'qty_quarantine', 'updated_at',
         ]
         read_only_fields = fields

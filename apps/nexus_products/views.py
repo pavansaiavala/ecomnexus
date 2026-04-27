@@ -3,10 +3,10 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove
+from apps.nexus_core.permissions import IsMarketingOrAbove, IsNexusAuthenticated
 from apps.nexus_core.utils.file_validators import validate_image_upload
 
-from .models import Product, ProductAttribute, ProductCategory, ProductImage, ProductVariant
+from .models import Product, ProductAttribute, ProductBundle, ProductCategory, ProductImage, ProductVariant
 from .serializers import (
     ProductAttributeSerializer,
     ProductCategorySerializer,
@@ -32,7 +32,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsMarketingOrAbove()]
 
     def get_queryset(self):
         return Product.objects.filter(tenant=self.request.nexus_tenant)
@@ -52,7 +52,7 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsMarketingOrAbove()]
 
     def get_queryset(self):
         return ProductVariant.objects.filter(tenant=self.request.nexus_tenant)
@@ -68,7 +68,7 @@ class ProductCategoryViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsMarketingOrAbove()]
 
     def get_queryset(self):
         return ProductCategory.objects.filter(tenant=self.request.nexus_tenant)
@@ -89,7 +89,7 @@ class ProductAttributeViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsMarketingOrAbove()]
 
     def get_queryset(self):
         return ProductAttribute.objects.filter(tenant=self.request.nexus_tenant)
@@ -104,7 +104,7 @@ class ProductImageViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsMarketingOrAbove()]
 
     def get_queryset(self):
         return ProductImage.objects.filter(tenant=self.request.nexus_tenant)
@@ -113,8 +113,8 @@ class ProductImageViewSet(viewsets.ModelViewSet):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
 
     @action(detail=False, methods=['post'], url_path='upload',
-            permission_classes=[IsOpsManagerOrAbove])
-    def upload_image(self, request):
+            permission_classes=[IsMarketingOrAbove])
+    def upload_image(self, request):  # noqa: C901
         """
         Secure image upload — validates, persists to storage, creates ProductImage row.
 
@@ -202,4 +202,51 @@ class ProductImageViewSet(viewsets.ModelViewSet):
         return Response(
             ProductImageSerializer(image).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class ProductBundleViewSet(viewsets.ModelViewSet):
+    """ViewSet for ProductBundle model — bundle/kit SKU composition."""
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve'):
+            return [IsNexusAuthenticated()]
+        return [IsMarketingOrAbove()]
+
+    def get_serializer_class(self):
+        from rest_framework import serializers as drf_serializers
+
+        class ProductBundleSerializer(drf_serializers.ModelSerializer):
+            bundle_product_sku = drf_serializers.CharField(
+                source='bundle_product.sku', read_only=True
+            )
+            component_sku = drf_serializers.CharField(
+                source='component_variant.sku', read_only=True
+            )
+
+            class Meta:
+                model = ProductBundle
+                fields = [
+                    'id', 'bundle_product', 'bundle_product_sku',
+                    'component_variant', 'component_sku', 'quantity',
+                    'created_at', 'updated_at',
+                ]
+                read_only_fields = ['id', 'created_at', 'updated_at']
+
+        return ProductBundleSerializer
+
+    def get_queryset(self):
+        qs = ProductBundle.objects.select_related(
+            'bundle_product', 'component_variant'
+        ).filter(
+            tenant=self.request.nexus_tenant, is_deleted=False
+        )
+        if bundle_product_id := self.request.query_params.get('bundle_product'):
+            qs = qs.filter(bundle_product_id=bundle_product_id)
+        return qs
+
+    def perform_create(self, serializer):
+        serializer.save(
+            tenant=self.request.nexus_tenant,
+            created_by=self.request.user,
         )

@@ -13,6 +13,7 @@ const client: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 30000,
+  withCredentials: true,  // send httpOnly cookies on every request
 });
 
 // Request interceptor — attach JWT
@@ -35,13 +36,11 @@ client.interceptors.response.use(
       original._retry = true;
       try {
         if (!refreshPromise) {
-          const refresh = sessionStorage.getItem(REFRESH_KEY) || localStorage.getItem(REFRESH_KEY);
-          if (!refresh) throw new Error('No refresh token');
           refreshPromise = axios
-            .post(`${API_BASE_URL}/auth/refresh/`, { refresh })
+            .post(`${API_BASE_URL}/auth/cookie/refresh/`, {}, { withCredentials: true })
             .then((res) => {
               const access = res.data.access;
-              localStorage.setItem(TOKEN_KEY, access);
+              if (access) localStorage.setItem(TOKEN_KEY, access);
               refreshPromise = null;
               return access;
             })
@@ -85,11 +84,15 @@ const del  = <T = any>(url: string): Promise<T> => client.delete(url) as any;
 
 export const auth = {
   login: (email: string, password: string) =>
-    post('/auth/login/', { email, password }).then((r: any) => {
+    // Use cookie endpoint: sets httpOnly cookies + returns tokens in body for non-browser clients
+    post('/auth/cookie/login/', { email, password }).then((r: any) => {
       if (r.access) {
+        // Also write to localStorage as fallback for non-cookie flows (mobile, Postman)
         localStorage.setItem(TOKEN_KEY, r.access);
-        localStorage.setItem(REFRESH_KEY, r.refresh);
-        if (r.refresh) sessionStorage.setItem(REFRESH_KEY, r.refresh);
+        if (r.refresh) {
+          localStorage.setItem(REFRESH_KEY, r.refresh);
+          sessionStorage.setItem(REFRESH_KEY, r.refresh);
+        }
       }
       return r;  // May also return { challenge_token } if MFA required
     }),
@@ -98,16 +101,16 @@ export const auth = {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_KEY);
     sessionStorage.removeItem(REFRESH_KEY);
-    return post('/auth/logout/').catch(() => { /* ignore */ });
+    // Cookie logout clears httpOnly cookies server-side
+    return post('/auth/cookie/logout/').catch(() => { /* ignore */ });
   },
 
-  refreshToken: () => {
-    const refresh = localStorage.getItem(REFRESH_KEY);
-    return post('/auth/refresh/', { refresh }).then((r: any) => {
-      localStorage.setItem(TOKEN_KEY, r.access);
+  refreshToken: () =>
+    // Cookie refresh: sends refresh cookie automatically (withCredentials), gets new access cookie
+    post('/auth/cookie/refresh/', {}).then((r: any) => {
+      if (r.access) localStorage.setItem(TOKEN_KEY, r.access);
       return r;
-    });
-  },
+    }),
 
   getMe: () => get('/auth/me/'),
 
@@ -222,6 +225,17 @@ export const orders = {
     if (!r.ok) throw new Error('Export failed');
     return r.blob();
   },
+};
+
+// ─── RTO Management ─────────────────────────────────────────────
+
+export const rto = {
+  list: (params?: any) => get('/rto/', { params }),
+  get: (id: string) => get(`/rto/${id}/`),
+  create: (data: any) => post('/rto/', data),
+  updateStatus: (id: string, data: { status: string; notes?: string }) =>
+    post(`/rto/${id}/update_status/`, data),
+  summary: () => get('/rto/summary/'),
 };
 
 // ─── Products ───────────────────────────────────────────────────
@@ -772,6 +786,12 @@ export const finance = {
 
   // ─── TDS Entries (Phase 12) ─────────────────────────────────────
   listTDSEntries: (params?: any) => get('/finance/tds-entries/', { params }),
+
+  // ─── TCS Reconciliation ─────────────────────────────────────────
+  listTCSRecords: (params?: any) => get('/finance/tcs/', { params }),
+  createTCSRecord: (data: any) => post('/finance/tcs/', data),
+  getTCSSummary: () => get('/finance/tcs/summary/'),
+  claimTCSRecord: (id: string, notes?: string) => post(`/finance/tcs/${id}/claim/`, notes ? { notes } : {}),
 };
 
 // ─── Marketplace ────────────────────────────────────────────────
@@ -801,6 +821,12 @@ export const marketplace = {
   createPricingRule: (data: any) => post('/marketplace/pricing-rules/', data),
   updatePricingRule: (id: string, data: any) => patch(`/marketplace/pricing-rules/${id}/`, data),
   deletePricingRule: (id: string) => del(`/marketplace/pricing-rules/${id}/`),
+
+  // Sync dashboard
+  syncPlatform: (platform: string, direction: 'PUSH' | 'PULL' | 'BOTH' = 'BOTH') =>
+    post(`/marketplace/sync/${platform}/`, { direction }),
+  getSyncLogs: (params?: any) => get('/marketplace/sync-logs/', { params }),
+  getSyncStatus: (logId: string) => get(`/marketplace/sync-logs/${logId}/sync-status/`),
 };
 
 // ─── Engagement ─────────────────────────────────────────────────
@@ -1390,6 +1416,22 @@ export const erp = {
   deleteMapping: (id: string) => del(`/erp/mappings/${id}/`),
 };
 
+// ─── Product Import ─────────────────────────────────────────────
+
+export const productImport = {
+  upload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return post('/import/upload/', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  start: (jobId: string, fieldMapping: Record<string, string>) =>
+    post(`/import/${jobId}/start/`, { field_mapping: fieldMapping }),
+  status: (jobId: string) => get(`/import/${jobId}/status/`),
+  template: () => get('/import/template/', { responseType: 'blob' }),
+  gtinLookup: (gtin: string) => post('/import/gtin-lookup/', { gtin }),
+  gtinBulk: (gtins: string[]) => post('/import/gtin-bulk/', { gtins }),
+};
+
 // ─── Onboarding ─────────────────────────────────────────────────
 
 export const onboarding = {
@@ -1407,12 +1449,54 @@ export const onboarding = {
     post(`/onboarding/sessions/${sessionId}/complete/`),
   getQuestion: (sessionId: string, questionId: string) =>
     get(`/onboarding/sessions/${sessionId}/questions/${questionId}/`),
+  verifyChannel: (data: { platform: string; credentials: Record<string, string> }) =>
+    post('/onboarding/channel-verify/', data),
 };
+
+export function streamOnboardingAiChat(
+  data: { session_id?: string; question_id: string; answer_value: unknown; archetype?: string; answers_so_far?: Record<string, unknown> },
+  onToken: (token: string) => void,
+  onDone: () => void,
+): AbortController {
+  const ctrl = new AbortController();
+  const token = localStorage.getItem(TOKEN_KEY) || '';
+  fetch('/api/onboarding/ai-chat/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify(data),
+    signal: ctrl.signal,
+  }).then(async res => {
+    if (!res.body) { onDone(); return; }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) { onDone(); break; }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const parsed = JSON.parse(line.slice(6));
+            if (parsed.type === 'token' && parsed.content) onToken(parsed.content);
+            if (parsed.type === 'done') { onDone(); return; }
+          } catch {}
+        }
+      }
+    }
+  }).catch(() => onDone());
+  return ctrl;
+}
 
 // ─── Default Export ─────────────────────────────────────────────
 
 // Raw HTTP helpers (exposed for pages that need to hit ad-hoc endpoints)
 export { get, post, patch, put, del };
+
+// Axios client instance (used by MockAdapter in test/dev mode)
+export { client };
 
 const api = {
   get,
@@ -1423,6 +1507,7 @@ const api = {
   auth,
   users,
   orders,
+  rto,
   products,
   inventory,
   customers,
@@ -1460,6 +1545,7 @@ const api = {
   externalIntegrations,
   integrations: externalIntegrations,
   onboarding,
+  productImport,
 };
 
 export default api;

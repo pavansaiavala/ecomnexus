@@ -122,3 +122,28 @@ class ProductImage(NexusBaseModel):
 
     def __str__(self):
         return f"Image for {self.product.sku} (order: {self.display_order})"
+
+
+class ProductBundle(NexusBaseModel):
+    """
+    A bundle/kit SKU made up of component products.
+    When a bundle is sold, inventory is deducted from each component.
+    """
+    bundle_product = models.ForeignKey(
+        Product, on_delete=models.CASCADE,
+        related_name='bundle_components',
+        help_text='The parent bundle/kit product',
+    )
+    component_variant = models.ForeignKey(
+        ProductVariant, on_delete=models.CASCADE,
+        related_name='used_in_bundles',
+    )
+    quantity = models.IntegerField(default=1, help_text='Units of this component per bundle sold')
+
+    class Meta:
+        app_label = 'nexus_products'
+        unique_together = ('bundle_product', 'component_variant')
+        indexes = [models.Index(fields=['tenant', 'bundle_product'])]
+
+    def __str__(self):
+        return f"Bundle {self.bundle_product.sku}: {self.component_variant.sku} x{self.quantity}"

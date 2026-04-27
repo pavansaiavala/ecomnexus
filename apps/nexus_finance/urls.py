@@ -10,6 +10,7 @@ from .views import (
     CarrierReconciliationViewSet,
     CODReconciliationDashboardView,
     DashboardStatsView,
+    EWayBillViewSet,
     GSTR1ExportView,
     GSTR3BSummaryView,
     GSTR9AnnualView,
@@ -25,12 +26,15 @@ from .views import (
     ReportTemplateViewSet,
     SettlementFileViewSet,
     TaxRuleViewSet,
+    TCSRecordViewSet,
     TenantGSTNConfigView,
 )
 
 router = DefaultRouter()
 router.register('invoices', InvoiceViewSet, basename='invoice')
 router.register('tax-rules', TaxRuleViewSet, basename='tax-rule')
+router.register('tcs', TCSRecordViewSet, basename='tcs')
+router.register('eway-bills', EWayBillViewSet, basename='eway-bill')
 router.register('carrier-reconciliations', CarrierReconciliationViewSet, basename='carrier-recon')
 router.register('settlement-files', SettlementFileViewSet, basename='settlement-file')
 router.register('platform-settlements', PlatformSettlementViewSet, basename='platform-settlement')

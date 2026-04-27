@@ -45,7 +45,7 @@ const PlanBadge = ({ plan }: { plan: string }) => {
   const colors: Record<string, { bg: string; color: string }> = {
     STARTER: { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
     GROWTH: { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
-    BUSINESS: { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+    BUSINESS: { bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' },
   };
   const style = colors[plan] || colors.STARTER;
   return (

@@ -75,7 +75,28 @@ class OrderStateMachine:
             event='warehouse.allocate',
             required_permissions=['warehouse.operate'],
         ),
-        # Processing → Packed
+        # Processing → Pick Assigned
+        Transition(
+            from_state='PROCESSING',
+            to_state='PICK_ASSIGNED',
+            event='picker.assigned',
+            required_permissions=['warehouse.operate'],
+        ),
+        # Pick Assigned → Picked
+        Transition(
+            from_state='PICK_ASSIGNED',
+            to_state='PICKED',
+            event='picker.completed',
+            required_permissions=['warehouse.operate'],
+        ),
+        # Picked → Packed
+        Transition(
+            from_state='PICKED',
+            to_state='PACKED',
+            event='order.pack',
+            required_permissions=['warehouse.operate'],
+        ),
+        # Processing → Packed (legacy direct path, kept for backward compat)
         Transition(
             from_state='PROCESSING',
             to_state='PACKED',
@@ -85,13 +106,13 @@ class OrderStateMachine:
         # Packed → Ready to Ship
         Transition(
             from_state='PACKED',
-            to_state='READY_TO_SHIP',
+            to_state='READY_FOR_PICKUP',
             event='order.label_printed',
             required_permissions=['warehouse.operate'],
         ),
         # Ready to Ship → Shipped
         Transition(
-            from_state='READY_TO_SHIP',
+            from_state='READY_FOR_PICKUP',
             to_state='SHIPPED',
             event='order.manifest_closed',
             required_permissions=['warehouse.operate'],
@@ -178,6 +199,18 @@ class OrderStateMachine:
             to_state='CANCELLED',
             event='order.cancel',
             required_permissions=['order.cancel'],
+        ),
+        # Payment failed
+        Transition(
+            from_state='PENDING_PAYMENT',
+            to_state='PAYMENT_FAILED',
+            event='payment.failed',
+        ),
+        # Payment retry (back to pending)
+        Transition(
+            from_state='PAYMENT_FAILED',
+            to_state='PENDING_PAYMENT',
+            event='payment.retry',
         ),
         # Fraud hold
         Transition(

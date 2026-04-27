@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import ChannelHealth, ChannelSkuMapping, MarketplaceOrder, MarketplacePnL, PlatformFee
+from .models import ChannelHealth, ChannelSkuMapping, MarketplaceOrder, MarketplacePnL, MarketplaceSyncLog, PlatformFee
 
 
 class MarketplaceOrderSerializer(serializers.ModelSerializer):
@@ -70,5 +70,17 @@ class ChannelHealthSerializer(serializers.ModelSerializer):
             'id', 'tenant', 'platform', 'status', 'last_checked_at',
             'response_ms', 'error_message', 'consecutive_failures',
             'created_at', 'updated_at',
+        ]
+        read_only_fields = fields
+
+
+class MarketplaceSyncLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MarketplaceSyncLog
+        fields = [
+            'id', 'tenant', 'platform', 'direction', 'status',
+            'started_at', 'completed_at',
+            'total_items', 'success_count', 'error_count', 'error_details',
+            'triggered_by', 'created_at', 'updated_at',
         ]
         read_only_fields = fields

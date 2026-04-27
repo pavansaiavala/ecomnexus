@@ -96,9 +96,9 @@ const PLAN_STYLES: Record<PlanTier, { label: string; color: string; bg: string; 
   },
   BUSINESS: {
     label: 'Business',
-    color: '#8b5cf6',
-    bg: 'rgba(139,92,246,0.1)',
-    gradient: 'linear-gradient(135deg, rgba(139,92,246,0.1), rgba(167,139,250,0.1))'
+    color: '#C8400A',
+    bg: 'rgba(200,64,10,0.1)',
+    gradient: 'linear-gradient(135deg, rgba(200,64,10,0.1), rgba(204,78,35,0.1))'
   },
   ENTERPRISE: {
     label: 'Enterprise',

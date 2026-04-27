@@ -82,7 +82,7 @@ export default function ReportScheduleModal({
       <div style={{
         position: 'fixed', top: '80px', left: '50%', transform: 'translateX(-50%)',
         width: '500px', maxWidth: 'calc(100vw - 40px)',
-        background: '#fff', borderRadius: '12px', zIndex: 60,
+        background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
         boxShadow: '0 20px 60px rgba(0,0,0,0.3)', overflow: 'hidden',
       }}>
         {/* Header */}
@@ -109,7 +109,7 @@ export default function ReportScheduleModal({
               flexShrink: 0,
             }}>
               <div style={{
-                width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+                width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg)',
                 transform: enabled ? 'translateX(20px)' : 'translateX(0)',
                 transition: 'transform 0.2s',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
@@ -131,7 +131,7 @@ export default function ReportScheduleModal({
                       display: 'flex', alignItems: 'flex-start', gap: '12px',
                       padding: '10px 12px', borderRadius: '8px', cursor: 'pointer',
                       border: `1.5px solid ${frequency === f.value ? 'var(--purple)' : 'var(--cream3)'}`,
-                      background: frequency === f.value ? 'rgba(124,58,237,0.05)' : '#fff',
+                      background: frequency === f.value ? 'rgba(200,64,10,0.05)' : '#fff',
                     }}>
                       <input
                         type="radio"
@@ -162,7 +162,7 @@ export default function ReportScheduleModal({
                   style={{
                     padding: '9px 12px', border: '1px solid var(--cream3)', borderRadius: '6px',
                     fontSize: '14px', fontFamily: 'var(--font)', outline: 'none',
-                    background: '#fff', cursor: 'pointer', width: '140px',
+                    background: 'var(--bg)', cursor: 'pointer', width: '140px',
                   }}
                 />
                 <span style={{ marginLeft: '8px', fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -176,14 +176,14 @@ export default function ReportScheduleModal({
                 <div style={{
                   display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center',
                   minHeight: '42px', padding: '6px 10px',
-                  border: '1px solid var(--cream3)', borderRadius: '6px', background: '#fff',
+                  border: '1px solid var(--cream3)', borderRadius: '6px', background: 'var(--bg)',
                   cursor: 'text',
                 }} onClick={() => inputRef.current?.focus()}>
                   {recipients.map(email => (
                     <div key={email} style={{
                       display: 'flex', alignItems: 'center', gap: '4px',
-                      padding: '3px 8px', background: 'rgba(124,58,237,0.1)',
-                      border: '1px solid rgba(124,58,237,0.3)', borderRadius: '20px',
+                      padding: '3px 8px', background: 'rgba(200,64,10,0.1)',
+                      border: '1px solid rgba(200,64,10,0.3)', borderRadius: '20px',
                       fontSize: '12px', fontWeight: 500,
                     }}>
                       <span>{email}</span>
@@ -219,7 +219,7 @@ export default function ReportScheduleModal({
         {/* Footer */}
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream3)', display: 'flex', justifyContent: 'space-between' }}>
           <button onClick={onClose} style={{
-            padding: '9px 16px', background: '#fff', border: '1px solid var(--cream3)',
+            padding: '9px 16px', background: 'var(--bg)', border: '1px solid var(--cream3)',
             borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
           }}>Cancel</button>
           <button onClick={save} disabled={saving} style={{

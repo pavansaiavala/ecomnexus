@@ -3,14 +3,16 @@ import { Loader2, RefreshCw, Plus, Search, Settings, Trash2, Edit2, Globe } from
 import api from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import ONDCIntegration from '../../integrations/ONDCIntegration';
+import MarketplaceSyncPanel from './MarketplaceSyncPanel';
 
-type MktTab = 'health' | 'sku_mapping' | 'pnl' | 'pricing_rules' | 'ondc';
+type MktTab = 'health' | 'sku_mapping' | 'pnl' | 'pricing_rules' | 'ondc' | 'sync';
 const TABS = [
   { id: 'health' as MktTab, label: 'Channel Health' },
   { id: 'sku_mapping' as MktTab, label: 'SKU Mapping' },
   { id: 'pnl' as MktTab, label: 'P&L by Channel' },
   { id: 'pricing_rules' as MktTab, label: 'Pricing Rules' },
   { id: 'ondc' as MktTab, label: 'ONDC' },
+  { id: 'sync' as MktTab, label: 'Sync' },
 ];
 
 const cardStyle = {
@@ -38,7 +40,7 @@ const label12 = { fontSize: '12px', fontWeight: 600, display: 'block', marginBot
 function Modal({ title, onClose, children, width = '460px' }: { title: string; onClose: () => void; children: React.ReactNode; width?: string }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '90vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)', maxHeight: '90vh', overflowY: 'auto' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width, maxWidth: '90vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)', maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -113,7 +115,7 @@ function SyncConfigPanel({ channel, onClose }: { channel: any; onClose: () => vo
               }} />
               <span style={{
                 position: 'absolute', top: '3px', left: config.inventory_sync_enabled ? '21px' : '3px',
-                width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+                width: '18px', height: '18px', borderRadius: '50%', background: 'var(--bg)',
                 transition: 'left 0.2s',
               }} />
             </label>
@@ -719,6 +721,7 @@ const PricingRulesTab = () => {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [editRule, setEditRule] = useState<PricingRule | null>(null);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const { success, error: toastError } = useToast();
 
   const load = useCallback(() => {
@@ -754,15 +757,21 @@ const PricingRulesTab = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this pricing rule?')) return;
-    try {
-      await api.marketplace.deletePricingRule(id);
-      success('Rule deleted');
-      load();
-    } catch {
-      toastError('Failed to delete rule');
-    }
+  const handleDelete = (id: string) => {
+    setConfirmState({
+      title: 'Delete Pricing Rule',
+      message: 'Delete this pricing rule?',
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await api.marketplace.deletePricingRule(id);
+          success('Rule deleted');
+          load();
+        } catch {
+          toastError('Failed to delete rule');
+        }
+      },
+    });
   };
 
   // Group rules by channel
@@ -873,6 +882,19 @@ const PricingRulesTab = () => {
           />
         </Modal>
       )}
+
+      {confirmState && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 1000 }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>{confirmState.title}</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>{confirmState.message}</p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button onClick={() => setConfirmState(null)} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Cancel</button>
+              <button onClick={confirmState.onConfirm} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: 'none', background: 'var(--red)', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Confirm</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -906,6 +928,7 @@ export default function Marketplace() {
       {activeTab === 'pnl' && <PnlTab />}
       {activeTab === 'pricing_rules' && <PricingRulesTab />}
       {activeTab === 'ondc' && <ONDCTab />}
+      {activeTab === 'sync' && <MarketplaceSyncPanel />}
     </div>
   );
 }

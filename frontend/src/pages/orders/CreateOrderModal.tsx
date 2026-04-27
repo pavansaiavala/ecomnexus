@@ -282,7 +282,7 @@ export default function CreateOrderModal({ onClose, onCreated }: CreateOrderModa
     >
       <div
         style={{
-          background: '#fff',
+          background: 'var(--bg)',
           borderRadius: 'var(--radius)',
           boxShadow: 'var(--shadow-lg)',
           width: 860,
@@ -385,7 +385,7 @@ export default function CreateOrderModal({ onClose, onCreated }: CreateOrderModa
                       left: 0,
                       right: 0,
                       zIndex: 10,
-                      background: '#fff',
+                      background: 'var(--bg)',
                       border: '1px solid var(--border)',
                       borderRadius: 8,
                       boxShadow: 'var(--shadow-lg)',
@@ -594,7 +594,7 @@ export default function CreateOrderModal({ onClose, onCreated }: CreateOrderModa
                       left: 0,
                       right: 0,
                       zIndex: 10,
-                      background: '#fff',
+                      background: 'var(--bg)',
                       border: '1px solid var(--border)',
                       borderRadius: 8,
                       boxShadow: 'var(--shadow-lg)',

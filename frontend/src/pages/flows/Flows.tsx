@@ -212,7 +212,7 @@ export default function Flows() {
                 value={assignmentFlowId}
                 onChange={e => setAssignmentFlowId(e.target.value)}
                 style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--card-border)',
-                  fontSize: '13px', background: '#fff', fontWeight: 600, minWidth: '220px' }}
+                  fontSize: '13px', background: 'var(--bg)', fontWeight: 600, minWidth: '220px' }}
               >
                 <option value="">— Select a flow —</option>
                 {flows.map(f => (
@@ -240,7 +240,7 @@ export default function Flows() {
 }
 
 const btnStyle = () => ({
-  padding: '6px 10px', background: '#fff', border: '1px solid var(--cream3)',
+  padding: '6px 10px', background: 'var(--bg)', border: '1px solid var(--cream3)',
   borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
 });

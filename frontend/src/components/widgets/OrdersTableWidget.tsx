@@ -14,7 +14,7 @@ const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
   PENDING:    { bg: 'rgba(245,158,11,0.1)',  color: '#d97706' },
   CONFIRMED:  { bg: 'rgba(99,102,241,0.1)',  color: '#6366f1' },
   PROCESSING: { bg: 'rgba(59,130,246,0.1)',  color: '#3b82f6' },
-  SHIPPED:    { bg: 'rgba(139,92,246,0.1)',  color: '#7c3aed' },
+  SHIPPED:    { bg: 'rgba(20,184,166,0.1)',  color: '#14b8a6' },
   DELIVERED:  { bg: 'rgba(16,185,129,0.1)',  color: '#059669' },
   CANCELLED:  { bg: 'rgba(239,68,68,0.1)',   color: '#dc2626' },
   RETURNED:   { bg: 'rgba(107,114,128,0.1)', color: '#6b7280' },

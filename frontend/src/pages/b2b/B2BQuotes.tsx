@@ -40,7 +40,7 @@ const quoteStatusColors: Record<QuoteStatus, { bg: string; color: string }> = {
   SENT:     { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
   ACCEPTED: { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
   REJECTED: { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' },
-  CONVERTED:{ bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+  CONVERTED:{ bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' },
   EXPIRED:  { bg: 'rgba(245,158,11,0.1)', color: 'var(--amber)' },
 };
 
@@ -48,7 +48,7 @@ const quoteStatusColors: Record<QuoteStatus, { bg: string; color: string }> = {
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '800px' : '560px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '800px' : '560px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -331,10 +331,10 @@ export default function B2BQuotes() {
             <input
               value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Search quotes..."
-              style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff', boxSizing: 'border-box' }}
+              style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)', boxSizing: 'border-box' }}
             />
           </div>
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)' }}>
             <option value="ALL">All Status</option>
             <option value="DRAFT">Draft</option>
             <option value="SENT">Sent</option>
@@ -402,7 +402,7 @@ export default function B2BQuotes() {
                         </>
                       )}
                       {q.status === 'ACCEPTED' && (
-                        <button onClick={() => handleConvert(q.id)} style={{ padding: '6px 10px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', border: '1px solid rgba(139,92,246,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
+                        <button onClick={() => handleConvert(q.id)} style={{ padding: '6px 10px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', border: '1px solid rgba(200,64,10,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>
                           Convert
                         </button>
                       )}

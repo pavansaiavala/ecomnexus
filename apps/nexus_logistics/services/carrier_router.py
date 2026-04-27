@@ -1,8 +1,63 @@
 import logging
+from django.utils import timezone
+from datetime import timedelta
 
 from apps.nexus_logistics.models import Carrier, CarrierRoutingRule
 
 logger = logging.getLogger(__name__)
+
+
+def score_carrier(carrier: Carrier, order_data: dict, max_rate: int) -> float:
+    """
+    Weighted carrier score for a given shipment context.
+    cost_score  (50%): lower cost relative to max available rate is better
+    perf_score  (30%): 30-day delivery success rate from Shipment history
+    speed_score (20%): inversely proportional to avg transit days (capped at 7)
+    Returns a score in [0, 1] — higher is better.
+    """
+    declared_value = order_data.get('declared_value_paise', 0)
+    is_cod = order_data.get('payment_method') == 'COD'
+    weight_g = order_data.get('weight_g', 500)
+    weight_units = max(1, (weight_g + 499) // 500)
+    carrier_rate = carrier.base_rate_paise + carrier.weight_rate_per_500g_paise * weight_units
+    if is_cod:
+        carrier_rate += carrier.cod_charge_paise
+
+    cost_score = 1.0 - (carrier_rate / max_rate) if max_rate > 0 else 0.5
+
+    # Derive performance from last-30-days Shipment records
+    perf_score = 0.8  # optimistic default when no history
+    avg_transit_days = 3  # default assumption
+    try:
+        from apps.nexus_logistics.models import Shipment
+        cutoff = timezone.now() - timedelta(days=30)
+        qs = Shipment.objects.filter(
+            carrier=carrier,
+            created_at__gte=cutoff,
+        )
+        total = qs.count()
+        if total >= 5:
+            delivered = qs.filter(status='DELIVERED').count()
+            perf_score = delivered / total
+            # Average transit days from delivered shipments with timestamps
+            from django.db.models import Avg, ExpressionWrapper, F, DurationField
+            avg_result = qs.filter(
+                status='DELIVERED',
+                delivered_at__isnull=False,
+            ).annotate(
+                transit=ExpressionWrapper(
+                    F('delivered_at') - F('created_at'),
+                    output_field=DurationField(),
+                )
+            ).aggregate(avg_transit=Avg('transit'))
+            if avg_result['avg_transit']:
+                avg_transit_days = avg_result['avg_transit'].days
+    except Exception:
+        pass  # Fall back to defaults on any error
+
+    speed_score = max(0.0, 1.0 - (avg_transit_days / 7.0))
+
+    return 0.5 * cost_score + 0.3 * perf_score + 0.2 * speed_score
 
 
 class CarrierRouter:
@@ -79,18 +134,23 @@ class CarrierRouter:
         except Carrier.DoesNotExist:
             pass
 
-        # Last resort - any active carrier
-        carrier = Carrier.objects.filter(
-            tenant=tenant,
-            is_active=True
-        ).first()
-
-        if carrier:
-            logger.info(f"Selected fallback carrier {carrier.code}")
-        else:
+        # Last resort — score all active carriers and pick the best
+        candidates = list(Carrier.objects.filter(tenant=tenant, is_active=True))
+        if not candidates:
             logger.error(f"No active carriers found for tenant {tenant.id}")
+            return None
 
-        return carrier
+        is_cod = order_data.get('payment_method') == 'COD'
+        weight_g = order_data.get('weight_g', 500)
+        weight_units = max(1, (weight_g + 499) // 500)
+        max_rate = max(
+            c.base_rate_paise + c.weight_rate_per_500g_paise * weight_units + (c.cod_charge_paise if is_cod else 0)
+            for c in candidates
+        ) or 1
+
+        best = max(candidates, key=lambda c: score_carrier(c, order_data, max_rate))
+        logger.info(f"Selected scored carrier {best.code} (weighted scoring)")
+        return best
 
     @classmethod
     def check_serviceability(

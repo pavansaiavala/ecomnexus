@@ -294,7 +294,7 @@ export default function FlowBuilder({ flowId, onBack }: { flowId: string; onBack
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--cream)' }}>
       {/* Top toolbar */}
       <div style={{
-        padding: '12px 20px', background: '#fff',
+        padding: '12px 20px', background: 'var(--bg)',
         borderBottom: '1px solid var(--cream3)',
         display: 'flex', alignItems: 'center', gap: '12px',
         boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
@@ -323,7 +323,7 @@ export default function FlowBuilder({ flowId, onBack }: { flowId: string; onBack
         }}>{flow.is_active ? 'PUBLISHED' : 'DRAFT'}</span>
 
         <button onClick={savePositions} disabled={saving || !dirty}
-          style={{ padding: '8px 14px', background: '#fff', border: '1px solid var(--cream3)',
+          style={{ padding: '8px 14px', background: 'var(--bg)', border: '1px solid var(--cream3)',
             borderRadius: '6px', fontSize: '12px', fontWeight: 600,
             cursor: (saving || !dirty) ? 'not-allowed' : 'pointer',
             opacity: (saving || !dirty) ? 0.5 : 1 }}
@@ -331,7 +331,7 @@ export default function FlowBuilder({ flowId, onBack }: { flowId: string; onBack
 
         <button
           onClick={() => setShowTestModal(true)}
-          style={{ padding: '8px 14px', background: '#fff', border: '1px solid var(--cream3)',
+          style={{ padding: '8px 14px', background: 'var(--bg)', border: '1px solid var(--cream3)',
             borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
         >Test</button>
 
@@ -374,7 +374,7 @@ export default function FlowBuilder({ flowId, onBack }: { flowId: string; onBack
 
         {/* Right: Properties Panel */}
         <div style={{
-          width: '340px', background: '#fff',
+          width: '340px', background: 'var(--bg)',
           borderLeft: '1px solid var(--cream3)',
           overflow: 'auto',
         }}>

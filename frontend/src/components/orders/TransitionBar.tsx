@@ -168,7 +168,7 @@ export default function TransitionBar({ order, onUpdate, compact = false }: Tran
           {flowName && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: '6px',
-              padding: '5px 10px', background: 'rgba(124,58,237,0.06)',
+              padding: '5px 10px', background: 'rgba(200,64,10,0.06)',
               borderRadius: '6px', fontSize: '11px', color: 'var(--text-secondary)',
             }}>
               <GitBranch size={11} style={{ color: 'var(--purple)' }} />
@@ -264,8 +264,8 @@ export default function TransitionBar({ order, onUpdate, compact = false }: Tran
             style={{
               display: 'flex', alignItems: 'center', gap: '6px',
               padding: compact ? '8px 14px' : '10px 18px',
-              background: 'rgba(124,58,237,0.1)', color: 'var(--purple)',
-              border: '1px solid rgba(124,58,237,0.3)', borderRadius: '8px',
+              background: 'rgba(200,64,10,0.1)', color: 'var(--purple)',
+              border: '1px solid rgba(200,64,10,0.3)', borderRadius: '8px',
               fontSize: '12px', fontWeight: 600,
               cursor: transitioning ? 'not-allowed' : 'pointer',
               opacity: transitioning && !isRunning ? 0.6 : 1,
@@ -309,7 +309,7 @@ function TransitionConfirmModal({
       <div style={{
         position: 'fixed', top: '100px', left: '50%', transform: 'translateX(-50%)',
         width: '480px', maxWidth: 'calc(100vw - 40px)',
-        background: '#fff', borderRadius: '12px',
+        background: 'var(--bg)', borderRadius: '12px',
         padding: '24px', zIndex: 71, boxShadow: '0 20px 60px rgba(0,0,0,0.25)',
       }}>
         <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '4px' }}>
@@ -333,7 +333,7 @@ function TransitionConfirmModal({
               style={{
                 width: '100%', padding: '9px 12px',
                 border: '1px solid var(--cream3)', borderRadius: '6px',
-                fontSize: '13px', outline: 'none', background: '#fff',
+                fontSize: '13px', outline: 'none', background: 'var(--bg)',
               }}
             >
               <option value="">Select a reason...</option>
@@ -372,7 +372,7 @@ function TransitionConfirmModal({
             onClick={onCancel}
             disabled={submitting}
             style={{
-              padding: '9px 16px', background: '#fff',
+              padding: '9px 16px', background: 'var(--bg)',
               border: '1px solid var(--cream3)', borderRadius: '6px',
               fontSize: '13px', fontWeight: 600, cursor: 'pointer',
             }}

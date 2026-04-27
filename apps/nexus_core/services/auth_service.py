@@ -47,7 +47,6 @@ class AuthService:
         try:
             user = User.objects.get(email=email)
         except User.DoesNotExist:
-            # Don't reveal whether email exists — uniform error
             cls._increment_fail_counter(email, tenant)
             cls._write_failed_login_audit(
                 email=email, tenant=tenant,
@@ -155,11 +154,11 @@ class AuthService:
 
     @classmethod
     def _increment_fail_counter(cls, email: str, tenant, user=None) -> int:
-        """Increment Redis fail counter. Returns new count."""
+        """Increment Redis fail counter atomically. Returns new count."""
         tenant_id = tenant.id if tenant else 'global'
         fail_key = f'login_fail:{tenant_id}:{email}'
-        count = cache.get(fail_key, 0) + 1
-        cache.set(fail_key, count, timeout=cls.LOCK_DURATION_MINUTES * 60)
+        count = cache.incr(fail_key, 1)
+        cache.expire(fail_key, cls.LOCK_DURATION_MINUTES * 60)
         if user:
             user.failed_login_count = count
             user.save(update_fields=['failed_login_count', 'updated_at'])
