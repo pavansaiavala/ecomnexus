@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Clear Nexus OMS Data</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        h1 { color: #333; }
+        button { padding: 12px 24px; font-size: 16px; cursor: pointer; margin: 10px 0; }
+        .success { color: green; padding: 10px; background: #e8f5e9; border-radius: 4px; }
+        .info { color: #666; background: #f5f5f5; padding: 15px; border-radius: 4px; margin: 20px 0; }
+        code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <h1>Nexus OMS Data Reset</h1>
+    <div class="info">
+        <strong>Instructions:</strong>
+        <ol>
+            <li>Click "Clear Browser Data" below</li>
+            <li>Restart your Django server</li>
+            <li>Log in again</li>
+            <li>Complete onboarding</li>
+        </ol>
+    </div>
+
+    <button onclick="clearData()">Clear Browser Data</button>
+    <button onclick="clearAll()">Clear Everything (Including Cookies)</button>
+
+    <div id="status"></div>
+
+    <script>
+        function clearData() {
+            // Clear all nexus-related localStorage
+            const localKeys = Object.keys(localStorage);
+            localKeys.forEach(key => {
+                if (key.includes('nexus') || key.includes('onboarding')) {
+                    localStorage.removeItem(key);
+                }
+            });
+
+            // Clear all nexus-related sessionStorage
+            const sessionKeys = Object.keys(sessionStorage);
+            sessionKeys.forEach(key => {
+                if (key.includes('nexus') || key.includes('onboarding')) {
+                    sessionStorage.removeItem(key);
+                }
+            });
+
+            showStatus('Browser data cleared! You can now close this tab and log in again.', 'success');
+        }
+
+        function clearAll() {
+            localStorage.clear();
+            sessionStorage.clear();
+
+            // Clear all cookies
+            document.cookie.split(";").forEach(function(c) {
+                document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+            });
+
+            showStatus('All data cleared! Reload the page and log in again.', 'success');
+        }
+
+        function showStatus(msg, type) {
+            const status = document.getElementById('status');
+            status.className = type;
+            status.textContent = msg;
+        }
+    </script>
+</body>
+</html>

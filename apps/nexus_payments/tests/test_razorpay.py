@@ -26,7 +26,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def tenant(public_tenant):
-    return TenantFactory()
+    return TenantFactory(auto_create_schema=False)
 
 
 @pytest.fixture
