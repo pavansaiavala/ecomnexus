@@ -52,22 +52,19 @@ class OrderViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         tenant = getattr(self.request, 'nexus_tenant', None)
         if tenant is None:
             return Order.objects.none()
-        base = Order.objects.select_related('customer')
-        # Filter by view type
+        # Manager methods (self_ship, ongoing, etc.) live on Order.objects;
+        # chaining select_related first would return a QuerySet that loses them.
         view_param = self.request.query_params.get('view', 'all')
-        if view_param == 'ongoing':
-            return base.ongoing().filter(tenant=tenant)
-        elif view_param == 'dispatch':
-            return base.pending_dispatch().filter(tenant=tenant)
-        elif view_param == 'transit':
-            return base.in_transit().filter(tenant=tenant)
-        elif view_param == 'completed':
-            return base.completed().filter(tenant=tenant)
-        elif view_param == 'high_risk':
-            return base.high_risk().filter(tenant=tenant)
-        elif view_param == 'cod':
-            return base.cod_orders().filter(tenant=tenant)
-        return base.self_ship().filter(tenant=tenant)
+        view_to_method = {
+            'ongoing':   Order.objects.ongoing,
+            'dispatch':  Order.objects.pending_dispatch,
+            'transit':   Order.objects.in_transit,
+            'completed': Order.objects.completed,
+            'high_risk': Order.objects.high_risk,
+            'cod':       Order.objects.cod_orders,
+        }
+        qs = view_to_method.get(view_param, Order.objects.self_ship)()
+        return qs.select_related('customer').filter(tenant=tenant)
 
     def get_serializer_class(self):
         if self.action == 'list':

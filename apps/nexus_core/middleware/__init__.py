@@ -100,10 +100,17 @@ class NexusTenantMiddleware(MiddlewareMixin):
         # Fallback 1: use tenant already resolved by django-tenants middleware
         tenant = getattr(request, 'tenant', None)
 
-        # Fallback 2: extract tenant_id from JWT token
+        # Fallback 2: extract tenant_id from JWT — accept either Authorization
+        # header (API/mobile clients) or the nexus_access httpOnly cookie
+        # (browser clients using cookie auth).
+        token_str = None
         auth_header = request.META.get('HTTP_AUTHORIZATION', '')
         if auth_header.startswith('Bearer '):
             token_str = auth_header.split(' ', 1)[1]
+        else:
+            token_str = request.COOKIES.get('nexus_access')
+
+        if token_str:
             try:
                 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
                 from rest_framework_simplejwt.tokens import UntypedToken
