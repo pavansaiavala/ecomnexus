@@ -20,6 +20,16 @@ export default function ClassificationReveal({ profile, onContinue }: Classifica
   return (
     <>
       <style>{`
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
         .cr-headline { animation: fadeInUp 0.45s ease both; }
         .cr-hero { animation: fadeInUp 0.45s 0.15s ease both; opacity: 0; }
         .cr-insights { animation: fadeInUp 0.45s 0.3s ease both; opacity: 0; }

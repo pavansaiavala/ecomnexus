@@ -39,3 +39,6 @@ export const LazyONDCIntegration = lazy(() => import('../integrations/ONDCIntegr
 
 // RTO Management
 export const LazyRTO = lazy(() => import('../pages/rto/RTO'));
+
+// App Connections
+export const LazyAppConnections = lazy(() => import('../pages/connections/AppConnections'));

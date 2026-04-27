@@ -131,8 +131,14 @@ body {
   font-family: var(--font-body);
   background: var(--bg);
   color: var(--text-primary);
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   line-height: 1.5;
+}
+
+#root {
+  height: 100vh;
+  overflow: hidden;
 }
 
 /* Typography Scale - Asymmetric, not uniform */
@@ -472,7 +478,8 @@ h6 { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .nx-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--bg);
 }
 
@@ -1081,6 +1088,44 @@ h6 { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.08em; }
 }
 
 /* ============================================
+   FILTER PILLS — Industrial flat tabs
+   ============================================ */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font-body);
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.pill:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+.pill.active {
+  background: var(--text-primary);
+  color: var(--bg);
+  border-color: var(--text-primary);
+}
+
+.pill.active:hover {
+  background: var(--text-secondary);
+  border-color: var(--text-secondary);
+}
+
+/* ============================================
    RAIL / AI COMPONENTS
    ============================================ */
 
@@ -1354,6 +1399,8 @@ h6 { font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.08em; }
 @media (max-width: 900px) {
   .nx-shell {
     grid-template-columns: 1fr;
+    height: 100vh;
+    overflow: hidden;
   }
   /* Sidebar becomes mobile drawer */
   .nx-sidebar {
@@ -2519,12 +2566,26 @@ x-table-card {
   }
   .nx-shell.with-rail {
     grid-template-columns: var(--sidebar-width) 1fr;
+    height: 100vh;
+    overflow: hidden;
   }
 }
 
 /* ============================================
    PRINT STYLES
    ============================================ */
+
+/* Reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 @media print {
   .nx-sidebar,
@@ -2537,14 +2598,19 @@ x-table-card {
 
   .nx-shell {
     display: block !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .nx-main {
     width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   .nx-content {
     padding: 0 !important;
+    overflow: visible !important;
   }
 
   .card,

@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/promotions/', include('apps.nexus_promotions.urls')),
     path('api/v1/bridges/', include('apps.nexus_bridges.urls')),
     path('api/onboarding/', include('apps.nexus_onboarding.urls')),
+    path('api/channels/', include('apps.nexus_channels.urls')),
     path('api/', include('apps.nexus_integrations.urls')),
     path('api/search/', GlobalSearchView.as_view(), name='global-search'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

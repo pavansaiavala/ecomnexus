@@ -100,6 +100,7 @@ class RazorpayWebhookView(APIView):
     """
     POST /api/payments/webhooks/razorpay/
     Verifies X-Razorpay-Signature HMAC-SHA256 before processing.
+    Fail-closed: missing tenant/credentials returns 503, invalid signature returns 401.
     """
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -107,32 +108,39 @@ class RazorpayWebhookView(APIView):
     def post(self, request):
         tenant_schema = request.headers.get('X-Nexus-Tenant', '')
         if not tenant_schema:
-            return Response({'error': 'Missing tenant'}, status=400)
+            webhook_logger.warning("Razorpay webhook: missing X-Nexus-Tenant header")
+            return Response({'error': 'Service unavailable'}, status=503)
 
         try:
             from apps.nexus_core.models import Tenant, TenantSettings
             tenant = Tenant.objects.get(schema_name=tenant_schema)
         except Tenant.DoesNotExist:
-            return Response({'error': 'Invalid tenant'}, status=404)
+            webhook_logger.warning("Razorpay webhook: invalid tenant %s", tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
 
         webhook_secret = TenantSettings.get(tenant, 'razorpay_webhook_secret', '')
         if not webhook_secret:
-            webhook_logger.error("Razorpay webhook secret not configured for %s", tenant_schema)
-            return Response({'error': 'Webhook not configured'}, status=500)
+            webhook_logger.warning("Razorpay webhook: secret not configured for tenant %s", tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
 
         signature = request.headers.get('X-Razorpay-Signature', '')
+        if not signature:
+            webhook_logger.warning("Razorpay webhook: missing signature for tenant %s", tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
+
         raw_body = request.body
         expected = hmac.new(
             webhook_secret.encode('utf-8'), raw_body, hashlib.sha256
         ).hexdigest()
 
         if not hmac.compare_digest(expected, signature):
-            webhook_logger.warning("Invalid Razorpay webhook signature for %s", tenant_schema)
-            return Response({'error': 'Invalid signature'}, status=400)
+            webhook_logger.warning("Razorpay webhook: invalid signature for tenant %s", tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
 
         try:
             event = json.loads(raw_body)
         except json.JSONDecodeError:
+            webhook_logger.warning("Razorpay webhook: invalid JSON for tenant %s", tenant_schema)
             return Response({'error': 'Invalid JSON'}, status=400)
 
         from apps.nexus_payments.tasks import process_razorpay_webhook
@@ -148,34 +156,48 @@ class CashfreeWebhookView(APIView):
     """
     POST /api/payments/webhooks/cashfree/
     Verifies x-webhook-signature HMAC-SHA256 of timestamp + body.
+    Fail-closed: missing tenant/credentials returns 503, invalid signature returns 401.
     """
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request):
         tenant_schema = request.headers.get('X-Nexus-Tenant', '')
+        if not tenant_schema:
+            webhook_logger.warning("Cashfree webhook: missing X-Nexus-Tenant header")
+            return Response({'error': 'Service unavailable'}, status=503)
+
         try:
             from apps.nexus_core.models import Tenant, TenantSettings
             tenant = Tenant.objects.get(schema_name=tenant_schema)
         except Tenant.DoesNotExist:
-            return Response({'error': 'Invalid tenant'}, status=404)
+            webhook_logger.warning("Cashfree webhook: invalid tenant %s", tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
+
+        secret = TenantSettings.get(tenant, 'cashfree_webhook_secret', '')
+        if not secret:
+            webhook_logger.warning("Cashfree webhook: secret not configured for tenant %s", tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
 
         timestamp = request.headers.get('x-webhook-timestamp', '')
         signature = request.headers.get('x-webhook-signature', '')
-        raw_body = request.body
-        secret = TenantSettings.get(tenant, 'cashfree_webhook_secret', '')
+        if not timestamp or not signature:
+            webhook_logger.warning("Cashfree webhook: missing timestamp or signature for tenant %s", tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
 
-        if not secret:
-            return Response({'error': 'Webhook not configured'}, status=400)
-        if not signature or not hmac.compare_digest(
-            hmac.new(secret.encode(), timestamp.encode() + raw_body, hashlib.sha256).hexdigest(),
-            signature,
-        ):
-            return Response({'error': 'Invalid signature'}, status=403)
+        raw_body = request.body
+        expected = hmac.new(
+            secret.encode(), timestamp.encode() + raw_body, hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(expected, signature):
+            webhook_logger.warning("Cashfree webhook: invalid signature for tenant %s", tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
 
         try:
             event = json.loads(raw_body)
         except json.JSONDecodeError:
+            webhook_logger.warning("Cashfree webhook: invalid JSON for tenant %s", tenant_schema)
             return Response({'error': 'Invalid JSON'}, status=400)
 
         from apps.nexus_payments.tasks import process_cashfree_webhook
@@ -184,7 +206,7 @@ class CashfreeWebhookView(APIView):
             event_type=event.get('type', ''),
             payload=event,
         )
-        return Response({'status': 'received'})
+        return Response({'status': 'received'}, status=200)
 
 
 class PhonePeWebhookView(APIView):
@@ -192,6 +214,7 @@ class PhonePeWebhookView(APIView):
     POST /api/payments/webhooks/phonepe/
     Receives PhonePe payment status callbacks.
     X-VERIFY = SHA256(base64_payload + "/pg/v1/status" + salt_key) + "###" + salt_index
+    Fail-closed: missing tenant/credentials returns 503, invalid signature returns 401.
     """
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -200,45 +223,51 @@ class PhonePeWebhookView(APIView):
         import base64
 
         tenant_schema = request.headers.get('X-Nexus-Tenant', '')
+        if not tenant_schema:
+            webhook_logger.warning("PhonePe webhook: missing X-Nexus-Tenant header")
+            return Response({'error': 'Service unavailable'}, status=503)
+
         try:
             from apps.nexus_core.models import Tenant, TenantSettings
             tenant = Tenant.objects.get(schema_name=tenant_schema)
         except Tenant.DoesNotExist:
-            return Response({'error': 'Invalid tenant'}, status=404)
+            webhook_logger.warning("PhonePe webhook: invalid tenant %s", tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
+
+        salt_key = TenantSettings.get(tenant, 'phonepe_salt_key', '')
+        salt_index = TenantSettings.get(tenant, 'phonepe_salt_index', '1')
+        if not salt_key:
+            webhook_logger.warning("PhonePe webhook: salt_key not configured for tenant %s", tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
+
+        x_verify = request.headers.get('X-VERIFY', '')
+        if not x_verify:
+            webhook_logger.warning("PhonePe webhook: missing X-VERIFY for tenant %s", tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
 
         try:
             body = request.data
             encoded_response = body.get('response', '')
             if not encoded_response:
-                return Response({'error': 'Missing response'}, status=400)
+                webhook_logger.warning("PhonePe webhook: missing response field for tenant %s", tenant_schema)
+                return Response({'error': 'Invalid payload'}, status=400)
 
             decoded = base64.b64decode(encoded_response).decode('utf-8')
             event = json.loads(decoded)
-        except Exception as e:
-            webhook_logger.error("PhonePe webhook parse error: %s", e)
+        except Exception:
+            webhook_logger.warning("PhonePe webhook: payload parse error for tenant %s", tenant_schema)
             return Response({'error': 'Invalid payload'}, status=400)
-
-        x_verify = request.headers.get('X-VERIFY', '')
-        salt_key = TenantSettings.get(tenant, 'phonepe_salt_key', '')
-        salt_index = TenantSettings.get(tenant, 'phonepe_salt_index', '1')
-
-        if not salt_key:
-            webhook_logger.error("PhonePe salt_key not configured for tenant %s", tenant_schema)
-            return Response({'error': 'Webhook not configured'}, status=400)
-        if not x_verify:
-            webhook_logger.warning("PhonePe webhook missing X-VERIFY for %s", tenant_schema)
-            return Response({'error': 'Missing signature'}, status=403)
 
         payload_str = encoded_response + "/pg/v1/status" + salt_key
         computed = hashlib.sha256(payload_str.encode()).hexdigest()
         expected = f"{computed}###{salt_index}"
         if not hmac.compare_digest(expected, x_verify):
-            webhook_logger.warning("Invalid PhonePe X-VERIFY for %s", tenant_schema)
-            return Response({'error': 'Invalid signature'}, status=403)
+            webhook_logger.warning("PhonePe webhook: invalid X-VERIFY for tenant %s", tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
 
         from apps.nexus_payments.tasks import process_phonepe_webhook
         process_phonepe_webhook.delay(tenant_id=str(tenant.id), event=event)
-        return Response({'success': True})
+        return Response({'success': True}, status=200)
 
 
 # ─────────────────────────────────────────────────────────────────────────── #
@@ -412,6 +441,7 @@ class RazorpayNewWebhookView(APIView):
     WebhookEvent cache). HMAC-SHA256 verified.
 
     Handles: payment.captured, payment.failed, refund.processed
+    Fail-closed: missing tenant/credentials returns 503, invalid signature returns 401.
     """
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -419,33 +449,42 @@ class RazorpayNewWebhookView(APIView):
     def post(self, request):
         tenant_schema = request.headers.get('X-Nexus-Tenant', '')
         if not tenant_schema:
-            return Response({'error': 'Missing X-Nexus-Tenant header'}, status=400)
+            webhook_logger.warning('Razorpay new webhook: missing X-Nexus-Tenant header')
+            return Response({'error': 'Service unavailable'}, status=503)
 
         try:
             from apps.nexus_core.models import Tenant
             tenant = Tenant.objects.get(schema_name=tenant_schema)
         except Tenant.DoesNotExist:
-            return Response({'error': 'Invalid tenant'}, status=404)
+            webhook_logger.warning('Razorpay new webhook: invalid tenant %s', tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
 
         raw_body = request.body
         signature = request.headers.get('X-Razorpay-Signature', '')
 
-        # Verify HMAC
+        # Verify HMAC - try to initialize provider first (raises ValueError if not configured = 503)
         try:
             from apps.nexus_payments.providers.razorpay_provider import RazorpayProvider
             provider = RazorpayProvider(tenant)
-            if not provider.verify_webhook(raw_body, signature):
-                webhook_logger.warning(
-                    'Razorpay webhook invalid signature for tenant %s', tenant_schema
-                )
-                return Response({'error': 'Invalid signature'}, status=401)
-        except ValueError as exc:
-            webhook_logger.error('Razorpay webhook config error: %s', exc)
-            return Response({'error': 'Webhook not configured'}, status=500)
+        except ValueError:
+            webhook_logger.warning('Razorpay new webhook: credentials not configured for tenant %s', tenant_schema)
+            return Response({'error': 'Service unavailable'}, status=503)
+
+        # Now check for missing signature (after confirming credentials exist)
+        if not signature:
+            webhook_logger.warning('Razorpay new webhook: missing signature for tenant %s', tenant_schema)
+            return Response({'error': 'Unauthorized'}, status=401)
+
+        if not provider.verify_webhook(raw_body, signature):
+            webhook_logger.warning(
+                'Razorpay new webhook: invalid signature for tenant %s', tenant_schema
+            )
+            return Response({'error': 'Unauthorized'}, status=401)
 
         try:
             event = json.loads(raw_body)
         except json.JSONDecodeError:
+            webhook_logger.warning('Razorpay new webhook: invalid JSON for tenant %s', tenant_schema)
             return Response({'error': 'Invalid JSON'}, status=400)
 
         event_id = event.get('id', '')

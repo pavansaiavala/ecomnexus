@@ -98,11 +98,14 @@ export default function ToSReacceptModal() {
 
   const check = useCallback(async () => {
     if (!user) return;
+    console.log('Checking ToS status...');
     for (const type of ['TOS', 'PRIVACY'] as DocumentType[]) {
       if (acceptedInSessionRef.current.has(type)) continue;
       try {
         const status = (await compliance.getTosStatus(type)) as TosStatus;
+        console.log('ToS status for', type, ':', status);
         if (status?.needs_acceptance) {
+          console.log('Showing', type, 'acceptance modal');
           setPending({
             type,
             currentVersion: status.current_version,
@@ -113,7 +116,8 @@ export default function ToSReacceptModal() {
         } else {
           acceptedInSessionRef.current.add(type);
         }
-      } catch {
+      } catch (err) {
+        console.error('ToS status check failed for', type, ':', err);
         // If the status endpoint fails, don't block the user.
       }
     }
@@ -132,20 +136,25 @@ export default function ToSReacceptModal() {
   }, [check]);
 
   const handleAccept = useCallback(async () => {
-    if (!pending || !agreed) return;
+    if (!pending) return;
+
+    // If checkbox not checked, show error prompting user to check it
+    if (!agreed) {
+      setError('Please check the box above to indicate you have read and accept the terms.');
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     try {
       await compliance.acceptTos(pending.type, pending.currentVersion);
       acceptedInSessionRef.current.add(pending.type);
       setPending(null);
-      // After accepting, re-check to surface the next document (e.g., PRIVACY after TOS)
+      // After accepting, re-check to surface the next document
       check();
     } catch (err: any) {
-      // Show error to user so they know what happened
       const msg = err?.response?.data?.error?.message || err?.message || 'Failed to accept. Please try again.';
       setError(msg);
-      console.error('ToS accept failed:', err);
     } finally {
       setSubmitting(false);
     }
@@ -234,9 +243,13 @@ export default function ToSReacceptModal() {
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="button"
-            style={{ ...btnPrimary, opacity: agreed && !submitting ? 1 : 0.55 }}
+            style={{
+              ...btnPrimary,
+              opacity: submitting ? 0.7 : 1,
+              cursor: submitting ? 'not-allowed' : 'pointer',
+            }}
             onClick={handleAccept}
-            disabled={!agreed || submitting}
+            disabled={submitting}
           >
             {submitting ? <Loader2 size={14} className="animate-spin" /> : null}
             Accept and continue

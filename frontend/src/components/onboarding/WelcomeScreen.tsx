@@ -14,6 +14,16 @@ export default function WelcomeScreen({ onStart, onManualSetup }: WelcomeScreenP
           70% { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); }
           100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
         }
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
         .welcome-avatar {
           animation: pulseRing 2s ease-out infinite;
         }

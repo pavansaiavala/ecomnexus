@@ -174,6 +174,12 @@ const MODULE_PERMISSIONS: Record<string, PermissionConfig> = {
     edit: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
     delete: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
   },
+  connections: {
+    view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN', 'READ_ONLY'],
+    create: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+    edit: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+    delete: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
+  },
   fastCommerce: {
     view: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
     create: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'WAREHOUSE_OPERATOR'],
@@ -224,6 +230,7 @@ export const SIDEBAR_MODULES: Record<string, UserRole[]> = {
   warranty: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'CSR'],
   erp: ['OWNER', 'SUPER_ADMIN', 'IT_ADMIN'],
   fastCommerce: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER'],
+  connections: ['OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN', 'READ_ONLY'],
 };
 
 export const canViewSidebarItem = (role: UserRole | undefined, module: string): boolean => {

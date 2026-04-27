@@ -46,6 +46,7 @@ import {
   LazyERP,
   LazyReports,
   LazyRTO,
+  LazyAppConnections,
 } from '../routes/lazyRoutes';
 
 // URL path ↔ view key mappings for React Router
@@ -76,6 +77,7 @@ const PATH_VIEW_MAP: Record<string, string> = {
   '/fast-commerce': 'fastCommerce',
   '/erp': 'erp',
   '/rto': 'rto',
+  '/connections': 'connections',
 };
 
 const VIEW_PATH_MAP: Record<string, string> = Object.fromEntries(
@@ -114,6 +116,7 @@ const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   fastCommerce: { title: 'Fast Commerce', subtitle: 'Quick commerce and delivery slots' },
   erp: { title: 'ERP Integration', subtitle: 'Sync logs and field mappings' },
   rto: { title: 'RTO Management', subtitle: 'Return-To-Origin tracking and lifecycle' },
+  connections: { title: 'App Connections', subtitle: 'Connect and manage sales channels' },
 };
 
 const viewComponents: Record<string, React.ComponentType<any>> = {
@@ -143,6 +146,7 @@ const viewComponents: Record<string, React.ComponentType<any>> = {
   fastCommerce: LazyFastCommerce,
   erp: LazyERP,
   rto: LazyRTO,
+  connections: LazyAppConnections,
 };
 
 function AppShellContent() {

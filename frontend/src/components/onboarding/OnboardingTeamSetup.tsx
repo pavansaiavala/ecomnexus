@@ -43,9 +43,13 @@ export default function OnboardingTeamSetup({ onComplete, onSkip }: OnboardingTe
     if (validMembers.length === 0) { onComplete(); return; }
     setSending(true);
     try {
-      await api.post('/users/invite/', { invites: validMembers.map(m => ({ email: m.email, role: m.role })) });
+      // Add 5s timeout wrapper to ensure we don't hang indefinitely
+      await Promise.race([
+        api.post('/users/invite/', { invites: validMembers.map(m => ({ email: m.email, role: m.role })) }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000))
+      ]);
     } catch {
-      // Proceed regardless of API availability
+      // Proceed regardless of API availability or timeout
     }
     setSending(false);
     onComplete();

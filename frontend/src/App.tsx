@@ -2,6 +2,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ModuleProvider } from './contexts/ModuleContext';
 import { OnboardingProvider } from './contexts/OnboardingContext';
+import { BrowserRouter } from 'react-router-dom';
 import AppShell from './layouts/AppShell';
 import CookieBanner from './components/compliance/CookieBanner';
 import ToSReacceptModal from './components/compliance/ToSReacceptModal';
@@ -13,10 +14,12 @@ function App() {
       <ToastProvider>
         <ModuleProvider>
           <OnboardingProvider>
-            <AppShell />
-            {/* Compliance surfaces — render globally; internally gate on auth/route */}
-            <ToSReacceptModal />
-            <CookieBanner />
+            <BrowserRouter>
+              <AppShell />
+              {/* Compliance surfaces — render globally; internally gate on auth/route */}
+              <ToSReacceptModal />
+              <CookieBanner />
+            </BrowserRouter>
           </OnboardingProvider>
         </ModuleProvider>
       </ToastProvider>

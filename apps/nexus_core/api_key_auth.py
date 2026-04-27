@@ -9,9 +9,10 @@ Rate limiting: enforced per ApiKey.rate_limit_rpm via Redis sliding window.
 import hashlib
 import logging
 import time
+from functools import wraps
 
 from rest_framework.authentication import BaseAuthentication
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
 logger = logging.getLogger(__name__)
 
@@ -83,3 +84,166 @@ class ApiKeyPermission:
             return True
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied(f"API key missing required scope: {scope}")
+
+    @staticmethod
+    def has_scope(request, scope: str) -> bool:
+        """Check if request has the required scope (doesn't raise)."""
+        api_key = getattr(request, 'api_key', None)
+        if not api_key:
+            return True  # JWT auth — no scope check
+        scopes = api_key.scopes or []
+        return scope in scopes or 'admin' in scopes
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Scope Definitions for App Connections
+# ─────────────────────────────────────────────────────────────────────────────
+
+class IntegrationScopes:
+    """
+    Standard scopes for integration/channel APIs.
+
+    Usage:
+        @requires_scopes(['integrations.read'])
+        def my_view(request):
+            ...
+    """
+    READ = 'integrations.read'
+    WRITE = 'integrations.write'
+    SYNC = 'integrations.sync'
+    DELETE = 'integrations.delete'
+
+    WEBHOOKS_READ = 'webhooks.read'
+    WEBHOOKS_WRITE = 'webhooks.write'
+
+    ALL = [
+        READ, WRITE, SYNC, DELETE,
+        WEBHOOKS_READ, WEBHOOKS_WRITE,
+    ]
+
+
+def requires_scopes(scopes: list[str]):
+    """
+    Decorator to require specific scopes for API key authentication.
+
+    JWT authentication bypasses scope checks (assumes full permissions).
+
+    Usage:
+        @requires_scopes(['integrations.read', 'integrations.write'])
+        def my_view(request):
+            ...
+    """
+    def decorator(func):
+        @wraps(func)
+        def wrapper(view_instance, request, *args, **kwargs):
+            api_key = getattr(request, 'api_key', None)
+            if api_key:
+                # API key auth — check scopes
+                key_scopes = api_key.scopes or []
+                if 'admin' in key_scopes:
+                    return func(view_instance, request, *args, **kwargs)
+
+                missing = [s for s in scopes if s not in key_scopes]
+                if missing:
+                    raise PermissionDenied(
+                        f"API key missing required scopes: {', '.join(missing)}"
+                    )
+            # JWT auth or scope check passed
+            return func(view_instance, request, *args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def requires_read_scope(func):
+    """Require integrations.read scope for API keys."""
+    return requires_scopes([IntegrationScopes.READ])(func)
+
+
+def requires_write_scope(func):
+    """Require integrations.write scope for API keys."""
+    return requires_scopes([IntegrationScopes.WRITE])(func)
+
+
+def requires_sync_scope(func):
+    """Require integrations.sync scope for API keys."""
+    return requires_scopes([IntegrationScopes.SYNC])(func)
+
+
+def requires_webhook_read_scope(func):
+    """Require webhooks.read scope for API keys."""
+    return requires_scopes([IntegrationScopes.WEBHOOKS_READ])(func)
+
+
+def requires_webhook_write_scope(func):
+    """Require webhooks.write scope for API keys."""
+    return requires_scopes([IntegrationScopes.WEBHOOKS_WRITE])(func)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Permission Classes with Scope Enforcement
+# ─────────────────────────────────────────────────────────────────────────────
+
+from rest_framework.permissions import BasePermission
+
+
+class HasIntegrationReadScope(BasePermission):
+    """
+    Permission class for integrations.read scope.
+    Allows JWT auth (full access) or API key with integrations.read scope.
+    """
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        # Check API key scope if using API key auth
+        if hasattr(request, 'api_key') and request.api_key:
+            return ApiKeyPermission.has_scope(request, IntegrationScopes.READ)
+        # JWT auth allowed
+        return True
+
+
+class HasIntegrationWriteScope(BasePermission):
+    """
+    Permission class for integrations.write scope.
+    """
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if hasattr(request, 'api_key') and request.api_key:
+            return ApiKeyPermission.has_scope(request, IntegrationScopes.WRITE)
+        return True
+
+
+class HasIntegrationSyncScope(BasePermission):
+    """
+    Permission class for integrations.sync scope.
+    """
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if hasattr(request, 'api_key') and request.api_key:
+            return ApiKeyPermission.has_scope(request, IntegrationScopes.SYNC)
+        return True
+
+
+class HasWebhookReadScope(BasePermission):
+    """
+    Permission class for webhooks.read scope.
+    """
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if hasattr(request, 'api_key') and request.api_key:
+            return ApiKeyPermission.has_scope(request, IntegrationScopes.WEBHOOKS_READ)
+        return True
+
+
+class HasWebhookWriteScope(BasePermission):
+    """
+    Permission class for webhooks.write scope.
+    """
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if hasattr(request, 'api_key') and request.api_key:
+            return ApiKeyPermission.has_scope(request, IntegrationScopes.WEBHOOKS_WRITE)
+        return True

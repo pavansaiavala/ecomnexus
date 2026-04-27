@@ -37,6 +37,16 @@ export default function CompletionScreen({ stats, onGoToDashboard, onTakeTour }:
           60% { transform: scale(1.15); opacity: 1; }
           100% { transform: scale(1); opacity: 1; }
         }
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
         .cs-check { animation: scaleIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
         .cs-headline { animation: fadeInUp 0.5s 0.2s ease both; opacity: 0; }
         .cs-stats { animation: fadeInUp 0.5s 0.35s ease both; opacity: 0; }

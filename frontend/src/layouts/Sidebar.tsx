@@ -187,6 +187,16 @@ const ERPIcon = () => (
   </svg>
 );
 
+const ConnectionsIcon = () => (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="6" cy="6" r="3" />
+    <circle cx="14" cy="14" r="3" />
+    <path d="M8.5 8.5l3 3" />
+    <circle cx="14" cy="6" r="2" />
+    <circle cx="6" cy="14" r="2" />
+  </svg>
+);
+
 const iconMap: Record<string, React.FC> = {
   dashboard: DashboardIcon,
   orders: OrdersIcon,
@@ -213,6 +223,7 @@ const iconMap: Record<string, React.FC> = {
   warranty: WarrantyIcon,
   fastCommerce: FastCommerceIcon,
   erp: ERPIcon,
+  connections: ConnectionsIcon,
 };
 
 const allSections: { title: string; items: { id: string; label: string }[] }[] = [
@@ -247,6 +258,7 @@ const allSections: { title: string; items: { id: string; label: string }[] }[] =
     items: [
       { id: 'vendors', label: 'Vendors' },
       { id: 'marketplace', label: 'Marketplace' },
+      { id: 'connections', label: 'App Connections' },
       { id: 'b2b', label: 'B2B Portal' },
       { id: 'engagement', label: 'Engagement' },
       { id: 'promotions', label: 'Promotions' },
