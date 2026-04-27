@@ -37,7 +37,7 @@ export default function MFAChallenge({
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <div style={{
-        background: '#fff', borderRadius: '16px',
+        background: 'var(--bg)', borderRadius: '16px',
         padding: '40px', width: '400px', maxWidth: 'calc(100vw - 40px)',
         boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
       }}>

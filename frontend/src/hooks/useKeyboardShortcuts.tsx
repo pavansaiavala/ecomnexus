@@ -174,7 +174,7 @@ export function useTableShortcuts(actions: {
 export const KeyboardShortcutsHelp: React.FC<{ shortcuts: ShortcutConfig[] }> = ({ shortcuts }) => {
   return (
     <div style={{
-      background: '#fff',
+      background: 'var(--bg)',
       borderRadius: '12px',
       padding: '24px',
       maxWidth: '400px',

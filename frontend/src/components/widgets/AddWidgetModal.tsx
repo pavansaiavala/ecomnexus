@@ -86,7 +86,7 @@ export default function AddWidgetModal({
       <div style={{
         position: 'fixed', top: '60px', left: '50%', transform: 'translateX(-50%)',
         width: '520px', maxWidth: 'calc(100vw - 40px)',
-        background: '#fff', borderRadius: '12px', zIndex: 60,
+        background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
         boxShadow: '0 20px 60px rgba(0,0,0,0.3)', overflow: 'hidden',
       }}>
         <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--cream3)' }}>
@@ -103,7 +103,7 @@ export default function AddWidgetModal({
                   style={{
                     padding: '16px',
                     textAlign: 'left',
-                    background: '#fff',
+                    background: 'var(--bg)',
                     border: '1.5px solid var(--cream3)',
                     borderRadius: '10px',
                     cursor: 'pointer',
@@ -177,7 +177,7 @@ export default function AddWidgetModal({
 
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--cream3)', display: 'flex', justifyContent: 'space-between' }}>
           <button onClick={onClose} style={{
-            padding: '9px 16px', background: '#fff', border: '1px solid var(--cream3)',
+            padding: '9px 16px', background: 'var(--bg)', border: '1px solid var(--cream3)',
             borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer'
           }}>Cancel</button>
           {selectedType && (

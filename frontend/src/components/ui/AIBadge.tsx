@@ -29,7 +29,7 @@ export default function AIBadge({
   const getColorForScore = (s: number): { bg: string; color: string; border: string } => {
     if (s >= 80) return { bg: 'rgba(34,197,94,0.12)', color: 'var(--green)', border: 'rgba(34,197,94,0.3)' };
     if (s >= 60) return { bg: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: 'rgba(245,158,11,0.3)' };
-    if (s >= 40) return { bg: 'rgba(124,58,237,0.12)', color: 'var(--purple)', border: 'rgba(124,58,237,0.3)' };
+    if (s >= 40) return { bg: 'rgba(249,115,22,0.12)', color: 'var(--orange)', border: 'rgba(249,115,22,0.3)' };
     return { bg: 'rgba(239,68,68,0.12)', color: 'var(--red)', border: 'rgba(239,68,68,0.3)' };
   };
 
@@ -38,7 +38,7 @@ export default function AIBadge({
       case 'A': return { bg: 'rgba(34,197,94,0.12)', color: 'var(--green)', border: 'rgba(34,197,94,0.3)' };
       case 'B': return { bg: 'rgba(59,130,246,0.12)', color: 'var(--blue)', border: 'rgba(59,130,246,0.3)' };
       case 'C': return { bg: 'rgba(245,158,11,0.12)', color: 'var(--amber)', border: 'rgba(245,158,11,0.3)' };
-      case 'D': return { bg: 'rgba(124,58,237,0.12)', color: 'var(--purple)', border: 'rgba(124,58,237,0.3)' };
+      case 'D': return { bg: 'rgba(249,115,22,0.12)', color: 'var(--orange)', border: 'rgba(249,115,22,0.3)' };
       case 'F': return { bg: 'rgba(239,68,68,0.12)', color: 'var(--red)', border: 'rgba(239,68,68,0.3)' };
       default: return { bg: 'var(--cream2)', color: 'var(--text-muted)', border: 'var(--cream3)' };
     }
@@ -387,8 +387,8 @@ export function VerdictAIBadge({
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: '3px',
           padding: '2px 6px', fontSize: '9px', fontWeight: 700, letterSpacing: '0.05em',
-          background: 'rgba(139,92,246,0.1)', color: 'var(--purple)',
-          border: '1px solid rgba(139,92,246,0.2)', borderRadius: '4px',
+          background: 'rgba(99,102,241,0.10)', color: 'var(--ai)',
+          border: '1px solid rgba(99,102,241,0.20)', borderRadius: '4px',
           whiteSpace: 'nowrap',
         }}>
           {modelIcon(model)}

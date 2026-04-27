@@ -359,7 +359,7 @@ function ToggleRow({ label, description, checked, locked, onChange }: ToggleRowP
             width: '20px',
             height: '20px',
             borderRadius: '50%',
-            background: '#fff',
+            background: 'var(--bg)',
             transform: checked ? 'translateX(20px)' : 'translateX(0)',
             transition: 'transform 0.2s',
           }}

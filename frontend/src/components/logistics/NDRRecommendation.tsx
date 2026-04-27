@@ -60,7 +60,7 @@ const ACTION_CONFIG: Record<string, { label: string; icon: React.ReactNode; colo
     label: 'Alternate Point',
     icon: <Navigation size={16} />,
     color: 'var(--purple)',
-    bgColor: 'rgba(139,92,246,0.1)'
+    bgColor: 'rgba(200,64,10,0.1)'
   }
 };
 
@@ -184,7 +184,7 @@ export default function NDRRecommendation({
       {/* Header */}
       <div style={{
         padding: '14px 16px',
-        background: 'linear-gradient(135deg, rgba(124,58,237,0.08), rgba(245,158,11,0.08))',
+        background: 'linear-gradient(135deg, rgba(200,64,10,0.08), rgba(245,158,11,0.08))',
         borderBottom: '1px solid var(--card-border)',
         display: 'flex',
         alignItems: 'center',
@@ -195,7 +195,7 @@ export default function NDRRecommendation({
             width: '32px',
             height: '32px',
             borderRadius: '8px',
-            background: 'rgba(124,58,237,0.15)',
+            background: 'rgba(200,64,10,0.15)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -366,7 +366,7 @@ export default function NDRRecommendation({
                   alignItems: 'center',
                   gap: '10px',
                   padding: '10px 12px',
-                  background: '#fff',
+                  background: 'var(--bg)',
                   borderRadius: '6px'
                 }}
               >

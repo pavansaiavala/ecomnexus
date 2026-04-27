@@ -97,7 +97,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
           {import.meta.env.DEV && this.state.error && (
             <div style={{
-              background: '#fff',
+              background: 'var(--bg)',
               border: '1px solid var(--card-border)',
               borderRadius: '8px',
               padding: '16px',

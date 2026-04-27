@@ -31,7 +31,7 @@ export default function PasswordChange({
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 59 }} onClick={onClose} />
       <div style={{
         position: 'fixed', top: '60px', left: '50%', transform: 'translateX(-50%)',
-        width: '420px', background: '#fff', borderRadius: '12px', zIndex: 60,
+        width: '420px', background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
         padding: '24px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
       }}>
         <h2 style={{ fontSize: '17px', fontWeight: 700, marginBottom: '16px' }}>Change Password</h2>
@@ -48,7 +48,7 @@ export default function PasswordChange({
         
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '8px' }}>
           <button onClick={onClose}
-            style={{ padding: '10px 16px', background: '#fff', border: '1px solid var(--cream3)',
+            style={{ padding: '10px 16px', background: 'var(--bg)', border: '1px solid var(--cream3)',
               borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
           <button onClick={submit} disabled={saving}
             style={{ padding: '10px 18px', background: 'var(--purple)', color: '#fff',

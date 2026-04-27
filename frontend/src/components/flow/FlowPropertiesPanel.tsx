@@ -128,11 +128,11 @@ export default function FlowPropertiesPanel({
 const inputStyle = () => ({
   width: '100%', padding: '8px 10px',
   border: '1px solid var(--cream3)', borderRadius: '6px',
-  fontSize: '13px', fontFamily: 'var(--font)', outline: 'none', background: '#fff',
+  fontSize: '13px', fontFamily: 'var(--font)', outline: 'none', background: 'var(--bg)',
 });
 
 const addBtnStyle = () => ({
-  padding: '6px 10px', background: '#fff',
+  padding: '6px 10px', background: 'var(--bg)',
   border: '1px dashed var(--cream3)', color: 'var(--text-secondary)',
   borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
 });

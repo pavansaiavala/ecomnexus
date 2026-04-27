@@ -24,7 +24,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 59 }} onClick={onClose} />
       <div style={{
         position: 'fixed', top: '80px', left: '50%', transform: 'translateX(-50%)',
-        width: '400px', background: '#fff', borderRadius: '12px', zIndex: 60,
+        width: '400px', background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
         padding: '32px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
       }}>
         {!submitted ? (
@@ -39,7 +39,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
                 border: '1px solid var(--cream3)', borderRadius: '6px',
                 fontSize: '14px', outline: 'none', marginBottom: '14px' }} />
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={onClose} style={{ flex: 1, padding: '10px', background: '#fff',
+              <button onClick={onClose} style={{ flex: 1, padding: '10px', background: 'var(--bg)',
                 border: '1px solid var(--cream3)', borderRadius: '6px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
               <button onClick={submit} disabled={!email || loading}
                 style={{ flex: 1, padding: '10px', background: 'var(--purple)', color: '#fff',

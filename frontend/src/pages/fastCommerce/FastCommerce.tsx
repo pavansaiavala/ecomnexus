@@ -133,7 +133,7 @@ function ZoneFormModal({
 
   return (
     <div style={modalOverlay}>
-      <div style={modalBox}>
+      <div role="dialog" aria-modal={true} style={modalBox}>
         <div style={modalHead}>
           <div style={{ fontSize: '15px', fontWeight: 700 }}>{zone ? 'Edit Zone' : 'New Zone'}</div>
           <button onClick={onClose} style={iconBtn}><X size={16} /></button>
@@ -186,7 +186,7 @@ function ZoneFormModal({
                 position: 'absolute', top: '3px',
                 left: isActive ? '20px' : '3px',
                 width: '16px', height: '16px', borderRadius: '50%',
-                background: '#fff', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                background: 'var(--bg)', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
               }} />
             </div>
           </div>
@@ -267,7 +267,7 @@ function DarkStoreFormModal({
 
   return (
     <div style={modalOverlay}>
-      <div style={{ ...modalBox, maxWidth: '560px' }}>
+      <div role="dialog" aria-modal={true} style={{ ...modalBox, maxWidth: '560px' }}>
         <div style={modalHead}>
           <div style={{ fontSize: '15px', fontWeight: 700 }}>{store ? 'Edit Dark Store' : 'New Dark Store'}</div>
           <button onClick={onClose} style={iconBtn}><X size={16} /></button>
@@ -329,6 +329,9 @@ export default function FastCommerce() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [invLoading, setInvLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Confirm dialog
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
 
   // Zone modal
   const [zoneModal, setZoneModal] = useState<{ open: boolean; zone: DeliveryZone | null }>({ open: false, zone: null });
@@ -397,16 +400,21 @@ export default function FastCommerce() {
   useEffect(() => { if (tab === 'slots') loadSlots(); }, [tab, loadSlots]);
   useEffect(() => { if (tab === 'inventory' && selectedStore) loadInventory(selectedStore); }, [tab, selectedStore, loadInventory]);
 
-  const handleDeleteZone = async (zone: DeliveryZone) => {
-    const ok = window.confirm(`Delete zone "${zone.name}"?`);
-    if (!ok) return;
-    try {
-      await api.fastCommerce.deleteZone(zone.id);
-      toast.success('Zone deleted');
-      load();
-    } catch {
-      toast.error('Delete failed');
-    }
+  const handleDeleteZone = (zone: DeliveryZone) => {
+    setConfirmState({
+      title: 'Delete Zone',
+      message: `Delete zone "${zone.name}"?`,
+      onConfirm: async () => {
+        setConfirmState(null);
+        try {
+          await api.fastCommerce.deleteZone(zone.id);
+          toast.success('Zone deleted');
+          load();
+        } catch {
+          toast.error('Delete failed');
+        }
+      },
+    });
   };
 
   const handleCreateSlot = async () => {
@@ -889,6 +897,19 @@ export default function FastCommerce() {
           onClose={() => setStoreModal({ open: false, store: null })}
           onSaved={load}
         />
+      )}
+
+      {confirmState && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 1000 }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>{confirmState.title}</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>{confirmState.message}</p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button onClick={() => setConfirmState(null)} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Cancel</button>
+              <button onClick={confirmState.onConfirm} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: 'none', background: 'var(--red)', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Confirm</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -64,22 +64,33 @@ def get_route(task_type: str) -> tuple[str, str]:
     return ('OLLAMA', 'qwen2.5:7b')
 
 
-def call_ollama(model: str, system_prompt: str, user_input: str) -> InferenceResult:
+def call_ollama(
+    model: str,
+    system_prompt: str,
+    user_input: str,
+    messages: list[dict] | None = None,
+) -> InferenceResult:
     """Call Ollama local inference server."""
     import requests
 
     base_url = getattr(settings, 'OLLAMA_BASE_URL', 'http://localhost:11434')
     start = time.time()
 
+    # Use provided messages (history + current) or fall back to single-turn
+    if messages:
+        chat_messages = [{'role': 'system', 'content': system_prompt}] + messages
+    else:
+        chat_messages = [
+            {'role': 'system', 'content': system_prompt},
+            {'role': 'user', 'content': user_input},
+        ]
+
     try:
         response = requests.post(
             f"{base_url}/api/chat",
             json={
                 'model': model,
-                'messages': [
-                    {'role': 'system', 'content': system_prompt},
-                    {'role': 'user', 'content': user_input},
-                ],
+                'messages': chat_messages,
                 'stream': False,
                 'format': 'json',
             },

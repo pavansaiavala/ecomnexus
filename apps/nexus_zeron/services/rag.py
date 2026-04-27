@@ -122,6 +122,7 @@ def search(
 def ask_with_context(
     tenant_id: str,
     question: str,
+    history: list[dict] | None = None,
     collection_types: list[str] | None = None,
     n_results: int = 5,
 ) -> dict:
@@ -129,7 +130,7 @@ def ask_with_context(
     Full RAG pipeline: search + synthesise answer.
     1. Search across specified collections
     2. Build context from results
-    3. Call Llama3.1:8b to synthesise answer
+    3. Call Llama3.1:8b to synthesise answer, preserving conversation history
     """
     if collection_types is None:
         collection_types = ['orders', 'products', 'tickets', 'policies']
@@ -152,18 +153,24 @@ def ask_with_context(
         for doc in top_context
     )
 
-    # Synthesise answer via Ollama
+    system_prompt = (
+        "You are Zeron, an AI assistant for an e-commerce operations platform. "
+        "Answer the user's question using ONLY the context provided below. "
+        "If the context doesn't contain the answer, say so. "
+        "Be concise and specific.\n\n"
+        f"CONTEXT:\n{context_text}"
+    )
+
+    # Build message list: prior history + current question
+    messages = list(history or [])
+    messages.append({'role': 'user', 'content': question})
+
     from apps.nexus_zeron.services.router import call_ollama
     result = call_ollama(
         model='llama3.1:8b',
-        system_prompt=(
-            "You are Zeron, an AI assistant for an e-commerce operations platform. "
-            "Answer the user's question using ONLY the context provided below. "
-            "If the context doesn't contain the answer, say so. "
-            "Be concise and specific.\n\n"
-            f"CONTEXT:\n{context_text}"
-        ),
+        system_prompt=system_prompt,
         user_input=question,
+        messages=messages,
     )
 
     return {

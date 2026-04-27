@@ -596,7 +596,7 @@ export default function WhatsAppIntegration() {
           justifyContent: 'center'
         }}>
           <div style={{
-            background: '#fff',
+            background: 'var(--bg)',
             borderRadius: '12px',
             padding: '24px',
             width: '400px',

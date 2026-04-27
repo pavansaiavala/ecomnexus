@@ -201,7 +201,7 @@ function ERPConnectWizard({ onClose, onConnected }: WizardProps) {
       }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div style={{
+      <div role="dialog" aria-modal={true} style={{
         background: 'var(--bg)', borderRadius: '14px', width: '520px',
         maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
         border: '1px solid var(--border-light)',
@@ -222,7 +222,7 @@ function ERPConnectWizard({ onClose, onConnected }: WizardProps) {
           {[1, 2, 3, 4].map(s => (
             <div key={s} style={{
               flex: 1, height: '3px', borderRadius: '2px',
-              background: s <= step ? 'var(--purple-dark, #7c3aed)' : 'var(--border-light)',
+              background: s <= step ? 'var(--purple-dark, #C8400A)' : 'var(--border-light)',
               transition: 'background 0.2s',
             }} />
           ))}
@@ -243,12 +243,12 @@ function ERPConnectWizard({ onClose, onConnected }: WizardProps) {
                     onClick={() => setSelectedSystem(sys.id)}
                     style={{
                       padding: '16px', borderRadius: '10px', cursor: 'pointer',
-                      border: `2px solid ${selectedSystem === sys.id ? 'var(--purple-dark, #7c3aed)' : 'var(--border-light)'}`,
+                      border: `2px solid ${selectedSystem === sys.id ? 'var(--purple-dark, #C8400A)' : 'var(--border-light)'}`,
                       background: selectedSystem === sys.id ? 'var(--purple-light, #f5f3ff)' : 'var(--bg-secondary)',
                       transition: 'all 0.15s',
                     }}
                   >
-                    <Database size={20} style={{ color: selectedSystem === sys.id ? 'var(--purple-dark, #7c3aed)' : 'var(--text-muted)', marginBottom: '8px' }} />
+                    <Database size={20} style={{ color: selectedSystem === sys.id ? 'var(--purple-dark, #C8400A)' : 'var(--text-muted)', marginBottom: '8px' }} />
                     <div style={{ fontSize: '13px', fontWeight: 700 }}>{sys.name}</div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>{sys.description}</div>
                   </div>
@@ -304,12 +304,12 @@ function ERPConnectWizard({ onClose, onConnected }: WizardProps) {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
                 {SYNC_SCOPES.map(scope => (
-                  <label key={scope} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '12px 14px', borderRadius: '8px', background: syncScope.includes(scope) ? 'var(--purple-light, #f5f3ff)' : 'var(--bg-secondary)', border: `1px solid ${syncScope.includes(scope) ? 'var(--purple-dark, #7c3aed)' : 'var(--border-light)'}` }}>
+                  <label key={scope} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '12px 14px', borderRadius: '8px', background: syncScope.includes(scope) ? 'var(--purple-light, #f5f3ff)' : 'var(--bg-secondary)', border: `1px solid ${syncScope.includes(scope) ? 'var(--purple-dark, #C8400A)' : 'var(--border-light)'}` }}>
                     <input
                       type="checkbox"
                       checked={syncScope.includes(scope)}
                       onChange={() => toggleScope(scope)}
-                      style={{ accentColor: 'var(--purple-dark, #7c3aed)', width: '15px', height: '15px' }}
+                      style={{ accentColor: 'var(--purple-dark, #C8400A)', width: '15px', height: '15px' }}
                     />
                     <span style={{ fontSize: '13px', fontWeight: 600 }}>{scope}</span>
                   </label>
@@ -440,7 +440,7 @@ function MappingEditor({ onClose }: MappingEditorProps) {
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div style={{ background: 'var(--bg)', borderRadius: '14px', width: '860px', maxHeight: '88vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', border: '1px solid var(--border-light)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '14px', width: '860px', maxHeight: '88vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', border: '1px solid var(--border-light)' }}>
         <div style={{ padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1 }}>
           <div>
             <div style={{ fontSize: '16px', fontWeight: 700 }}>Field Mapping Editor</div>
@@ -746,7 +746,7 @@ export default function ERP() {
                 const isBusy = job && (job.status === 'RUNNING' || job.status === 'PENDING');
                 return (
                   <div key={conn.id} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '12px 16px', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
-                    <Database size={18} style={{ color: 'var(--purple-dark, #7c3aed)', flexShrink: 0 }} />
+                    <Database size={18} style={{ color: 'var(--purple-dark, #C8400A)', flexShrink: 0 }} />
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: '13px', fontWeight: 700 }}>{conn.system}</div>
                       {job ? (

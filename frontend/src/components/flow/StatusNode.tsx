@@ -33,11 +33,11 @@ function StatusNode({ data, selected }: { data: StatusNodeData; selected?: boole
     <div
       style={{
         minWidth: '180px',
-        background: '#fff',
+        background: 'var(--bg)',
         border: `2px solid ${borderColor}`,
         borderRadius: '12px',
         padding: '12px 14px',
-        boxShadow: selected ? '0 4px 20px rgba(124,58,237,0.25)' : '0 2px 8px rgba(0,0,0,0.08)',
+        boxShadow: selected ? '0 4px 20px rgba(200,64,10,0.25)' : '0 2px 8px rgba(0,0,0,0.08)',
         fontFamily: 'var(--font)',
       }}
     >

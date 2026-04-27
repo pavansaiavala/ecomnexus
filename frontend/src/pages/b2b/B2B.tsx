@@ -57,7 +57,7 @@ const quoteStatusColors: Record<QuoteStatus, { bg: string; color: string }> = {
   DRAFT:    { bg: 'var(--cream2)', color: 'var(--text-muted)' },
   SENT:     { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' },
   ACCEPTED: { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' },
-  CONVERTED:{ bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' },
+  CONVERTED:{ bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' },
   EXPIRED:  { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' },
   REJECTED: { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' },
 };
@@ -81,7 +81,7 @@ function Modal({ title, onClose, children, wide }: {
 }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '720px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '720px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -348,7 +348,7 @@ const AccountsTab = () => {
                   <td style={{ ...td, fontSize: '12px' }}>Net {acc.payment_terms?.net_days ?? acc.payment_terms_days ?? 30}</td>
                   <td style={td}>
                     {tier ? (
-                      <span style={{ fontSize: '11px', padding: '2px 7px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>
+                      <span style={{ fontSize: '11px', padding: '2px 7px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>
                         {tier.name}
                       </span>
                     ) : <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Standard</span>}
@@ -860,7 +860,7 @@ const QuotesTab = () => {
 
             {/* Price tier info banner */}
             {accountPriceTier && (
-              <div style={{ padding: '10px 14px', background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.2)', borderRadius: '8px', fontSize: '12px', color: 'var(--purple)', fontWeight: 600 }}>
+              <div style={{ padding: '10px 14px', background: 'rgba(200,64,10,0.08)', border: '1px solid rgba(200,64,10,0.2)', borderRadius: '8px', fontSize: '12px', color: 'var(--purple)', fontWeight: 600 }}>
                 <Tag size={12} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                 Price tier "{accountPriceTier.name}" applied — {accountPriceTier.discount_percent}% discount
               </div>
@@ -1052,7 +1052,7 @@ const ApprovalsTab = () => {
               <span style={{ fontSize: '11px', padding: '3px 8px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)', borderRadius: '20px', fontWeight: 600 }}>{tier1Pending.length} Tier 1</span>
             )}
             {tier2Pending.length > 0 && (
-              <span style={{ fontSize: '11px', padding: '3px 8px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>{tier2Pending.length} Tier 2</span>
+              <span style={{ fontSize: '11px', padding: '3px 8px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>{tier2Pending.length} Tier 2</span>
             )}
           </div>
         </div>
@@ -1073,7 +1073,7 @@ const ApprovalsTab = () => {
       {(tierFilter === 'ALL' || tierFilter === 'TIER_2') && tier2Pending.length > 0 && (
         <div>
           <h3 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ padding: '3px 8px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', borderRadius: '20px', fontSize: '11px' }}>TIER 2</span>
+            <span style={{ padding: '3px 8px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', borderRadius: '20px', fontSize: '11px' }}>TIER 2</span>
             Pending Queue
           </h3>
           <ApprovalQueue approvals={tier2Pending} onApprove={handleApprove} onReject={a => { setRejectTarget(a); setRejectReason(''); }} actionLoading={actionLoading} getAge={getAge} />
@@ -1113,7 +1113,7 @@ const ApprovalsTab = () => {
                   <td style={{ ...td, fontWeight: 600 }}>{a.account_name || a.company_name || '—'}</td>
                   <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 600 }}>{fmt((a.amount || a.total_amount || a.total_paise || 0) / 100)}</td>
                   <td style={td}>
-                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: isTier2 ? 'rgba(139,92,246,0.1)' : 'rgba(59,130,246,0.1)', color: isTier2 ? 'var(--purple)' : 'var(--blue)' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '20px', background: isTier2 ? 'rgba(200,64,10,0.1)' : 'rgba(59,130,246,0.1)', color: isTier2 ? 'var(--purple)' : 'var(--blue)' }}>
                       {a.approver_level || 'TIER_1'}
                     </span>
                   </td>
@@ -1347,13 +1347,13 @@ const InvoicesTab = () => {
               const daysOD = getDaysOverdue(inv.due_date, inv.status);
               const isSelected = selectedInvoices.has(inv.id);
               return (
-                <tr key={inv.id} style={{ background: isSelected ? 'rgba(124,58,237,0.03)' : 'transparent' }}>
+                <tr key={inv.id} style={{ background: isSelected ? 'rgba(200,64,10,0.03)' : 'transparent' }}>
                   <td style={{ ...td, textAlign: 'center' }}>
                     {!inv.is_consolidated && <input type="checkbox" checked={isSelected} onChange={() => toggleInvoice(inv.id)} />}
                   </td>
                   <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--blue)' }}>
                     {inv.invoice_number}
-                    {inv.is_consolidated && <span style={{ fontSize: '9px', marginLeft: '6px', padding: '2px 6px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', borderRadius: '4px' }}>CONSOLIDATED</span>}
+                    {inv.is_consolidated && <span style={{ fontSize: '9px', marginLeft: '6px', padding: '2px 6px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', borderRadius: '4px' }}>CONSOLIDATED</span>}
                   </td>
                   <td style={{ ...td, fontWeight: 600 }}>{inv.account_name || inv.company_name || '—'}</td>
                   <td style={{ ...td, fontFamily: 'var(--mono)', fontWeight: 600 }}>{fmt((inv.total_amount || 0) / 100)}</td>
@@ -1551,7 +1551,7 @@ const PriceTiersTab = () => {
                 <tr key={tier.id}>
                   <td style={{ ...td, fontWeight: 700 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '11px', padding: '3px 8px', background: 'rgba(139,92,246,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>
+                      <span style={{ fontSize: '11px', padding: '3px 8px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', borderRadius: '20px', fontWeight: 600 }}>
                         {tier.name}
                       </span>
                     </div>

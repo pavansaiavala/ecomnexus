@@ -390,7 +390,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
     >
       <div
         style={{
-          background: '#fff', borderRadius: '14px', width: '100%',
+          background: 'var(--bg)', borderRadius: '14px', width: '100%',
           maxWidth: '860px', maxHeight: 'calc(100vh - 48px)',
           boxShadow: '0 24px 64px rgba(0,0,0,0.18)',
           display: 'flex', flexDirection: 'column', gap: 0,
@@ -401,12 +401,12 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '20px 24px', borderBottom: '1px solid var(--card-border)',
-          background: '#fff', borderRadius: '14px 14px 0 0',
+          background: 'var(--bg)', borderRadius: '14px 14px 0 0',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(124, 58, 237, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              background: 'rgba(200, 64, 10, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
               <Zap size={18} style={{ color: 'var(--purple)' }} />
             </div>
@@ -533,7 +533,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
                     {idx > 0 && (
                       <span style={{
                         fontSize: '10px', fontWeight: 700, padding: '3px 8px',
-                        background: 'rgba(124, 58, 237, 0.1)', color: 'var(--purple)',
+                        background: 'rgba(200, 64, 10, 0.1)', color: 'var(--purple)',
                         borderRadius: '4px', flexShrink: 0
                       }}>AND</span>
                     )}
@@ -674,7 +674,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '16px 24px', borderTop: '1px solid var(--card-border)',
-          background: '#fff', borderRadius: '0 0 14px 14px',
+          background: 'var(--bg)', borderRadius: '0 0 14px 14px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
@@ -686,7 +686,7 @@ export default function RuleBuilderModal({ open, onClose, onSave, initialData, s
               }}
             >
               <div style={{
-                width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+                width: '18px', height: '18px', borderRadius: '50%', background: 'var(--bg)',
                 transform: form.is_active ? 'translateX(18px)' : 'translateX(0)', transition: 'transform 0.2s',
               }} />
             </button>

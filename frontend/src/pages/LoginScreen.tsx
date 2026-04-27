@@ -382,7 +382,7 @@ export default function LoginScreen() {
                 >
                   <div style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>Email</div>
                   <div style={{ fontFamily: 'var(--mono)', color: 'var(--text-primary)', fontSize: '12px' }}>
-                    admin@nexus.test
+                    admin@nexusoms.com
                   </div>
                 </div>
                 <div
@@ -395,7 +395,7 @@ export default function LoginScreen() {
                 >
                   <div style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>Password</div>
                   <div style={{ fontFamily: 'var(--mono)', color: 'var(--text-primary)', fontSize: '12px' }}>
-                    admin123
+                    Admin@1234
                   </div>
                 </div>
               </div>

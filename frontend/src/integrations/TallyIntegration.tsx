@@ -469,7 +469,7 @@ export default function TallyIntegration() {
                       fontSize: '11px',
                       padding: '2px 8px',
                       borderRadius: '4px',
-                      background: log.type === 'EXPORT' ? 'rgba(59,130,246,0.1)' : 'rgba(139,92,246,0.1)',
+                      background: log.type === 'EXPORT' ? 'rgba(59,130,246,0.1)' : 'rgba(200,64,10,0.1)',
                       color: log.type === 'EXPORT' ? 'var(--blue)' : 'var(--purple)'
                     }}>
                       {log.type}

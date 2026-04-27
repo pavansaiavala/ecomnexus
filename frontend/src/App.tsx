@@ -1,3 +1,4 @@
+import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ModuleProvider } from './contexts/ModuleContext';
@@ -8,16 +9,18 @@ import './styles/theme.css';
 
 function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <ModuleProvider>
-          <AppShell />
-          {/* Compliance surfaces — render globally; internally gate on auth/route */}
-          <ToSReacceptModal />
-          <CookieBanner />
-        </ModuleProvider>
-      </ToastProvider>
-    </AuthProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <ToastProvider>
+          <ModuleProvider>
+            <AppShell />
+            {/* Compliance surfaces — render globally; internally gate on auth/route */}
+            <ToSReacceptModal />
+            <CookieBanner />
+          </ModuleProvider>
+        </ToastProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

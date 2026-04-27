@@ -56,7 +56,7 @@ export default function MFAEnrollModal({
       <div style={{
         position: 'fixed', top: '60px', left: '50%', transform: 'translateX(-50%)',
         width: '500px', maxWidth: 'calc(100vw - 40px)',
-        background: '#fff', borderRadius: '12px', zIndex: 60,
+        background: 'var(--bg)', borderRadius: '12px', zIndex: 60,
         boxShadow: '0 20px 60px rgba(0,0,0,0.3)', overflow: 'hidden',
       }}>
         {/* Header */}
@@ -81,7 +81,7 @@ export default function MFAEnrollModal({
               <img src={qrCodeUrl} alt="MFA QR Code" style={{
                 width: '200px', height: '200px',
                 border: '1px solid var(--cream3)', borderRadius: '8px',
-                padding: '12px', background: '#fff',
+                padding: '12px', background: 'var(--bg)',
                 margin: '0 auto 16px',
               }} />
             ) : (
@@ -167,7 +167,7 @@ export default function MFAEnrollModal({
             }}>
               {backupCodes.map(code => (
                 <div key={code} style={{
-                  padding: '8px', background: '#fff', borderRadius: '4px',
+                  padding: '8px', background: 'var(--bg)', borderRadius: '4px',
                   textAlign: 'center', letterSpacing: '0.05em',
                 }}>{code}</div>
               ))}
@@ -209,6 +209,6 @@ const primaryBtn = () => ({
   border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
 });
 const secondaryBtn = () => ({
-  padding: '10px 16px', background: '#fff', color: 'var(--text-primary)',
+  padding: '10px 16px', background: 'var(--bg)', color: 'var(--text-primary)',
   border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
 });

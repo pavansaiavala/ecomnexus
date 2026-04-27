@@ -88,7 +88,7 @@ export default function SecurityAlerts() {
               disabled={acknowledging === a.id}
               style={{
                 padding: '4px 10px', flexShrink: 0,
-                background: '#fff', border: '1px solid rgba(245,158,11,0.4)',
+                background: 'var(--bg)', border: '1px solid rgba(245,158,11,0.4)',
                 borderRadius: '4px', fontSize: '11px', fontWeight: 600,
                 color: '#b45309', cursor: acknowledging === a.id ? 'not-allowed' : 'pointer',
                 opacity: acknowledging === a.id ? 0.6 : 1,

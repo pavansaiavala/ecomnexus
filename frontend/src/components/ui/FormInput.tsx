@@ -73,7 +73,7 @@ export const FormInput: React.FC<FormInputProps> = ({
           onFocus={(e) => {
             if (!hasError && !showValid) {
               e.currentTarget.style.borderColor = 'var(--purple)';
-              e.currentTarget.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)';
+              e.currentTarget.style.boxShadow = '0 0 0 3px rgba(200,64,10,0.10)';
             }
             props.onFocus?.(e);
           }}
@@ -256,7 +256,7 @@ export const FormTextarea: React.FC<FormTextareaProps> = ({
           borderRadius: '8px',
           border: `1px solid ${hasError ? 'var(--red)' : 'var(--card-border)'}`,
           fontSize: '13px',
-          background: '#fff',
+          background: 'var(--bg)',
           color: 'var(--text-primary)',
           outline: 'none',
           resize: 'vertical',
@@ -268,7 +268,7 @@ export const FormTextarea: React.FC<FormTextareaProps> = ({
         onFocus={(e) => {
           if (!hasError) {
             e.currentTarget.style.borderColor = 'var(--purple)';
-            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)';
+            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(200,64,10,0.10)';
           }
           props.onFocus?.(e);
         }}
@@ -342,7 +342,7 @@ export const FormSelect: React.FC<FormSelectProps> = ({
           borderRadius: '8px',
           border: `1px solid ${hasError ? 'var(--red)' : 'var(--card-border)'}`,
           fontSize: '13px',
-          background: '#fff',
+          background: 'var(--bg)',
           color: 'var(--text-primary)',
           outline: 'none',
           cursor: 'pointer',
@@ -357,7 +357,7 @@ export const FormSelect: React.FC<FormSelectProps> = ({
         onFocus={(e) => {
           if (!hasError) {
             e.currentTarget.style.borderColor = 'var(--purple)';
-            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)';
+            e.currentTarget.style.boxShadow = '0 0 0 3px rgba(200,64,10,0.10)';
           }
           props.onFocus?.(e);
         }}

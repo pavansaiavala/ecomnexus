@@ -71,7 +71,7 @@ services:
   flowise:
     image: flowiseai/flowise:latest
     environment:
-      PORT: 3001
+      PORT: 3002
       FLOWISE_USERNAME: ${FLOWISE_USERNAME:-admin}
       FLOWISE_PASSWORD: ${FLOWISE_PASSWORD:-flowise123}
       APIKEY_PATH: /root/.flowise
@@ -79,7 +79,7 @@ services:
     volumes:
       - flowise_data:/root/.flowise
     ports:
-      - "3001:3001"
+      - "3002:3002"
     depends_on:
       - ollama
 

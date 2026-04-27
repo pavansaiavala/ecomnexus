@@ -174,10 +174,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }}>
             <div style={{
               width: '52px', height: '52px', borderRadius: '50%',
-              background: 'rgba(124,58,237,0.12)',
+              background: 'rgba(200,64,10,0.10)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--purple, #7c3aed)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--purple, #C8400A)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
             </div>
@@ -192,7 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             <button
               onClick={() => setShowExpiredModal(false)}
               style={{
-                padding: '10px 28px', background: 'var(--purple, #7c3aed)', color: '#fff',
+                padding: '10px 28px', background: 'var(--purple, #C8400A)', color: '#fff',
                 border: 'none', borderRadius: '8px', fontSize: '14px', fontWeight: 600,
                 cursor: 'pointer', marginTop: '4px',
               }}

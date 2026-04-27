@@ -77,7 +77,7 @@ export default function SessionsList() {
           </div>
           {!s.is_current && (
             <button onClick={() => revoke(s.id)}
-              style={{ padding: '6px 12px', background: '#fff', color: 'var(--red)',
+              style={{ padding: '6px 12px', background: 'var(--bg)', color: 'var(--red)',
                 border: '1px solid var(--red)', borderRadius: '6px',
                 fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
             >Revoke</button>
@@ -88,7 +88,7 @@ export default function SessionsList() {
       {sessions.filter(s => !s.is_current).length > 0 && (
         <div style={{ padding: '14px 24px' }}>
           <button onClick={revokeAllOthers}
-            style={{ padding: '8px 14px', background: '#fff', color: 'var(--red)',
+            style={{ padding: '8px 14px', background: 'var(--bg)', color: 'var(--red)',
               border: '1px solid var(--red)', borderRadius: '6px',
               fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
           >Sign out of all other sessions</button>

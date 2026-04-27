@@ -207,9 +207,9 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
   const getAssignmentColor = (type: Assignment['assignment_type']) => {
     switch (type) {
       case 'product': return { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' };
-      case 'category': return { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' };
+      case 'category': return { bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' };
       case 'channel': return { bg: 'rgba(20,184,166,0.1)', color: 'var(--teal)' };
-      case 'default': return { bg: 'rgba(124,58,237,0.1)', color: 'var(--purple)' };
+      case 'default': return { bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' };
     }
   };
 
@@ -367,7 +367,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
         <div style={{
           padding: '12px 20px',
           borderTop: '1px solid var(--card-border)',
-          background: 'rgba(124,58,237,0.03)',
+          background: 'rgba(200,64,10,0.03)',
           fontSize: '11px',
           color: 'var(--text-muted)'
         }}>
@@ -389,7 +389,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
         }} onClick={() => setShowAddModal(false)}>
           <div
             style={{
-              background: '#fff',
+              background: 'var(--bg)',
               borderRadius: '12px',
               width: '480px',
               maxWidth: '90vw',
@@ -432,7 +432,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                       }}
                       style={{
                         padding: '12px',
-                        background: selectedType === option.type ? 'rgba(124,58,237,0.1)' : 'var(--cream)',
+                        background: selectedType === option.type ? 'rgba(200,64,10,0.1)' : 'var(--cream)',
                         border: `2px solid ${selectedType === option.type ? 'var(--purple)' : 'var(--card-border)'}`,
                         borderRadius: '8px',
                         cursor: 'pointer',
@@ -483,7 +483,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                             alignItems: 'center',
                             gap: '10px',
                             padding: '10px 12px',
-                            background: targetId === channel.id ? 'rgba(124,58,237,0.1)' : 'var(--cream)',
+                            background: targetId === channel.id ? 'rgba(200,64,10,0.1)' : 'var(--cream)',
                             border: `1px solid ${targetId === channel.id ? 'var(--purple)' : 'var(--card-border)'}`,
                             borderRadius: '8px',
                             cursor: 'pointer'
@@ -537,7 +537,7 @@ export default function FlowAssignmentPanel({ flowId, flowName }: FlowAssignment
                           left: 0,
                           right: 0,
                           marginTop: '4px',
-                          background: '#fff',
+                          background: 'var(--bg)',
                           border: '1px solid var(--card-border)',
                           borderRadius: '8px',
                           boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
