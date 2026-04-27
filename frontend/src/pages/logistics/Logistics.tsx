@@ -26,7 +26,7 @@ const inp = { width: '100%', padding: '10px 12px', borderRadius: '8px', border: 
 const StatusBadge = ({ status }: { status: string }) => {
   const map: Record<string, { bg: string; color: string }> = {
     'Label Generated': { bg: 'var(--blue)', color: '#fff' },
-    'In Transit': { bg: 'var(--purple)', color: '#fff' },
+    'In Transit': { bg: 'var(--accent)', color: '#fff' },
     'Out for Delivery': { bg: 'var(--lemon)', color: '#fff' },
     'Delivered': { bg: 'var(--green)', color: '#fff' },
     'NDR': { bg: 'var(--red)', color: '#fff' },
@@ -139,7 +139,7 @@ const CarrierConfigModal = ({ carrier, onClose }: { carrier: any; onClose: () =>
               onClick={() => setForm(f => ({ ...f, sandbox_mode: !f.sandbox_mode }))}
               style={{
                 width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer',
-                background: form.sandbox_mode ? 'var(--purple)' : 'var(--text-muted)',
+                background: form.sandbox_mode ? 'var(--accent)' : 'var(--text-muted)',
                 position: 'relative', transition: 'background 0.2s',
               }}
             >
@@ -244,7 +244,7 @@ const ShipmentsTab = () => {
         {[
           { label: 'Total Shipments', value: stats.total, icon: Package, color: 'var(--blue)' },
           { label: 'Delivered', value: stats.delivered, icon: CheckCircle2, color: 'var(--green)' },
-          { label: 'In Transit', value: stats.inTransit, icon: Truck, color: 'var(--purple)' },
+          { label: 'In Transit', value: stats.inTransit, icon: Truck, color: 'var(--accent)' },
           { label: 'NDR Pending', value: stats.ndr, icon: AlertTriangle, color: 'var(--red)' },
         ].map((s, i) => (
           <div key={i} style={{ ...cardStyle, padding: '16px 20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -268,7 +268,7 @@ const ShipmentsTab = () => {
           {['ALL', 'In Transit', 'Delivered', 'NDR'].map(s => (
             <button key={s} onClick={() => setStatusFilter(s)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: statusFilter === s ? 'var(--purple)' : 'var(--bg-secondary)',
+              background: statusFilter === s ? 'var(--accent)' : 'var(--bg-secondary)',
               color: statusFilter === s ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{s}</button>
           ))}
@@ -277,7 +277,7 @@ const ShipmentsTab = () => {
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} /></div>
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
@@ -315,7 +315,7 @@ const ShipmentsTab = () => {
                         <div>{s.awb}</div>
                         {latestEvent && !isExpanded && (
                           <div style={{ marginTop: '3px' }}>
-                            <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 6px', borderRadius: '10px', background: 'var(--purple)', color: '#fff' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 6px', borderRadius: '10px', background: 'var(--accent)', color: '#fff' }}>
                               {latestEvent.status}
                             </span>
                           </div>
@@ -347,7 +347,7 @@ const ShipmentsTab = () => {
                           <div style={{ padding: '16px 24px 20px 56px' }}>
                             {tracking?.loading && (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                                <Loader2 size={16} className="animate-spin" style={{ color: 'var(--purple)' }} />
+                                <Loader2 size={16} className="animate-spin" style={{ color: 'var(--accent)' }} />
                                 Loading tracking events...
                               </div>
                             )}
@@ -362,7 +362,7 @@ const ShipmentsTab = () => {
                                 {tracking.data.current_status && (
                                   <div style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Current Status:</span>
-                                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--purple)' }}>{tracking.data.current_status}</span>
+                                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent)' }}>{tracking.data.current_status}</span>
                                     {tracking.data.estimated_delivery && (
                                       <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>· EDD: {fmtDate(tracking.data.estimated_delivery)}</span>
                                     )}
@@ -447,7 +447,7 @@ const CarriersTab = () => {
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} /></div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
           {carriers.map((c: any) => (
@@ -455,7 +455,7 @@ const CarriersTab = () => {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'var(--cream2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Truck size={20} style={{ color: 'var(--purple)' }} />
+                    <Truck size={20} style={{ color: 'var(--accent)' }} />
                   </div>
                   <div>
                     <p style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.name}</p>
@@ -553,7 +553,7 @@ const NdrTab = () => {
           {['ALL', 'PENDING', 'REATTEMPT', 'RTO', 'RESOLVED'].map(f => (
             <button key={f} onClick={() => setFilter(f)} style={{
               padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
-              background: filter === f ? 'var(--purple)' : 'var(--bg-secondary)',
+              background: filter === f ? 'var(--accent)' : 'var(--bg-secondary)',
               color: filter === f ? '#fff' : 'var(--text-secondary)', border: 'none', cursor: 'pointer'
             }}>{f}</button>
           ))}
@@ -562,7 +562,7 @@ const NdrTab = () => {
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} /></div>
       ) : (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
@@ -629,7 +629,7 @@ export default function Logistics() {
       </div>
       <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--bg-secondary)', borderRadius: '10px', padding: '4px', width: 'fit-content' }}>
         {tabs.map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--purple)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: activeTab === tab.id ? 'var(--accent)' : 'transparent', color: activeTab === tab.id ? '#fff' : 'var(--text-secondary)' }}>
             {tab.icon} {tab.label}
           </button>
         ))}

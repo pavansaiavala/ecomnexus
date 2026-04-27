@@ -12,7 +12,7 @@ export default function AppLayout({ currentView, onNavigate, children }: AppLayo
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
       <Sidebar
         currentView={currentView}
         onNavigate={onNavigate}
@@ -20,13 +20,13 @@ export default function AppLayout({ currentView, onNavigate, children }: AppLayo
         onClose={() => setSidebarOpen(false)}
       />
 
-      <div className="lg:pl-64 min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col" style={{ paddingLeft: 'var(--sidebar-width)' }}>
         <Header
           onMenuClick={() => setSidebarOpen(true)}
           onNavigate={onNavigate}
         />
 
-        <main className="flex-1 p-6 overflow-auto">
+        <main className="flex-1 overflow-auto" style={{ padding: '20px 24px' }}>
           {children}
         </main>
       </div>

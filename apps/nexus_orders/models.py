@@ -168,9 +168,16 @@ class OrderChannel(models.TextChoices):
     AMAZON = 'AMAZON', 'Amazon'
     FLIPKART = 'FLIPKART', 'Flipkart'
     MEESHO = 'MEESHO', 'Meesho'
+    JIOMART = 'JIOMART', 'JioMart'
+    MYNTRA = 'MYNTRA', 'Myntra'
+    EBAY = 'EBAY', 'eBay'
+    META = 'META', 'Meta Commerce'
     BLINKIT = 'BLINKIT', 'Blinkit'
     ZEPTO = 'ZEPTO', 'Zepto'
     SWIGGY = 'SWIGGY', 'Swiggy Instamart'
+    WIX = 'WIX', 'Wix'
+    DUKAAN = 'DUKAAN', 'Dukaan'
+    HOSTINGER = 'HOSTINGER', 'Hostinger'
     MANUAL = 'MANUAL', 'Manual Entry'
 
 

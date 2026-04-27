@@ -454,12 +454,19 @@ class TenantSettingsViewSet(viewsets.ModelViewSet):
     serializer_class = TenantSettingsSerializer
     permission_classes = [IsSettingsAdmin]
     http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+    ordering = ['-updated_at']
 
     def get_queryset(self):
-        return TenantSettings.objects.filter(tenant=self.request.nexus_tenant)
+        return TenantSettings.objects.filter(tenant=self.request.nexus_tenant).order_by('-updated_at')
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)
+
+    @action(detail=False, methods=['get'], url_path='tenant')
+    def tenant(self, request):
+        """GET /api/settings/tenant/ — Current tenant settings summary."""
+        from apps.nexus_core.serializers import TenantSerializer
+        return Response(TenantSerializer(request.nexus_tenant).data)
 
     @action(detail=False, methods=['get'], url_path='by-key')
     def by_key(self, request):

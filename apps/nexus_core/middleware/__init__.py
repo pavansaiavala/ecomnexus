@@ -91,47 +91,45 @@ class NexusTenantMiddleware(MiddlewareMixin):
     """
     Runs after TenantMainMiddleware. Extracts tenant from JWT claims,
     validates, caches the Tenant object, and sets it in threading.local().
+    Falls back to request.tenant (set by django-tenants) when JWT has no tenant_id.
     """
 
     def process_request(self, request):
         request.nexus_tenant = None
 
+        # Fallback 1: use tenant already resolved by django-tenants middleware
+        tenant = getattr(request, 'tenant', None)
+
+        # Fallback 2: extract tenant_id from JWT token
         auth_header = request.META.get('HTTP_AUTHORIZATION', '')
-        if not auth_header.startswith('Bearer '):
-            return None
-
-        token_str = auth_header.split(' ', 1)[1]
-
-        try:
-            from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-            from rest_framework_simplejwt.tokens import UntypedToken
-
+        if auth_header.startswith('Bearer '):
+            token_str = auth_header.split(' ', 1)[1]
             try:
-                validated = UntypedToken(token_str)
-            except (InvalidToken, TokenError):
-                return None
+                from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+                from rest_framework_simplejwt.tokens import UntypedToken
 
-            tenant_id = validated.payload.get('tenant_id')
-            if not tenant_id:
-                return None
-
-            cache_key = f'tenant:{tenant_id}'
-            tenant = cache.get(cache_key)
-
-            if tenant is None:
-                from apps.nexus_core.models import Tenant
                 try:
-                    tenant = Tenant.objects.get(id=tenant_id, is_active=True)
-                    cache.set(cache_key, tenant, TENANT_CACHE_TTL)
-                except Tenant.DoesNotExist:
-                    logger.warning("Tenant %s not found or inactive", tenant_id)
-                    return None
+                    validated = UntypedToken(token_str)
+                except (InvalidToken, TokenError):
+                    pass
+                else:
+                    tenant_id = validated.payload.get('tenant_id')
+                    if tenant_id:
+                        cache_key = f'tenant:{tenant_id}'
+                        tenant = cache.get(cache_key)
+                        if tenant is None:
+                            from apps.nexus_core.models import Tenant
+                            try:
+                                tenant = Tenant.objects.get(id=tenant_id, is_active=True)
+                                cache.set(cache_key, tenant, TENANT_CACHE_TTL)
+                            except Tenant.DoesNotExist:
+                                logger.warning("Tenant %s not found or inactive", tenant_id)
+            except Exception:
+                logger.exception("Error in NexusTenantMiddleware")
 
+        if tenant is not None:
             request.nexus_tenant = tenant
             set_current_tenant(tenant)
-
-        except Exception:
-            logger.exception("Error in NexusTenantMiddleware")
 
         return None
 

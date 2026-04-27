@@ -379,10 +379,10 @@ function CouponFormModal({ coupon, onClose, onSaved }: CouponFormModalProps) {
                     padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 600,
                     cursor: 'pointer',
                     border: form.channels.includes(ch)
-                      ? '1.5px solid var(--purple-dark)'
+                      ? '1.5px solid var(--accent-dark)'
                       : '1.5px solid var(--border-light)',
-                    background: form.channels.includes(ch) ? 'var(--purple-light)' : 'var(--bg-secondary)',
-                    color: form.channels.includes(ch) ? 'var(--purple-dark)' : 'var(--text-muted)',
+                    background: form.channels.includes(ch) ? 'var(--accent-light)' : 'var(--bg-secondary)',
+                    color: form.channels.includes(ch) ? 'var(--accent-dark)' : 'var(--text-muted)',
                   }}
                 >
                   {ch}
@@ -542,7 +542,7 @@ function RedemptionsTab() {
                   {redemptions.map(r => (
                     <tr key={r.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
                       <td style={{ padding: '12px 16px' }}>
-                        <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: '12px', color: 'var(--purple-dark)' }}>
+                        <span style={{ fontFamily: 'var(--mono)', fontWeight: 700, fontSize: '12px', color: 'var(--accent-dark)' }}>
                           {r.coupon_code}
                         </span>
                       </td>
@@ -653,7 +653,7 @@ export default function Promotions() {
   const tabStyle = (t: Tab): React.CSSProperties => ({
     padding: '7px 18px', borderRadius: '8px', fontWeight: 600, fontSize: '13px',
     border: 'none', cursor: 'pointer',
-    background: tab === t ? 'var(--purple-dark)' : 'transparent',
+    background: tab === t ? 'var(--accent-dark)' : 'transparent',
     color: tab === t ? '#fff' : 'var(--text-muted)',
     transition: 'background 0.15s, color 0.15s',
   });
@@ -746,7 +746,7 @@ export default function Promotions() {
                     {/* Left: code + meta */}
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--purple-dark)' }}>
+                        <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--accent-dark)' }}>
                           {c.code}
                         </span>
                         <span style={{
@@ -768,7 +768,7 @@ export default function Promotions() {
                     {/* Right: value + actions */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--purple-dark)', letterSpacing: '-0.5px' }}>
+                        <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-dark)', letterSpacing: '-0.5px' }}>
                           {c.discount_type === 'PERCENTAGE' && `${c.discount_value}%`}
                           {c.discount_type === 'FIXED_AMOUNT' && `₹${(c.discount_value / 100).toFixed(0)}`}
                           {c.discount_type === 'FREE_SHIPPING' && 'FREE SHIP'}

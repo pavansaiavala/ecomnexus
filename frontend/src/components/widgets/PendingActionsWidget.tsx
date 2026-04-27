@@ -56,7 +56,7 @@ export default function PendingActionsWidget({ config: _config }: { config: any 
           label: 'PO Approvals',
           count: extract(posRes),
           icon: '🏢',
-          color: 'var(--purple)',
+          color: 'var(--accent)',
           href: '/vendors/purchase-orders?status=PENDING_APPROVAL',
         },
         {

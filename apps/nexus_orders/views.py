@@ -223,7 +223,7 @@ class OrderViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             'priority': order.priority,
         })
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], url_path='sla-alerts')
     def sla_alerts(self, request):
         """GET /api/orders/sla-alerts/ — Get orders with approaching SLA deadlines."""
         from apps.nexus_orders.services.sla_service import SLAService

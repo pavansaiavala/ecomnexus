@@ -1,13 +1,33 @@
 """
 Abstract channel adapter. Every e-commerce channel integration implements this.
+
+Extended with:
+  - CircuitBreakerMixin  : prevents cascade failures
+  - HTTPMixin            : requests session with logging, correlation IDs
+  - RetryMixin           : exponential backoff wrapper
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
+import logging
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
+import requests
+
+from apps.nexus_channels.adapters.circuit_breaker import CircuitBreaker
+from apps.nexus_channels.services.rate_limiter import ChannelRateLimiter
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Data classes (canonical shapes)
+# ---------------------------------------------------------------------------
 
 @dataclass
 class ChannelAddress:
@@ -109,11 +129,27 @@ class ChannelFulfillment:
 
 
 @dataclass
+class ChannelProductPayload:
+    """Channel-specific product payload for create/update."""
+    channel_sku: str
+    name: str
+    description: str
+    price_paise: int
+    compare_price_paise: Optional[int] = None
+    images: List[str] = field(default_factory=list)
+    attributes: dict = field(default_factory=dict)
+    inventory_qty: Optional[int] = None
+    category_id: Optional[str] = None
+    channel_metadata: dict = field(default_factory=dict)
+
+
+@dataclass
 class PushResult:
     success: bool
     response_status: Optional[int] = None
     response_body: dict = field(default_factory=dict)
     error: Optional[str] = None
+    channel_listing_id: Optional[str] = None
 
 
 @dataclass
@@ -131,7 +167,122 @@ class HealthStatus:
     checked_at: Optional[datetime] = None
 
 
-class AbstractChannelAdapter(ABC):
+# ---------------------------------------------------------------------------
+# Mixins
+# ---------------------------------------------------------------------------
+
+class CircuitBreakerMixin:
+    """Adds circuit breaker to an adapter."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._circuit = CircuitBreaker(self.connection)
+
+    def _check_circuit(self) -> bool:
+        return self._circuit.allow_request()
+
+    def _record_success(self) -> None:
+        self._circuit.record_success()
+
+    def _record_failure(self) -> None:
+        self._circuit.record_failure()
+
+
+class HTTPMixin:
+    """Provides a requests.Session with timeout, logging, and correlation IDs."""
+
+    DEFAULT_TIMEOUT = (10, 30)  # (connect, read)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._session: Optional[requests.Session] = None
+        self._correlation_id: Optional[str] = None
+
+    def _get_session(self) -> requests.Session:
+        if self._session is None:
+            self._session = requests.Session()
+            self._session.headers.update({
+                'Accept': 'application/json',
+                'User-Agent': 'EcomNexus-IntegrationHub/1.0',
+            })
+        return self._session
+
+    def _set_correlation_id(self, cid: str) -> None:
+        self._correlation_id = cid
+        if self._session:
+            self._session.headers['X-Correlation-Id'] = cid
+
+    def _request(
+        self,
+        method: str,
+        url: str,
+        **kwargs
+    ) -> requests.Response:
+        session = self._get_session()
+        kwargs.setdefault('timeout', self.DEFAULT_TIMEOUT)
+        start = time.time()
+        try:
+            resp = session.request(method, url, **kwargs)
+            latency = int((time.time() - start) * 1000)
+            logger.debug(
+                "[%s] %s %s -> %d (%dms)",
+                self._correlation_id or '-',
+                method.upper(),
+                url,
+                resp.status_code,
+                latency,
+            )
+            return resp
+        except requests.RequestException as exc:
+            latency = int((time.time() - start) * 1000)
+            logger.warning(
+                "[%s] %s %s FAILED after %dms: %s",
+                self._correlation_id or '-',
+                method.upper(),
+                url,
+                latency,
+                exc,
+            )
+            raise
+
+
+class RetryMixin:
+    """Exponential backoff retry wrapper.
+
+    Backoff intervals: 10s, 30s, 120s, 600s, 3600s
+    """
+
+    BACKOFF_SECONDS = [10, 30, 120, 600, 3600]
+    MAX_RETRIES = 5
+
+    def _with_retry(self, fn, *args, **kwargs):
+        """Execute fn with exponential backoff on failure."""
+        last_exc = None
+        for attempt in range(self.MAX_RETRIES + 1):
+            try:
+                return fn(*args, **kwargs)
+            except Exception as exc:
+                last_exc = exc
+                if attempt >= self.MAX_RETRIES:
+                    break
+                delay = self.BACKOFF_SECONDS[min(attempt, len(self.BACKOFF_SECONDS) - 1)]
+                logger.warning(
+                    "Retry %d/%d for %s after %ds: %s",
+                    attempt + 1,
+                    self.MAX_RETRIES,
+                    fn.__name__,
+                    delay,
+                    exc,
+                )
+                time.sleep(delay)
+        raise last_exc
+
+
+# ---------------------------------------------------------------------------
+# Abstract adapter
+# ---------------------------------------------------------------------------
+
+class AbstractChannelAdapter(ABC, CircuitBreakerMixin, HTTPMixin, RetryMixin):
     """Every channel subclasses this."""
 
     channel_code: str
@@ -140,10 +291,14 @@ class AbstractChannelAdapter(ABC):
     supports_price_push: bool = False
     supports_fulfillment_push: bool = True
     supports_refund_push: bool = True
+    supports_product_push: bool = True
     rate_limit_per_minute: int = 60
 
     def __init__(self, connection):
+        # MRO handles mixin init chains
         self.connection = connection
+        self.rate_limiter = ChannelRateLimiter(connection)
+        super().__init__()
 
     # === Inbound ===
 
@@ -179,6 +334,14 @@ class AbstractChannelAdapter(ABC):
     @abstractmethod
     def cancel_order(self, channel_order_id: str, reason: str) -> PushResult: ...
 
+    # === Product catalog ===
+
+    @abstractmethod
+    def push_products(self, products: List[ChannelProductPayload]) -> List[PushResult]: ...
+
+    @abstractmethod
+    def fetch_products(self, limit: int = 50, offset: int = 0) -> List[ChannelProductPayload]: ...
+
     # === Metadata ===
 
     @abstractmethod
@@ -186,3 +349,28 @@ class AbstractChannelAdapter(ABC):
 
     @abstractmethod
     def register_webhooks(self, callback_url: str) -> List[WebhookRegistration]: ...
+
+    # === Utility helpers ===
+
+    def _hmac_verify(self, secret: str, body: bytes, header_hmac: str, digest: str = 'sha256') -> bool:
+        """Verify HMAC-SHA256 (or other digest) signature."""
+        expected = hmac.new(
+            secret.encode('utf-8'),
+            body,
+            getattr(hashlib, digest, hashlib.sha256)
+        ).hexdigest()
+        return hmac.compare_digest(expected, header_hmac)
+
+    def _check_rate_limit(self, endpoint: str) -> None:
+        """Raise if rate limit exceeded (callers should catch and retry)."""
+        status = self.rate_limiter.check(endpoint, self.rate_limit_per_minute)
+        if not status.allowed:
+            from time import sleep
+            logger.warning(
+                "Rate limit hit for %s:%s endpoint=%s, retry_after=%.1fs",
+                self.connection.tenant_id,
+                self.channel_code,
+                endpoint,
+                status.retry_after_seconds,
+            )
+            sleep(status.retry_after_seconds)

@@ -34,18 +34,18 @@ const icons: Record<ToastType, typeof CheckCircle> = {
   info: Info,
 };
 
-const styles: Record<ToastType, string> = {
-  success: 'border-green-200 bg-green-50 text-green-800',
-  error: 'border-red-200 bg-red-50 text-red-800',
-  warning: 'border-amber-200 bg-amber-50 text-amber-800',
-  info: 'border-blue-200 bg-blue-50 text-blue-800',
+const styles: Record<ToastType, React.CSSProperties> = {
+  success: { borderColor: 'var(--green-light)', background: 'var(--green-soft)', color: 'var(--green-dark)' },
+  error: { borderColor: 'var(--red-light)', background: 'var(--red-soft)', color: 'var(--red-dark)' },
+  warning: { borderColor: 'var(--lemon-light)', background: 'var(--lemon-soft)', color: 'var(--lemon-dark)' },
+  info: { borderColor: 'var(--blue-light)', background: 'var(--blue-soft)', color: 'var(--blue-dark)' },
 };
 
 const iconStyles: Record<ToastType, string> = {
-  success: 'text-green-500',
-  error: 'text-red-500',
-  warning: 'text-amber-500',
-  info: 'text-blue-500',
+  success: 'text-[var(--green)]',
+  error: 'text-[var(--red)]',
+  warning: 'text-[var(--lemon)]',
+  info: 'text-[var(--blue)]',
 };
 
 let toastIdCounter = 0;
@@ -107,16 +107,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 80, scale: 0.95 }}
                 transition={{ duration: 0.2 }}
-                className={cn(
-                  'flex items-start gap-3 rounded-lg border p-4 shadow-lg',
-                  styles[toast.type]
-                )}
+                className="flex items-start gap-3 border p-4"
+                style={{
+                  borderRadius: 'var(--radius)',
+                  border: '1px solid',
+                  boxShadow: 'var(--shadow-md)',
+                  ...styles[toast.type],
+                }}
               >
                 <Icon className={cn('h-5 w-5 shrink-0 mt-0.5', iconStyles[toast.type])} />
-                <p className="flex-1 text-sm font-medium">{toast.message}</p>
+                <p className="flex-1 text-sm font-medium" style={{ color: 'inherit' }}>{toast.message}</p>
                 <button
                   onClick={() => removeToast(toast.id)}
-                  className="shrink-0 opacity-60 hover:opacity-100 transition"
+                  className="shrink-0 transition"
+                  style={{ opacity: 0.6, color: 'inherit' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.6'; }}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -133,25 +139,52 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-[110] flex items-center justify-center"
+            style={{ background: 'rgba(0, 0, 0, 0.5)' }}
           >
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white rounded-xl shadow-2xl p-6 max-w-md mx-4 w-full"
+              className="p-6 max-w-md mx-4 w-full"
+              style={{
+                background: 'var(--bg-elevated)',
+                borderRadius: 'var(--radius)',
+                border: '1px solid var(--border)',
+                boxShadow: 'var(--shadow-lg)',
+              }}
             >
-              <p className="text-slate-800 text-sm mb-6">{confirmState.message}</p>
+              <p className="text-sm mb-6" style={{ color: 'var(--text-primary)' }}>{confirmState.message}</p>
               <div className="flex justify-end gap-3">
                 <button
                   onClick={() => handleConfirm(false)}
-                  className="btn-secondary"
+                  className="btn"
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-elevated)',
+                    color: 'var(--text-secondary)',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => handleConfirm(true)}
                   className="btn-primary"
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--text-primary)',
+                    background: 'var(--text-primary)',
+                    color: 'var(--bg)',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
                 >
                   Confirm
                 </button>

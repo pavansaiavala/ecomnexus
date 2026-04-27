@@ -35,9 +35,9 @@ const TYPE_VIEW: Record<string, string> = {
   shipment: 'logistics', shipments: 'logistics',
 };
 
-// Colors per result type group (no orange)
+// Colors per result type group
 const TYPE_COLOR: Record<string, { bg: string; color: string }> = {
-  orders: { bg: 'var(--purple-light)', color: 'var(--purple-dark)' },
+  orders: { bg: 'var(--accent-light)', color: 'var(--accent-dark)' },
   customers: { bg: 'var(--blue-light)', color: 'var(--blue-dark)' },
   products: { bg: 'var(--green-light)', color: 'var(--green-dark)' },
 };
@@ -209,36 +209,31 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
         className="nx-topbar-hamburger icon-btn"
         onClick={onMenuClick}
         aria-label="Open menu"
-        style={{ display: 'flex', flexShrink: 0 }}
       >
         <Menu size={18} />
       </button>
 
       {/* Title */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', flexShrink: 0 }}>
+      <div className="nx-topbar-title-wrap">
         <span className="nx-topbar-title">{title}</span>
         {subtitle && <span className="nx-topbar-sub">{subtitle}</span>}
       </div>
 
       {/* Search */}
-      <div ref={searchRef} className="nx-topbar-search">
-        {searchLoading ? (
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            style={{ color: 'var(--purple)', animation: 'spin 0.8s linear infinite' }}
-          >
-            <circle cx="10" cy="10" r="8" strokeOpacity="0.25" />
-            <path d="M10 2a8 8 0 018 8" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <circle cx="9" cy="9" r="5" />
-            <path d="m15 15-3-3" />
-          </svg>
-        )}
+      <div ref={searchRef} className="nx-search-wrap">
+        <span className="nx-search-icon">
+          {searchLoading ? (
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="animate-spin nx-icon-sm">
+              <circle cx="10" cy="10" r="8" strokeOpacity="0.25" />
+              <path d="M10 2a8 8 0 018 8" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="nx-icon-sm">
+              <circle cx="9" cy="9" r="5" />
+              <path d="m15 15-3-3" />
+            </svg>
+          )}
+        </span>
         <input
           ref={inputRef}
           type="text"
@@ -252,71 +247,18 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
           onFocus={() => {
             if (searchResults.length > 0) setSearchOpen(true);
           }}
-          style={{
-            width: '100%',
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--border)',
-            borderRadius: '24px',
-            padding: '9px 44px 9px 38px',
-            fontSize: '13.5px',
-            fontFamily: 'var(--font)',
-            color: 'var(--text-primary)',
-            outline: 'none',
-            transition: 'all var(--transition-fast)',
-          }}
+          className="nx-search-input"
         />
-        <span
-          style={{
-            position: 'absolute',
-            right: '10px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontSize: '10.5px',
-            color: 'var(--text-muted)',
-            background: 'var(--bg)',
-            border: '1px solid var(--border)',
-            borderRadius: '5px',
-            padding: '2px 6px',
-            fontFamily: 'var(--mono)',
-            pointerEvents: 'none',
-          }}
-        >
-          ⌘K
-        </span>
+        <span className="nx-search-kbd">⌘K</span>
 
         {/* Results dropdown */}
         {searchOpen && searchResults.length > 0 && (
-          <div
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 6px)',
-              left: 0,
-              right: 0,
-              background: 'var(--bg)',
-              border: '1px solid var(--border)',
-              borderRadius: '12px',
-              boxShadow: 'var(--shadow-lg)',
-              zIndex: 100,
-              maxHeight: '380px',
-              overflowY: 'auto',
-            }}
-          >
+          <div className="nx-dropdown nx-dropdown-search">
             {Object.entries(grouped).map(([groupType, items], gi) => {
               const tc = TYPE_COLOR[groupType] || { bg: 'var(--bg-secondary)', color: 'var(--text-muted)' };
               return (
                 <div key={groupType}>
-                  <div
-                    style={{
-                      padding: '8px 14px 4px',
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.08em',
-                      color: 'var(--text-muted)',
-                      borderTop: gi > 0 ? '1px solid var(--border-light)' : 'none',
-                      background: 'var(--bg-secondary)',
-                    }}
-                  >
+                  <div className="nx-dropdown-group-label">
                     {groupType}
                   </div>
                   {items.map((r) => {
@@ -330,51 +272,15 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
                           navigateToResult(r);
                         }}
                         onMouseEnter={() => setHighlightIdx(thisIdx)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                          padding: '9px 14px',
-                          cursor: 'pointer',
-                          background: isHighlighted ? 'var(--bg-secondary)' : 'transparent',
-                          borderBottom: '1px solid var(--border-light)',
-                        }}
+                        className={`nx-dropdown-item${isHighlighted ? ' highlighted' : ''}`}
                       >
-                        <span
-                          style={{
-                            fontSize: '9px',
-                            fontFamily: 'var(--mono)',
-                            fontWeight: 700,
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            flexShrink: 0,
-                            background: tc.bg,
-                            color: tc.color,
-                            textTransform: 'uppercase',
-                          }}
-                        >
+                        <span className="nx-type-tag" style={{ background: tc.bg, color: tc.color }}>
                           {groupType.slice(0, 3)}
                         </span>
-                        <span
-                          style={{
-                            fontSize: '13px',
-                            color: 'var(--text-primary)',
-                            flex: 1,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
+                        <span className="nx-search-result-label">
                           {r.display || r.label || r.name || '—'}
                         </span>
-                        <span
-                          style={{
-                            fontSize: '11px',
-                            color: 'var(--text-muted)',
-                            fontFamily: 'var(--mono)',
-                            flexShrink: 0,
-                          }}
-                        >
+                        <span className="nx-search-result-meta">
                           {r.secondary || r.order_number || r.number || r.sku || r.phone || r.id}
                         </span>
                       </div>
@@ -383,38 +289,14 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
                 </div>
               );
             })}
-            <div
-              style={{
-                padding: '8px 14px',
-                fontSize: '11px',
-                color: 'var(--text-muted)',
-                borderTop: '1px solid var(--border-light)',
-                textAlign: 'center',
-              }}
-            >
+            <div className="nx-dropdown-footer">
               ↑↓ navigate · Enter to open · Esc to close
             </div>
           </div>
         )}
 
         {searchOpen && searchResults.length === 0 && !searchLoading && searchValue.length >= 2 && (
-          <div
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 6px)',
-              left: 0,
-              right: 0,
-              background: 'var(--bg)',
-              border: '1px solid var(--border)',
-              borderRadius: '12px',
-              padding: '20px',
-              textAlign: 'center',
-              fontSize: '13px',
-              color: 'var(--text-muted)',
-              zIndex: 100,
-              boxShadow: 'var(--shadow-lg)',
-            }}
-          >
+          <div className="nx-dropdown nx-dropdown-search-empty">
             No results for "{searchValue}"
           </div>
         )}
@@ -423,36 +305,16 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
       {/* Actions */}
       <div className="nx-topbar-actions">
         {/* Notification Bell */}
-        <div ref={notifRef} style={{ position: 'relative' }}>
+        <div ref={notifRef} className="nx-dropdown-wrap">
           <button
-            className="icon-btn"
+            className="icon-btn nx-dropdown-wrap"
             type="button"
             aria-label="Notifications"
-            style={{ position: 'relative' }}
             onClick={() => setNotifOpen((v) => !v)}
           >
             <Bell size={17} />
             {unreadCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '5px',
-                  right: '5px',
-                  minWidth: '16px',
-                  height: '16px',
-                  background: 'var(--red)',
-                  borderRadius: '8px',
-                  border: '2px solid var(--bg)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '9px',
-                  fontWeight: 700,
-                  color: '#fff',
-                  padding: '0 3px',
-                  lineHeight: 1,
-                }}
-              >
+              <span className="nx-notif-count">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -460,79 +322,26 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
 
           {/* Notifications dropdown */}
           {notifOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                width: '340px',
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
-                borderRadius: '12px',
-                boxShadow: 'var(--shadow-lg)',
-                zIndex: 500,
-                overflow: 'hidden',
-              }}
-            >
-              {/* Header */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderBottom: '1px solid var(--border-light)',
-                }}
-              >
-                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div className="nx-dropdown nx-notif-panel">
+              <div className="nx-dropdown-head">
+                <span className="nx-dropdown-head-title">
                   Notifications
                   {unreadCount > 0 && (
-                    <span
-                      style={{
-                        marginLeft: '8px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        padding: '2px 7px',
-                        borderRadius: '10px',
-                        background: 'var(--red-light)',
-                        color: 'var(--red-dark)',
-                      }}
-                    >
+                    <span className="badge badge-accent nx-badge-inline">
                       {unreadCount} unread
                     </span>
                   )}
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div className="nx-notif-actions">
                   {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleMarkAllRead}
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: 'var(--purple)',
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: '2px 4px',
-                        fontFamily: 'var(--font)',
-                      }}
-                    >
+                    <button type="button" onClick={handleMarkAllRead} className="nx-link">
                       Mark all read
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setNotifOpen(false)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: 'var(--text-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      padding: '2px',
-                    }}
+                    className="icon-btn nx-icon-btn-sm"
                     aria-label="Close notifications"
                   >
                     <X size={14} />
@@ -540,57 +349,19 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
                 </div>
               </div>
 
-              {/* Notification list */}
-              <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+              <div className="nx-notif-list">
                 {notifications.length === 0 ? (
-                  <div
-                    style={{
-                      padding: '32px 16px',
-                      textAlign: 'center',
-                      fontSize: '13px',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    <Bell size={24} style={{ margin: '0 auto 8px', display: 'block', opacity: 0.4 }} />
+                  <div className="nx-empty">
+                    <Bell size={24} className="nx-empty-icon" />
                     No new notifications
                   </div>
                 ) : (
                   notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      style={{
-                        display: 'flex',
-                        gap: '10px',
-                        padding: '11px 14px',
-                        borderBottom: '1px solid var(--border-light)',
-                        background: n.is_read ? 'transparent' : 'var(--purple-soft)',
-                        transition: 'background var(--transition-fast)',
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: '7px',
-                          height: '7px',
-                          borderRadius: '50%',
-                          background: n.is_read ? 'var(--text-muted)' : 'var(--purple)',
-                          flexShrink: 0,
-                          marginTop: '5px',
-                        }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: '12.5px',
-                            color: 'var(--text-primary)',
-                            lineHeight: 1.4,
-                            marginBottom: '3px',
-                          }}
-                        >
-                          {n.message}
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                          {timeAgo(n.created_at)}
-                        </div>
+                    <div key={n.id} className={`nx-notif-item${!n.is_read ? ' unread' : ''}`}>
+                      <div className={`nx-notif-dot ${n.is_read ? 'read' : 'unread'}`} />
+                      <div className="nx-notif-content">
+                        <div className="nx-notif-msg">{n.message}</div>
+                        <div className="nx-notif-time">{timeAgo(n.created_at)}</div>
                       </div>
                     </div>
                   ))
@@ -601,82 +372,27 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
         </div>
 
         {/* User chip / menu */}
-        <div ref={userMenuRef} style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onClick={() => setUserMenuOpen((v) => !v)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              background: 'var(--bg)',
-              border: '1px solid var(--border)',
-              borderRadius: '24px',
-              padding: '4px 12px 4px 4px',
-              cursor: 'pointer',
-              transition: 'all var(--transition-fast)',
-              fontFamily: 'var(--font)',
-            }}
-          >
-            <div
-              style={{
-                width: '26px',
-                height: '26px',
-                borderRadius: '50%',
-                background: 'var(--grad-sun-veggie)',
-                color: '#fff',
-                fontSize: '10px',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {initials}
+        <div ref={userMenuRef} className="nx-dropdown-wrap">
+          <button type="button" onClick={() => setUserMenuOpen((v) => !v)} className="nx-user-chip">
+            <div className="nx-user-avatar">{initials}</div>
+            <div className="nx-user-chip-text">
+              <div className="nx-user-name">{fullName}</div>
+              <div className="nx-user-role">{roleLabel}</div>
             </div>
-            <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{fullName}</div>
-              <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'capitalize' }}>
-                {roleLabel}
-              </div>
-            </div>
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              style={{ color: 'var(--text-muted)', marginLeft: '2px' }}
-            >
+            <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="nx-chevron-icon">
               <path d="M4 8l6 6 6-6" />
             </svg>
           </button>
 
           {userMenuOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                top: 'calc(100% + 6px)',
-                minWidth: '200px',
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
-                borderRadius: '12px',
-                boxShadow: 'var(--shadow-lg)',
-                zIndex: 100,
-                overflow: 'hidden',
-              }}
-            >
+            <div className="nx-dropdown nx-user-menu">
               <button
                 type="button"
                 onClick={() => {
                   setUserMenuOpen(false);
                   window.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'settings' } }));
                 }}
-                className="nx-nav-item"
-                style={{ borderRadius: 0 }}
+                className="nx-user-menu-item"
               >
                 Settings
               </button>
@@ -686,20 +402,18 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
                   setUserMenuOpen(false);
                   window.dispatchEvent(new CustomEvent('navigate', { detail: { view: 'users' } }));
                 }}
-                className="nx-nav-item"
-                style={{ borderRadius: 0 }}
+                className="nx-user-menu-item"
               >
-                Team & Roles
+                Team &amp; Roles
               </button>
-              <div style={{ borderTop: '1px solid var(--border-light)' }} />
+              <div className="nx-user-menu-divider" />
               <button
                 type="button"
                 onClick={() => {
                   setUserMenuOpen(false);
                   logout();
                 }}
-                className="nx-nav-item"
-                style={{ borderRadius: 0, color: 'var(--red-dark)' }}
+                className="nx-user-menu-item danger"
               >
                 Sign out
               </button>

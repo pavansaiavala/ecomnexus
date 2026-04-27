@@ -1089,6 +1089,23 @@ export const bridges = {
   getWooCommerceStatus: () => get('/v1/bridges/woocommerce/status/'),
 };
 
+// ─── Channel Integrations (Unified Hub) ──────────────────────────
+
+export const channels = {
+  listConnections: () => get('/channels/connections/'),
+  createConnection: (data: any) => post('/channels/connections/', data),
+  updateConnection: (id: string, data: any) => patch(`/channels/connections/${id}/`, data),
+  deleteConnection: (id: string) => del(`/channels/connections/${id}/`),
+  healthCheck: (id: string) => post(`/channels/connections/${id}/health_check/`),
+  syncInventory: (id: string) => post(`/channels/connections/${id}/sync_inventory/`),
+  registerWebhooks: (id: string) => post(`/channels/connections/${id}/register_webhooks/`),
+  listSkuMappings: () => get('/channels/sku-mappings/'),
+  createSkuMapping: (data: any) => post('/channels/sku-mappings/', data),
+  listSyncJobs: () => get('/channels/sync-jobs/'),
+  triggerSyncJob: (id: string) => post(`/channels/sync-jobs/${id}/trigger/`),
+  getHealth: () => get('/channels/health/'),
+};
+
 // ─── External Integrations (P17-B) ─────────────────────────────
 
 export const externalIntegrations = {
@@ -1542,6 +1559,7 @@ const api = {
   fastCommerce,
   erp,
   bridges,
+  channels,
   externalIntegrations,
   integrations: externalIntegrations,
   onboarding,

@@ -3,6 +3,9 @@
  * Plugin settings storage + defaults.
  *
  * @package Nexus\Bridge
+ * @since   2.0.0
+ * @since   2.1.0 Added returns hardening settings.
+ * @since   2.2.0 Added notification provider and SLA settings.
  */
 
 declare(strict_types=1);
@@ -19,8 +22,7 @@ final class Settings
     private static ?array $cache = null;
 
     /**
-     * Default plugin settings. Keep this list as the source of truth for
-     * every configurable option and its sane defaults.
+     * Default plugin settings.
      *
      * @return array<string,mixed>
      */
@@ -29,7 +31,7 @@ final class Settings
         return [
             // API
             'api_endpoint'            => 'https://api.ecomnexus.com',
-            'environment'             => 'production', // production | staging
+            'environment'             => 'production',
 
             // Sync
             'async_sync'              => true,
@@ -38,7 +40,9 @@ final class Settings
 
             // Returns
             'return_window_days'      => 7,
-            'return_form_mode'        => 'modal', // 'modal' or 'iframe'
+            'return_form_mode'        => 'modal',
+            'idempotency_enabled'     => true,
+            'event_log_enabled'       => true,
 
             // Support widget
             'enable_support_widget'   => true,
@@ -62,9 +66,13 @@ final class Settings
             'enable_tracking'         => true,
             'track_authenticated_only'=> false,
 
+            // Notifications
+            'enable_sms_notifications'=> false,
+            'email_provider'          => 'wp_mail', // wp_mail | sendgrid | postmark
+
             // Logging / debug
             'debug_logging'           => false,
-            'log_level'               => 'info', // debug | info | warn | error
+            'log_level'               => 'info',
 
             // Uninstall
             'purge_on_uninstall'      => false,
@@ -110,8 +118,7 @@ final class Settings
     }
 
     /**
-     * Bulk update. Unknown keys are accepted (forward-compat) but the
-     * defaults() key set is always preserved.
+     * Bulk update.
      *
      * @param array<string,mixed> $values
      */

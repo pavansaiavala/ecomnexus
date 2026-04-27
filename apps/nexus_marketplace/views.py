@@ -89,6 +89,7 @@ class ChannelHealthViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ChannelHealthSerializer
     permission_classes = [IsNexusAuthenticated]
     filterset_fields = ['platform', 'status']
+    ordering = ['-last_checked_at']
 
     def get_queryset(self):
         return ChannelHealth.objects.filter(tenant=self.request.nexus_tenant)

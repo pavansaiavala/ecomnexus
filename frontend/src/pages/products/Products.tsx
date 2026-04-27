@@ -156,7 +156,7 @@ function CategoriesTab() {
       <div className="nx-table-card">
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
-            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+            <Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} />
           </div>
         ) : allFlat.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
@@ -492,8 +492,8 @@ export default function Products() {
               fontWeight: 600,
               border: 'none',
               background: 'transparent',
-              color: pageTab === id ? 'var(--purple)' : 'var(--text-secondary)',
-              borderBottom: pageTab === id ? '2px solid var(--purple)' : '2px solid transparent',
+              color: pageTab === id ? 'var(--accent)' : 'var(--text-secondary)',
+              borderBottom: pageTab === id ? '2px solid var(--accent)' : '2px solid transparent',
               cursor: 'pointer',
             }}
           >
@@ -521,8 +521,8 @@ export default function Products() {
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: 'var(--orange-light, #fff7ed)', border: '1px solid var(--purple)', borderRadius: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--purple)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: 'var(--orange-light, #fff7ed)', border: '1px solid var(--accent)', borderRadius: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent)' }}>
             {selectedIds.size} selected
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

@@ -8,7 +8,8 @@ from decouple import config as env_config
 DEBUG = False
 
 # ── Security ────────────────────────────────────────────────────────────────
-ALLOWED_HOSTS = env_config('ALLOWED_HOSTS', default='').split(',')
+_allowed_hosts = env_config('ALLOWED_HOSTS', default='').split(',')
+ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts if h.strip()]
 
 SECURE_SSL_REDIRECT            = True
 SECURE_HSTS_SECONDS            = 31536000

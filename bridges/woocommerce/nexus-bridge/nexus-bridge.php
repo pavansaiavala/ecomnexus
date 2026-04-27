@@ -3,7 +3,7 @@
  * Plugin Name:       Nexus Bridge for WooCommerce
  * Plugin URI:        https://ecomnexus.com/bridges/woocommerce
  * Description:       Connects WooCommerce to the Nexus operations platform: order/inventory sync, fraud guard, smart shipping, returns intent, support widget, and behavioral tracking.
- * Version:           2.0.0
+ * Version:           2.2.0
  * Author:            EcomNexus
  * Author URI:        https://ecomnexus.com
  * License:           GPL-2.0-or-later
@@ -16,6 +16,9 @@
  * WC tested up to:   9.3
  *
  * @package Nexus\Bridge
+ * @since   2.0.0
+ * @since   2.1.0 Added returns hardening: idempotency, event log, rate limiting, queue, photos, disputes, notifications.
+ * @since   2.2.0 Atomic rate limiter, virus scan enforcement, transactional email (SendGrid/Postmark), dead-letter queue, metrics, integration tests.
  */
 
 declare(strict_types=1);
@@ -27,7 +30,7 @@ if (!defined('ABSPATH')) {
 // ---------------------------------------------------------------------------
 // Plugin constants
 // ---------------------------------------------------------------------------
-define('NEXUS_BRIDGE_VERSION', '2.0.0');
+define('NEXUS_BRIDGE_VERSION', '2.2.0');
 define('NEXUS_BRIDGE_FILE', __FILE__);
 define('NEXUS_BRIDGE_PATH', plugin_dir_path(__FILE__));
 define('NEXUS_BRIDGE_URL', plugin_dir_url(__FILE__));
@@ -50,7 +53,6 @@ if (file_exists($composer_autoload)) {
         }
 
         $relative = substr($class, strlen($prefix));
-        // PascalCase -> kebab-case, e.g. OrderSync -> order-sync
         $parts = explode('\\', $relative);
         $file  = array_pop($parts);
         $file  = strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $file));
@@ -72,7 +74,6 @@ if (file_exists($composer_autoload)) {
 // Activation / Deactivation
 // ---------------------------------------------------------------------------
 register_activation_hook(__FILE__, static function (): void {
-    // Minimum version gate
     if (version_compare(PHP_VERSION, NEXUS_BRIDGE_MIN_PHP, '<')) {
         deactivate_plugins(NEXUS_BRIDGE_BASENAME);
         wp_die(esc_html__('Nexus Bridge requires PHP 8.0 or newer.', 'nexus-bridge'));
@@ -82,7 +83,6 @@ register_activation_hook(__FILE__, static function (): void {
         wp_die(esc_html__('Nexus Bridge requires WordPress 6.2 or newer.', 'nexus-bridge'));
     }
 
-    // Defer heavier initialization to the main class
     if (class_exists('Nexus\\Bridge\\Plugin')) {
         Nexus\Bridge\Plugin::on_activation();
     }
@@ -94,7 +94,7 @@ register_deactivation_hook(__FILE__, static function (): void {
     }
 });
 
-// Declare HPOS compatibility early — must happen on `before_woocommerce_init`.
+// Declare HPOS compatibility early.
 add_action('before_woocommerce_init', static function (): void {
     if (class_exists('\\Automattic\\WooCommerce\\Utilities\\FeaturesUtil')) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
@@ -114,7 +114,6 @@ add_action('before_woocommerce_init', static function (): void {
 // Boot
 // ---------------------------------------------------------------------------
 add_action('plugins_loaded', static function (): void {
-    // Refuse to boot if WooCommerce is not present / active.
     if (!class_exists('WooCommerce')) {
         add_action('admin_notices', static function (): void {
             echo '<div class="notice notice-error"><p>';
@@ -124,20 +123,17 @@ add_action('plugins_loaded', static function (): void {
         return;
     }
 
-    // Version gates
     if (class_exists('Nexus\\Bridge\\Compat\\WcVersionGate')
         && !Nexus\Bridge\Compat\WcVersionGate::is_supported()) {
         return;
     }
 
-    // Load translations
     load_plugin_textdomain(
         'nexus-bridge',
         false,
         dirname(NEXUS_BRIDGE_BASENAME) . '/languages'
     );
 
-    // Boot the main plugin class
     if (class_exists('Nexus\\Bridge\\Plugin')) {
         Nexus\Bridge\Plugin::boot();
     }

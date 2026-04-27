@@ -172,7 +172,7 @@ const cardStyle = () => ({
   overflow: 'hidden',
 });
 const primaryBtn = () => ({
-  padding: '8px 16px', background: 'var(--purple)', color: '#fff',
+  padding: '8px 16px', background: 'var(--accent)', color: '#fff',
   border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
 });
 const secondaryBtn = () => ({

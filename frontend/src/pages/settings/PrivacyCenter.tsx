@@ -60,7 +60,7 @@ const inp: React.CSSProperties = {
 
 const btnPrimary: React.CSSProperties = {
   padding: '9px 16px',
-  background: 'var(--purple)',
+  background: 'var(--accent)',
   color: '#fff',
   border: 'none',
   borderRadius: '8px',
@@ -146,7 +146,7 @@ function CustomerSearch({ selected, onSelect }: CustomerSearchProps) {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          <UserIcon size={18} style={{ color: 'var(--purple)', flexShrink: 0 }} />
+          <UserIcon size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
             <div
               style={{
@@ -197,7 +197,7 @@ function CustomerSearch({ selected, onSelect }: CustomerSearchProps) {
       </div>
       {loading && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-          <Loader2 size={14} className="animate-spin" style={{ color: 'var(--purple)' }} />
+          <Loader2 size={14} className="animate-spin" style={{ color: 'var(--accent)' }} />
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Searching…</span>
         </div>
       )}
@@ -587,7 +587,7 @@ function HistoryTab() {
       <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: 48, textAlign: 'center' }}>
-            <Loader2 size={22} className="animate-spin" style={{ color: 'var(--purple)' }} />
+            <Loader2 size={22} className="animate-spin" style={{ color: 'var(--accent)' }} />
           </div>
         ) : records.length === 0 ? (
           <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -723,7 +723,7 @@ export default function PrivacyCenter() {
               fontSize: 13,
               fontWeight: 600,
               cursor: 'pointer',
-              background: tab === t.id ? 'var(--purple)' : 'transparent',
+              background: tab === t.id ? 'var(--accent)' : 'transparent',
               color: tab === t.id ? '#fff' : 'var(--text-secondary)',
             }}
           >

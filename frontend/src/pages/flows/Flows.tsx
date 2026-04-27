@@ -86,7 +86,7 @@ export default function Flows() {
         </div>
         {canEdit && activeTab === 'flows' && (
           <button onClick={createNew}
-            style={{ padding: '10px 18px', background: 'var(--purple)', color: '#fff',
+            style={{ padding: '10px 18px', background: 'var(--accent)', color: '#fff',
               border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: '8px' }}
           ><Plus size={16} /> New Flow</button>
@@ -101,7 +101,7 @@ export default function Flows() {
           <button key={tab} onClick={() => setActiveTab(tab)} style={{
             padding: '8px 18px', borderRadius: '7px', border: 'none',
             fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-            background: activeTab === tab ? 'var(--purple)' : 'transparent',
+            background: activeTab === tab ? 'var(--accent)' : 'transparent',
             color: activeTab === tab ? '#fff' : 'var(--text-secondary)',
             textTransform: 'capitalize',
           }}>{tab === 'flows' ? 'Flows' : 'Assignments'}</button>

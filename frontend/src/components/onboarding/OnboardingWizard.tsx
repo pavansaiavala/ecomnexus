@@ -127,8 +127,8 @@ function StoreStep({
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-        <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--purple-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Store size={22} color="var(--purple-dark)" />
+        <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--accent-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Store size={22} color="var(--accent-dark)" />
         </div>
         <div>
           <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>Set up your store</div>

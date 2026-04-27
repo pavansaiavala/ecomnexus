@@ -22,7 +22,7 @@ class VendorViewSet(viewsets.ModelViewSet):
         return [IsOpsManagerOrAbove()]
 
     def get_queryset(self):
-        qs = Vendor.objects.filter(tenant=self.request.nexus_tenant)
+        qs = Vendor.objects.filter(tenant=self.request.nexus_tenant).order_by('-created_at')
         # Vendors can only see their own vendor record
         if self.request.user.role == 'VENDOR' and self.request.user.vendor_id:
             qs = qs.filter(id=self.request.user.vendor_id)

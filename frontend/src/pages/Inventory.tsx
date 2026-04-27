@@ -55,9 +55,9 @@ function ThresholdEdit({ bucketId, value, onSaved }: { bucketId: string; value: 
         value={val}
         onChange={e => setVal(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
-        style={{ width: 60, padding: '2px 6px', fontSize: 12, border: '1px solid var(--purple)', borderRadius: 4 }}
+        style={{ width: 60, padding: '2px 6px', fontSize: 12, border: '1px solid var(--accent)', borderRadius: 4 }}
       />
-      <button onClick={save} disabled={saving} style={{ padding: '2px 6px', fontSize: 11, background: 'var(--purple)', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
+      <button onClick={save} disabled={saving} style={{ padding: '2px 6px', fontSize: 11, background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' }}>
         {saving ? '…' : '✓'}
       </button>
       <button onClick={() => setEditing(false)} style={{ padding: '2px 6px', fontSize: 11, background: 'var(--cream2)', border: 'none', borderRadius: 4, cursor: 'pointer' }}>✕</button>
@@ -424,7 +424,7 @@ const OverviewTab = () => {
               const cellColor = avail === 0 ? 'var(--red-dark)' : avail < 10 ? 'var(--lemon-dark)' : 'var(--text-primary)';
               return (
                 <tr key={b.id}>
-                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>{b.sku}</td>
+                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>{b.sku}</td>
                   <td style={{ color: 'var(--text-secondary)' }}>{b.warehouse_name || b.warehouse || '—'}</td>
                   <td style={{ fontWeight: 700, color: cellColor, background: cellBg }}>{avail}</td>
                   <td>{b.reserved_quantity || 0}</td>
@@ -534,7 +534,7 @@ const LedgerTab = () => {
               return (
                 <tr key={e.id}>
                   <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>{e.created_at ? new Date(e.created_at).toLocaleDateString('en-IN') : '—'}</td>
-                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>{e.sku}</td>
+                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>{e.sku}</td>
                   <td style={{ color: 'var(--text-secondary)' }}>{e.warehouse_name || e.warehouse || '—'}</td>
                   <td><span className={`badge ${cls}`}><span className="badge-dot" />{e.movement_type}</span></td>
                   <td style={{ fontWeight: 700, color: (e.quantity || 0) > 0 ? 'var(--green-dark)' : 'var(--red-dark)' }}>
@@ -610,7 +610,7 @@ const ReorderTab = () => {
             )}
             {!loading && rules.map(r => (
               <tr key={r.id}>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>{r.sku}</td>
+                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>{r.sku}</td>
                 <td style={{ fontWeight: 600 }}>{r.reorder_point}</td>
                 <td>{r.reorder_qty ?? r.reorder_quantity}</td>
                 <td>{r.lead_time_days ? `${r.lead_time_days} days` : '—'}</td>
@@ -812,7 +812,7 @@ const AdjustmentsHistoryTab = () => {
                   <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN') : '—'}
                   </td>
-                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>{a.sku}</td>
+                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>{a.sku}</td>
                   <td><span className={`badge ${cls}`}><span className="badge-dot" />{type.replace(/_/g, ' ')}</span></td>
                   <td style={{ fontWeight: 700, color: (a.quantity || 0) > 0 ? 'var(--green-dark)' : 'var(--red-dark)' }}>
                     {(a.quantity || 0) > 0 ? `+${a.quantity}` : a.quantity}
@@ -862,7 +862,7 @@ const ReservedTab = () => {
           )}
           {!loading && items.map((b, i) => (
             <tr key={i}>
-              <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>{b.sku}</td>
+              <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>{b.sku}</td>
               <td style={{ color: 'var(--text-secondary)' }}>{b.warehouse_name || b.warehouse || '—'}</td>
               <td style={{ fontWeight: 700, color: 'var(--amber)' }}>{b.reserved_quantity || 0}</td>
               <td>{b.available_quantity || 0}</td>

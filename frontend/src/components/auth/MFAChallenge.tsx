@@ -78,7 +78,7 @@ export default function MFAChallenge({
           disabled={loading || (useBackup ? otp.length !== 8 : otp.length !== 6)}
           style={{
             width: '100%', padding: '12px',
-            background: 'var(--purple)', color: '#fff',
+            background: 'var(--accent)', color: '#fff',
             border: 'none', borderRadius: '8px',
             fontSize: '14px', fontWeight: 600,
             cursor: loading ? 'not-allowed' : 'pointer',
@@ -89,7 +89,7 @@ export default function MFAChallenge({
         <div style={{ textAlign: 'center', marginTop: '16px' }}>
           <button
             onClick={() => { setUseBackup(!useBackup); setOtp(''); }}
-            style={{ background: 'none', border: 'none', color: 'var(--purple)',
+            style={{ background: 'none', border: 'none', color: 'var(--accent)',
               fontSize: '12px', textDecoration: 'underline', cursor: 'pointer' }}
           >
             {useBackup ? 'Use authenticator app instead' : 'Use a backup code instead'}

@@ -15,7 +15,7 @@ function StepIcon({ status }: { status: string }) {
     case 'done':
       return <CheckCircle size={16} color="var(--green)" />;
     case 'running':
-      return <Loader2 size={16} color="var(--purple)" style={{ animation: 'spin 1s linear infinite' }} />;
+      return <Loader2 size={16} color="var(--accent)" style={{ animation: 'spin 1s linear infinite' }} />;
     case 'error':
       return <XCircle size={16} color="var(--red)" />;
     case 'waiting_input':
@@ -163,10 +163,10 @@ export default function ExecutionPanel({ executionState, onRetry, onSubmitCreden
             gap: '6px',
             padding: '5px 12px',
             borderRadius: '20px',
-            background: overallStatus === 'done' ? 'var(--green-light)' : overallStatus === 'running' ? 'var(--purple-soft)' : 'var(--bg-secondary)',
+            background: overallStatus === 'done' ? 'var(--green-light)' : overallStatus === 'running' ? 'var(--accent-soft)' : 'var(--bg-secondary)',
             fontSize: '12px',
             fontWeight: 600,
-            color: overallStatus === 'done' ? 'var(--green-dark)' : overallStatus === 'running' ? 'var(--purple)' : 'var(--text-muted)',
+            color: overallStatus === 'done' ? 'var(--green-dark)' : overallStatus === 'running' ? 'var(--accent)' : 'var(--text-muted)',
           }}>
             {overallStatus === 'running' && <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />}
             {overallStatus === 'done' && <CheckCircle size={12} />}
@@ -209,7 +209,7 @@ export default function ExecutionPanel({ executionState, onRetry, onSubmitCreden
                   borderRadius: '10px',
                   marginBottom: '6px',
                   background: isActive ? 'var(--bg)' : 'transparent',
-                  border: isActive ? '1.5px solid var(--purple-light)' : '1.5px solid transparent',
+                  border: isActive ? '1.5px solid var(--accent-light)' : '1.5px solid transparent',
                   transition: 'all 0.2s',
                 }}
               >

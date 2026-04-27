@@ -289,9 +289,9 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: 'var(--purple-soft)', border: '1px solid var(--purple-light)', borderRadius: 'var(--radius-sm)' }}>
-          <Package size={16} style={{ color: 'var(--purple-dark)' }} />
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--purple-dark)' }}>{selectedIds.size} selected</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: 'var(--accent-soft)', border: '1px solid var(--accent-light)', borderRadius: 'var(--radius-sm)' }}>
+          <Package size={16} style={{ color: 'var(--accent-dark)' }} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent-dark)' }}>{selectedIds.size} selected</span>
           <button onClick={handleBulkConfirm} disabled={bulkLoading}
             className="nx-btn nx-btn-primary" style={{ padding: '6px 12px', fontSize: 12 }}>
             Confirm All
@@ -385,13 +385,13 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
               return (
                 <tr key={order.id}
                   onClick={() => setSelectedOrder(order)}
-                  style={{ cursor: 'pointer', background: isSelected ? 'var(--purple-soft)' : undefined }}>
+                  style={{ cursor: 'pointer', background: isSelected ? 'var(--accent-soft)' : undefined }}>
                   <td onClick={e => e.stopPropagation()} style={{ width: 40 }}>
                     <input type="checkbox" checked={isSelected} disabled={isDisabled}
                       onChange={e => toggleOne(String(order.id), e.target.checked)} />
                   </td>
                   <td>
-                    <span className="order-num" style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>
+                    <span className="order-num" style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>
                       {order.order_number}
                     </span>
                   </td>
@@ -455,7 +455,7 @@ export default function Orders({ initialSearch = '' }: OrdersProps) {
 
       {loading && orders.length === 0 && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
-          <Loader2 size={18} className="animate-spin" style={{ color: 'var(--purple)' }} />
+          <Loader2 size={18} className="animate-spin" style={{ color: 'var(--accent)' }} />
         </div>
       )}
 

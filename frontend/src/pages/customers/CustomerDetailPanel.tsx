@@ -47,7 +47,7 @@ function OrderHistoryTab({ customerId }: { customerId: string }) {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+        <Loader2 size={20} className="animate-spin" style={{ color: 'var(--accent)' }} />
       </div>
     );
   }
@@ -72,7 +72,7 @@ function OrderHistoryTab({ customerId }: { customerId: string }) {
             const statusClass = ORDER_STATUS_CLASS[o.status] || 'badge-pending';
             return (
               <tr key={o.id}>
-                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--purple-dark)', fontSize: 12 }}>
+                <td style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--accent-dark)', fontSize: 12 }}>
                   {o.order_number}
                 </td>
                 <td style={{ color: 'var(--text-muted)', fontSize: 12 }}>
@@ -112,9 +112,9 @@ function LoyaltyTab({ customer }: { customer: any }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <div style={{ background: 'var(--purple-soft)', borderRadius: 10, padding: 16 }}>
+        <div style={{ background: 'var(--accent-soft)', borderRadius: 10, padding: 16 }}>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>Points Balance</div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--purple-dark)' }}>{points}</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--accent-dark)' }}>{points}</div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>pts</div>
         </div>
         <div style={{ background: 'var(--bg-secondary)', borderRadius: 10, padding: 16 }}>
@@ -212,7 +212,7 @@ function NotesTab({ customerId }: { customerId: string }) {
       {/* Notes list */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 30 }}>
-          <Loader2 size={18} className="animate-spin" style={{ color: 'var(--purple)' }} />
+          <Loader2 size={18} className="animate-spin" style={{ color: 'var(--accent)' }} />
         </div>
       ) : notes.length === 0 ? (
         <div className="nx-table-state" style={{ padding: 20 }}>No notes yet</div>
@@ -326,7 +326,7 @@ export default function CustomerDetailPanel({ customer, onClose, onUpdate }: Cus
         {/* Header — purple gradient */}
         <div style={{
           padding: '20px 24px 16px',
-          background: 'linear-gradient(135deg, var(--purple-dark) 0%, var(--purple) 100%)',
+          background: 'linear-gradient(135deg, var(--accent-dark) 0%, var(--accent) 100%)',
           color: '#fff',
           flexShrink: 0,
         }}>
@@ -404,8 +404,8 @@ export default function CustomerDetailPanel({ customer, onClose, onUpdate }: Cus
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: 'pointer',
-                color: activeTab === t.value ? 'var(--purple-dark)' : 'var(--text-secondary)',
-                borderBottom: `2px solid ${activeTab === t.value ? 'var(--purple)' : 'transparent'}`,
+                color: activeTab === t.value ? 'var(--accent-dark)' : 'var(--text-secondary)',
+                borderBottom: `2px solid ${activeTab === t.value ? 'var(--accent)' : 'transparent'}`,
                 marginBottom: -1,
               }}
             >

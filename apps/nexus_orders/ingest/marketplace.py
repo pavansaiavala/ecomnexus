@@ -293,3 +293,239 @@ class MarketplaceIngest:
             fulfilment_type=FulfilmentType.PLATFORM_FULFILLED,
             validate_token=False,
         )
+
+    @classmethod
+    def ingest_meesho_order(cls, tenant, meesho_order: dict) -> Order:
+        """Normalise Meesho order format."""
+        logger.info('Ingesting Meesho order: %s', meesho_order.get('order_id'))
+
+        items = []
+        for item in meesho_order.get('order_items', []):
+            items.append({
+                'sku': item.get('sku', ''),
+                'product_id': None,
+                'variant_id': None,
+                'quantity': item.get('quantity', 1),
+                'unit_price_paise': int(float(item.get('price', 0)) * 100),
+                'line_discount_paise': 0,
+            })
+
+        addr = meesho_order.get('shipping_address', {})
+        payload = {
+            'customer': {
+                'phone': meesho_order.get('customer_phone', ''),
+                'email': meesho_order.get('customer_email', ''),
+                'name': meesho_order.get('customer_name', 'Meesho Customer'),
+            },
+            'shipping_address': {
+                'name': addr.get('name', ''),
+                'phone': addr.get('phone', ''),
+                'line1': addr.get('address_line_1', ''),
+                'line2': addr.get('address_line_2', ''),
+                'city': addr.get('city', ''),
+                'state': addr.get('state', ''),
+                'pincode': addr.get('pincode', ''),
+                'country': 'IN',
+            },
+            'items': items,
+            'payment_method': PaymentMethod.PREPAID,
+            'comm_channel': 'EMAIL_SMS',
+            'external_order_id': str(meesho_order.get('order_id', '')),
+            'source_metadata': {'platform': 'MEESHO', 'order_id': meesho_order.get('order_id')},
+        }
+
+        return OrderFactory.create_from_payload(
+            tenant=tenant, payload=payload,
+            channel=OrderChannel.MEESHO,
+            fulfilment_type=FulfilmentType.PLATFORM_FULFILLED,
+            validate_token=False,
+        )
+
+    @classmethod
+    def ingest_jiomart_order(cls, tenant, jiomart_order: dict) -> Order:
+        """Normalise JioMart order format."""
+        logger.info('Ingesting JioMart order: %s', jiomart_order.get('orderId'))
+
+        items = []
+        for item in jiomart_order.get('lineItems', []):
+            items.append({
+                'sku': item.get('sellerSku', ''),
+                'product_id': None,
+                'variant_id': None,
+                'quantity': item.get('quantity', 1),
+                'unit_price_paise': int(float(item.get('price', {}).get('amount', 0)) * 100),
+                'line_discount_paise': 0,
+            })
+
+        addr = jiomart_order.get('shippingAddress', {})
+        payload = {
+            'customer': {
+                'phone': addr.get('phone', ''),
+                'email': addr.get('email', ''),
+                'name': addr.get('name', 'JioMart Customer'),
+            },
+            'shipping_address': {
+                'name': addr.get('name', ''),
+                'phone': addr.get('phone', ''),
+                'line1': addr.get('addressLine1', ''),
+                'line2': addr.get('addressLine2', ''),
+                'city': addr.get('city', ''),
+                'state': addr.get('state', ''),
+                'pincode': addr.get('pincode', ''),
+                'country': addr.get('country', 'IN'),
+            },
+            'items': items,
+            'payment_method': PaymentMethod.PREPAID,
+            'comm_channel': 'EMAIL_SMS',
+            'external_order_id': str(jiomart_order.get('orderId', '')),
+            'source_metadata': {'platform': 'JIOMART', 'orderId': jiomart_order.get('orderId')},
+        }
+
+        return OrderFactory.create_from_payload(
+            tenant=tenant, payload=payload,
+            channel=OrderChannel.JIOMART,
+            fulfilment_type=FulfilmentType.PLATFORM_FULFILLED,
+            validate_token=False,
+        )
+
+    @classmethod
+    def ingest_myntra_order(cls, tenant, myntra_order: dict) -> Order:
+        """Normalise Myntra order format."""
+        logger.info('Ingesting Myntra order: %s', myntra_order.get('order_id'))
+
+        items = []
+        for item in myntra_order.get('order_lines', []):
+            items.append({
+                'sku': item.get('seller_sku', ''),
+                'product_id': None,
+                'variant_id': None,
+                'quantity': item.get('quantity', 1),
+                'unit_price_paise': int(float(item.get('unit_price', 0)) * 100),
+                'line_discount_paise': 0,
+            })
+
+        addr = myntra_order.get('shipping_address', {})
+        payload = {
+            'customer': {
+                'phone': myntra_order.get('customer_phone', ''),
+                'email': myntra_order.get('customer_email', ''),
+                'name': myntra_order.get('customer_name', 'Myntra Customer'),
+            },
+            'shipping_address': {
+                'name': addr.get('name', ''),
+                'phone': addr.get('phone', ''),
+                'line1': addr.get('address_line_1', ''),
+                'line2': addr.get('address_line_2', ''),
+                'city': addr.get('city', ''),
+                'state': addr.get('state', ''),
+                'pincode': addr.get('pincode', ''),
+                'country': 'IN',
+            },
+            'items': items,
+            'payment_method': PaymentMethod.PREPAID,
+            'comm_channel': 'EMAIL_SMS',
+            'external_order_id': str(myntra_order.get('order_id', '')),
+            'source_metadata': {'platform': 'MYNTRA', 'order_id': myntra_order.get('order_id')},
+        }
+
+        return OrderFactory.create_from_payload(
+            tenant=tenant, payload=payload,
+            channel=OrderChannel.MYNTRA,
+            fulfilment_type=FulfilmentType.PLATFORM_FULFILLED,
+            validate_token=False,
+        )
+
+    @classmethod
+    def ingest_ebay_order(cls, tenant, ebay_order: dict) -> Order:
+        """Normalise eBay order format."""
+        logger.info('Ingesting eBay order: %s', ebay_order.get('orderId'))
+
+        items = []
+        for item in ebay_order.get('lineItems', []):
+            items.append({
+                'sku': item.get('sku', ''),
+                'product_id': None,
+                'variant_id': None,
+                'quantity': item.get('quantity', 1),
+                'unit_price_paise': int(float(item.get('lineItemCost', {}).get('value', 0)) * 100),
+                'line_discount_paise': 0,
+            })
+
+        addr = ebay_order.get('fulfillmentStartInstructions', [{}])[0].get('shippingStep', {}).get('shipTo', {})
+        payload = {
+            'customer': {
+                'phone': '',  # eBay masks phone numbers
+                'email': ebay_order.get('buyer', {}).get('email', ''),
+                'name': ebay_order.get('buyer', {}).get('username', 'eBay Customer'),
+            },
+            'shipping_address': {
+                'name': addr.get('fullName', ''),
+                'phone': '',
+                'line1': addr.get('contactAddress', {}).get('addressLine1', ''),
+                'line2': addr.get('contactAddress', {}).get('addressLine2', ''),
+                'city': addr.get('contactAddress', {}).get('city', ''),
+                'state': addr.get('contactAddress', {}).get('stateOrProvince', ''),
+                'pincode': addr.get('contactAddress', {}).get('postalCode', ''),
+                'country': addr.get('contactAddress', {}).get('countryCode', ''),
+            },
+            'items': items,
+            'payment_method': PaymentMethod.PREPAID,
+            'comm_channel': 'EMAIL_SMS',
+            'external_order_id': str(ebay_order.get('orderId', '')),
+            'source_metadata': {'platform': 'EBAY', 'orderId': ebay_order.get('orderId')},
+        }
+
+        return OrderFactory.create_from_payload(
+            tenant=tenant, payload=payload,
+            channel=OrderChannel.EBAY,
+            fulfilment_type=FulfilmentType.PLATFORM_FULFILLED,
+            validate_token=False,
+        )
+
+    @classmethod
+    def ingest_meta_order(cls, tenant, meta_order: dict) -> Order:
+        """Normalise Meta Commerce order format (Facebook/Instagram Shops)."""
+        logger.info('Ingesting Meta order: %s', meta_order.get('external_order_id'))
+
+        items = []
+        raw_items = meta_order.get('raw_data', {}).get('items', [])
+        for item in raw_items:
+            items.append({
+                'sku': item.get('retailer_id', ''),
+                'product_id': None,
+                'variant_id': None,
+                'quantity': item.get('quantity', 1),
+                'unit_price_paise': int(float(item.get('unit_price', 0)) * 100),
+                'line_discount_paise': 0,
+            })
+
+        addr = meta_order.get('shipping_address', {})
+        payload = {
+            'customer': {
+                'phone': '',
+                'email': meta_order.get('buyer_email', ''),
+                'name': meta_order.get('buyer_name', 'Meta Customer'),
+            },
+            'shipping_address': {
+                'name': addr.get('name', ''),
+                'phone': '',
+                'line1': addr.get('street_1', ''),
+                'line2': addr.get('street_2', ''),
+                'city': addr.get('city', ''),
+                'state': addr.get('state', ''),
+                'pincode': addr.get('zip', ''),
+                'country': addr.get('country', 'US'),
+            },
+            'items': items,
+            'payment_method': PaymentMethod.PREPAID,
+            'comm_channel': 'EMAIL_SMS',
+            'external_order_id': str(meta_order.get('external_order_id', '')),
+            'source_metadata': {'platform': 'META', 'channel': meta_order.get('channel', 'FACEBOOK')},
+        }
+
+        return OrderFactory.create_from_payload(
+            tenant=tenant, payload=payload,
+            channel=OrderChannel.META,
+            fulfilment_type=FulfilmentType.PLATFORM_FULFILLED,
+            validate_token=False,
+        )

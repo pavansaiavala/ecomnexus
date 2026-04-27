@@ -143,7 +143,7 @@ export default function TransitionEditPanel({
               style={{ ...inputStyle(), flex: 1 }}
             />
             <button onClick={addReason}
-              style={{ padding: '8px 12px', background: 'var(--purple)', color: '#fff',
+              style={{ padding: '8px 12px', background: 'var(--accent)', color: '#fff',
                 border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
             >Add</button>
           </div>
@@ -164,7 +164,7 @@ export default function TransitionEditPanel({
       <button onClick={save} disabled={saving}
         style={{
           width: '100%', marginTop: '16px', padding: '10px',
-          background: 'var(--purple)', color: '#fff', border: 'none',
+          background: 'var(--accent)', color: '#fff', border: 'none',
           borderRadius: '8px', fontSize: '13px', fontWeight: 600,
           cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
         }}

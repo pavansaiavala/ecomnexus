@@ -258,7 +258,7 @@ class TestWebhookIdempotency:
 
         # Second webhook with same event_id → should be idempotent
         response = client.post(
-            '/api/payments/razorpay/webhook/',
+            '/api/razorpay/webhook/',
             data=payload_bytes,
             content_type='application/json',
             HTTP_X_RAZORPAY_SIGNATURE=sig,
@@ -271,7 +271,7 @@ class TestWebhookIdempotency:
     def test_wrong_signature_returns_401(self, razorpay_tenant, client):
         payload_bytes = b'{"event": "payment.captured"}'
         response = client.post(
-            '/api/payments/razorpay/webhook/',
+            '/api/razorpay/webhook/',
             data=payload_bytes,
             content_type='application/json',
             HTTP_X_RAZORPAY_SIGNATURE='wrong_sig',
@@ -561,3 +561,242 @@ class TestCreditNoteNumbering:
         assert seq2 == seq1 + 1
         assert num1.startswith('CN-')
         assert num2.startswith('CN-')
+
+
+
+# ─── Cashfree & PhonePe webhook auth (fail-closed) ──────────────────────── #
+
+
+@pytest.fixture
+def cashfree_tenant(tenant):
+    """Tenant with Cashfree webhook secret stored in TenantSettings."""
+    from apps.nexus_core.models import TenantSettings
+    TenantSettings.set(tenant, 'cashfree_webhook_secret', 'cf_whsec_test')
+    return tenant
+
+
+@pytest.fixture
+def phonepe_tenant(tenant):
+    """Tenant with PhonePe salt credentials stored in TenantSettings."""
+    from apps.nexus_core.models import TenantSettings
+    TenantSettings.set(tenant, 'phonepe_salt_key', 'phonepe_salt_test')
+    TenantSettings.set(tenant, 'phonepe_salt_index', '1')
+    return tenant
+
+
+class TestCashfreeWebhookAuth:
+    """Cashfree webhook must fail closed: no secret/signature = no processing."""
+
+    def _post(self, client, tenant=None, timestamp='', signature='', body=b'{}'):
+        headers = {}
+        if tenant:
+            headers['HTTP_X_NEXUS_TENANT'] = tenant.schema_name
+        if timestamp:
+            headers['HTTP_X_WEBHOOK_TIMESTAMP'] = timestamp
+        if signature:
+            headers['HTTP_X_WEBHOOK_SIGNATURE'] = signature
+        return client.post('/api/webhooks/cashfree/', data=body, content_type='application/json', **headers)
+
+    def test_missing_tenant(self, client, public_tenant):
+        resp = self._post(client, body=b'{"type":"TEST"}')
+        assert resp.status_code == 503
+
+    def test_invalid_tenant(self, client, public_tenant):
+        fake = type('T', (), {'schema_name': 'nonexistent'})()
+        resp = self._post(client, tenant=fake, body=b'{"type":"TEST"}')
+        assert resp.status_code == 503
+
+    def test_missing_secret(self, tenant, client):
+        resp = self._post(client, tenant=tenant, body=b'{"type":"TEST"}')
+        assert resp.status_code == 503
+
+    def test_missing_signature(self, cashfree_tenant, client):
+        resp = self._post(client, tenant=cashfree_tenant, body=b'{"type":"TEST"}')
+        assert resp.status_code == 401
+
+    def test_invalid_signature(self, cashfree_tenant, client):
+        resp = self._post(client, tenant=cashfree_tenant, signature='bad_sig', body=b'{"type":"TEST"}')
+        assert resp.status_code == 401
+
+    @patch('apps.nexus_payments.tasks.process_cashfree_webhook')
+    def test_valid_signature_queues_task(self, mock_task, cashfree_tenant, client):
+        body = b'{"type":"PAYMENT_SUCCESS"}'
+        timestamp = '1234567890'
+        secret = 'cf_whsec_test'
+        message = timestamp.encode() + body
+        sig = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+        resp = self._post(client, tenant=cashfree_tenant, timestamp=timestamp, signature=sig, body=body)
+        assert resp.status_code == 200
+        mock_task.delay.assert_called_once()
+
+
+class TestPhonePeWebhookAuth:
+    """PhonePe webhook must fail closed: no salt/signature = no processing."""
+
+    def _post(self, client, tenant=None, x_verify='', body_dict=None):
+        import base64
+        import json as _json
+
+        headers = {}
+        if tenant:
+            headers['HTTP_X_NEXUS_TENANT'] = tenant.schema_name
+        if x_verify:
+            headers['HTTP_X_VERIFY'] = x_verify
+        if body_dict is None:
+            body_dict = {'response': base64.b64encode(b'{"code":"TEST"}').decode()}
+        return client.post('/api/webhooks/phonepe/', data=_json.dumps(body_dict).encode(), content_type='application/json', **headers)
+
+    def test_missing_tenant(self, client, public_tenant):
+        resp = self._post(client)
+        assert resp.status_code == 503
+
+    def test_invalid_tenant(self, client, public_tenant):
+        fake = type('T', (), {'schema_name': 'nonexistent'})()
+        resp = self._post(client, tenant=fake)
+        assert resp.status_code == 503
+
+    def test_missing_secret(self, tenant, client):
+        resp = self._post(client, tenant=tenant)
+        assert resp.status_code == 503
+
+    def test_missing_signature(self, phonepe_tenant, client):
+        resp = self._post(client, tenant=phonepe_tenant)
+        assert resp.status_code == 401
+
+    def test_invalid_signature(self, phonepe_tenant, client):
+        resp = self._post(client, tenant=phonepe_tenant, x_verify='bad_sig')
+        assert resp.status_code == 401
+
+    @patch('apps.nexus_payments.tasks.process_phonepe_webhook')
+    def test_valid_signature_queues_task(self, mock_task, phonepe_tenant, client):
+        import base64
+        payload = b'{"code":"PAYMENT_SUCCESS"}'
+        encoded = base64.b64encode(payload).decode()
+        salt_key = 'phonepe_salt_test'
+        salt_index = '1'
+        payload_str = encoded + "/pg/v1/status" + salt_key
+        computed = hashlib.sha256(payload_str.encode()).hexdigest()
+        x_verify = f"{computed}###{salt_index}"
+        resp = self._post(
+            client, tenant=phonepe_tenant, x_verify=x_verify, body_dict={'response': encoded}
+        )
+        assert resp.status_code == 200
+        mock_task.delay.assert_called_once()
+
+
+class TestRazorpayWebhookAuth:
+    """Razorpay legacy + new webhook endpoints must also fail closed."""
+
+    # ── Legacy endpoint (/api/webhooks/razorpay/) ── #
+
+    def test_missing_tenant_legacy(self, client, public_tenant):
+        resp = client.post('/api/webhooks/razorpay/', data=b'{}', content_type='application/json')
+        assert resp.status_code == 503
+
+    def test_invalid_tenant_legacy(self, client, public_tenant):
+        resp = client.post(
+            '/api/webhooks/razorpay/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT='nonexistent',
+        )
+        assert resp.status_code == 503
+
+    def test_missing_secret_legacy(self, tenant, client):
+        resp = client.post(
+            '/api/webhooks/razorpay/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=tenant.schema_name,
+        )
+        assert resp.status_code == 503
+
+    def test_missing_signature_legacy(self, razorpay_tenant, client):
+        resp = client.post(
+            '/api/webhooks/razorpay/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=razorpay_tenant.schema_name,
+        )
+        assert resp.status_code == 401
+
+    def test_invalid_signature_legacy(self, razorpay_tenant, client):
+        resp = client.post(
+            '/api/webhooks/razorpay/',
+            data=b'{"event":"test"}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=razorpay_tenant.schema_name,
+            HTTP_X_RAZORPAY_SIGNATURE='bad_sig',
+        )
+        assert resp.status_code == 401
+
+    @patch('apps.nexus_payments.tasks.process_razorpay_webhook')
+    def test_valid_signature_queues_task_legacy(self, mock_task, razorpay_tenant, client):
+        body = b'{"event":"payment.captured"}'
+        sig = hmac.new(b'whsec_test_123', body, hashlib.sha256).hexdigest()
+        resp = client.post(
+            '/api/webhooks/razorpay/',
+            data=body,
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=razorpay_tenant.schema_name,
+            HTTP_X_RAZORPAY_SIGNATURE=sig,
+        )
+        assert resp.status_code == 200
+        mock_task.delay.assert_called_once()
+
+    # ── New endpoint (/api/razorpay/webhook/) ── #
+
+    def test_missing_tenant_new(self, client, public_tenant):
+        resp = client.post('/api/razorpay/webhook/', data=b'{}', content_type='application/json')
+        assert resp.status_code == 503
+
+    def test_invalid_tenant_new(self, client, public_tenant):
+        resp = client.post(
+            '/api/razorpay/webhook/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT='nonexistent',
+        )
+        assert resp.status_code == 503
+
+    def test_missing_secret_new(self, tenant, client):
+        resp = client.post(
+            '/api/razorpay/webhook/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=tenant.schema_name,
+        )
+        assert resp.status_code == 503
+
+    def test_missing_signature_new(self, razorpay_tenant, client):
+        resp = client.post(
+            '/api/razorpay/webhook/',
+            data=b'{}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=razorpay_tenant.schema_name,
+        )
+        assert resp.status_code == 401
+
+    def test_invalid_signature_new(self, razorpay_tenant, client):
+        resp = client.post(
+            '/api/razorpay/webhook/',
+            data=b'{"event":"test"}',
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=razorpay_tenant.schema_name,
+            HTTP_X_RAZORPAY_SIGNATURE='bad_sig',
+        )
+        assert resp.status_code == 401
+
+    @patch('apps.nexus_payments.tasks.process_razorpay_webhook')
+    def test_valid_signature_queues_task_new(self, mock_task, razorpay_tenant, client):
+        body = b'{"event":"payment.captured"}'
+        sig = hmac.new(b'whsec_test_123', body, hashlib.sha256).hexdigest()
+        resp = client.post(
+            '/api/razorpay/webhook/',
+            data=body,
+            content_type='application/json',
+            HTTP_X_NEXUS_TENANT=razorpay_tenant.schema_name,
+            HTTP_X_RAZORPAY_SIGNATURE=sig,
+        )
+        assert resp.status_code == 200
+        mock_task.delay.assert_called_once()

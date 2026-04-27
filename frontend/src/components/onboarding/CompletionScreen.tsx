@@ -13,11 +13,11 @@ interface CompletionScreenProps {
 }
 
 const MODULE_HEALTH = [
-  { id: 'inventory', name: 'Inventory', icon: Package, color: 'var(--purple-soft)', iconColor: 'var(--purple)' },
+  { id: 'inventory', name: 'Inventory', icon: Package, color: 'var(--accent-soft)', iconColor: 'var(--accent)' },
   { id: 'orders', name: 'Orders', icon: ShoppingBag, color: 'var(--green-soft)', iconColor: 'var(--green-dark)' },
   { id: 'channels', name: 'Channels', icon: Globe, color: 'var(--blue-soft)', iconColor: 'var(--blue-dark)' },
   { id: 'logistics', name: 'Logistics', icon: Truck, color: 'var(--teal-soft)', iconColor: 'var(--teal-dark)' },
-  { id: 'sync', name: 'Sync', icon: RefreshCw, color: 'var(--purple-soft)', iconColor: 'var(--purple)' },
+  { id: 'sync', name: 'Sync', icon: RefreshCw, color: 'var(--accent-soft)', iconColor: 'var(--accent)' },
   { id: 'finance', name: 'Finance', icon: Receipt, color: 'var(--green-soft)', iconColor: 'var(--green-dark)' },
   { id: 'automation', name: 'Automation', icon: Zap, color: 'var(--blue-soft)', iconColor: 'var(--blue-dark)' },
   { id: 'analytics', name: 'Analytics', icon: Package, color: 'var(--teal-soft)', iconColor: 'var(--teal-dark)' },

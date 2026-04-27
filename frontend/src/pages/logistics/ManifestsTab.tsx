@@ -90,7 +90,7 @@ const CreateManifestModal = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {/* Shipment count summary */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', background: 'var(--bg-secondary)', borderRadius: '8px' }}>
-            <Package size={16} style={{ color: 'var(--purple)' }} />
+            <Package size={16} style={{ color: 'var(--accent)' }} />
             <span style={{ fontSize: '13px', fontWeight: 600 }}>
               {selectedShipmentIds.length} shipment{selectedShipmentIds.length !== 1 ? 's' : ''} selected
             </span>
@@ -219,7 +219,7 @@ const ManifestsTab = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FileText size={18} style={{ color: 'var(--purple)' }} />
+          <FileText size={18} style={{ color: 'var(--accent)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Manifests</h3>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -238,12 +238,12 @@ const ManifestsTab = () => {
       {shipments.length > 0 && (
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', background: 'var(--cream2)', borderBottom: '1px solid var(--card-border)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Package size={14} style={{ color: 'var(--purple)' }} />
+            <Package size={14} style={{ color: 'var(--accent)' }} />
             <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
               Ready / Packed Shipments — select to include in manifest
             </span>
             {selectedIds.size > 0 && (
-              <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: 'var(--purple)' }}>
+              <span style={{ marginLeft: 'auto', fontSize: '11px', fontWeight: 600, color: 'var(--accent)' }}>
                 {selectedIds.size} selected
               </span>
             )}
@@ -254,7 +254,7 @@ const ManifestsTab = () => {
                 <th style={{ ...th, width: '40px', paddingRight: '8px' }}>
                   <button
                     onClick={toggleSelectAll}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: allSelected ? 'var(--purple)' : 'var(--text-muted)' }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: allSelected ? 'var(--accent)' : 'var(--text-muted)' }}
                     title={allSelected ? 'Deselect all' : 'Select all'}
                   >
                     {allSelected ? <CheckSquare size={15} /> : someSelected ? <CheckSquare size={15} style={{ opacity: 0.5 }} /> : <Square size={15} />}
@@ -277,7 +277,7 @@ const ManifestsTab = () => {
                     style={{ cursor: 'pointer', background: checked ? 'rgba(200,64,10,0.04)' : undefined, borderBottom: '1px solid var(--cream2)' }}
                   >
                     <td style={{ ...td, width: '40px', paddingRight: '8px' }}>
-                      <div style={{ color: checked ? 'var(--purple)' : 'var(--text-muted)' }}>
+                      <div style={{ color: checked ? 'var(--accent)' : 'var(--text-muted)' }}>
                         {checked ? <CheckSquare size={15} /> : <Square size={15} />}
                       </div>
                     </td>
@@ -315,7 +315,7 @@ const ManifestsTab = () => {
             {loading && (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '48px' }}>
-                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--accent)' }} />
                 </td>
               </tr>
             )}

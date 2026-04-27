@@ -204,7 +204,7 @@ const RoutingRulesTab = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Route size={18} style={{ color: 'var(--purple)' }} />
+            <Route size={18} style={{ color: 'var(--accent)' }} />
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Routing Rules</h3>
           </div>
           <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -235,7 +235,7 @@ const RoutingRulesTab = () => {
             {loading && (
               <tr>
                 <td colSpan={7} style={{ textAlign: 'center', padding: '48px' }}>
-                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+                  <Loader2 size={20} className="animate-spin" style={{ color: 'var(--accent)' }} />
                 </td>
               </tr>
             )}
@@ -264,7 +264,7 @@ const RoutingRulesTab = () => {
                 <td style={td}>
                   <span style={{
                     fontSize: '12px', fontWeight: 700, padding: '3px 10px', borderRadius: '20px',
-                    background: 'var(--purple-light)', color: 'var(--purple)',
+                    background: 'var(--accent-light)', color: 'var(--accent)',
                   }}>
                     {rule.assigned_carrier || rule.assign_carrier || rule.action || '—'}
                   </span>

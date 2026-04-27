@@ -25,9 +25,9 @@ const ACTION_COLORS: Record<string, string> = {
   LOGOUT: 'var(--text-muted)',
   LOGIN_FAILED: 'var(--red)',
   ACCOUNT_LOCKED: 'var(--red)',
-  PASSWORD_CHANGED: 'var(--purple)',
+  PASSWORD_CHANGED: 'var(--accent)',
   MFA_ENROLLED: 'var(--green)',
-  API_KEY_CREATE: 'var(--purple)',
+  API_KEY_CREATE: 'var(--accent)',
   API_KEY_REVOKE: 'var(--red)',
   ROLE_CHANGE: 'var(--amber)',
 };
@@ -140,7 +140,7 @@ export default function AuditTab() {
             style={{ ...filterInputStyle(), flex: 1, minWidth: '200px' }}
           />
           <button onClick={exportCsv} disabled={exporting}
-            style={{ padding: '8px 14px', background: 'var(--purple)', color: '#fff',
+            style={{ padding: '8px 14px', background: 'var(--accent)', color: '#fff',
               border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 600,
               cursor: exporting ? 'not-allowed' : 'pointer', opacity: exporting ? 0.6 : 1 }}
           >{exporting ? 'Exporting...' : '↓ Export CSV'}</button>

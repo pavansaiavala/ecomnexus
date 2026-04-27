@@ -234,13 +234,13 @@ function SegmentsTab() {
           {/* Preview count */}
           {previewCount !== null && (
             <div style={{
-              background: 'var(--purple-soft)',
+              background: 'var(--accent-soft)',
               borderRadius: 8,
               padding: '10px 14px',
               marginBottom: 14,
               fontSize: 13,
               fontWeight: 600,
-              color: 'var(--purple-dark)',
+              color: 'var(--accent-dark)',
             }}>
               Preview: {previewCount.toLocaleString('en-IN')} matching customer{previewCount !== 1 ? 's' : ''}
             </div>
@@ -274,7 +274,7 @@ function SegmentsTab() {
       {/* Segments list */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
-          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} />
+          <Loader2 size={20} className="animate-spin" style={{ color: 'var(--accent)' }} />
         </div>
       ) : segments.length === 0 ? (
         <div className="nx-table-state">
@@ -470,8 +470,8 @@ export default function Customers() {
               fontSize: 13,
               fontWeight: 600,
               cursor: 'pointer',
-              color: pageTab === t.value ? 'var(--purple-dark)' : 'var(--text-secondary)',
-              borderBottom: `2px solid ${pageTab === t.value ? 'var(--purple)' : 'transparent'}`,
+              color: pageTab === t.value ? 'var(--accent-dark)' : 'var(--text-secondary)',
+              borderBottom: `2px solid ${pageTab === t.value ? 'var(--accent)' : 'transparent'}`,
               marginBottom: -1,
             }}
           >

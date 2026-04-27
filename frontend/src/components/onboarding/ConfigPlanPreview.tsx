@@ -70,7 +70,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
                 fontWeight: 700,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                color: 'var(--purple)',
+                color: 'var(--accent)',
                 marginBottom: '6px',
               }}>
                 Your Configuration Plan
@@ -96,7 +96,7 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>automatic</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--purple)', letterSpacing: '-0.5px' }}>
+                  <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent)', letterSpacing: '-0.5px' }}>
                     {plan.estimatedMinutes}m
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>estimated</div>
@@ -197,11 +197,11 @@ export default function ConfigPlanPreview({ plan, onStart, onBack, isGenerating 
                       width: '32px',
                       height: '32px',
                       borderRadius: '8px',
-                      background: 'var(--purple-soft)',
+                      background: 'var(--accent-soft)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: 'var(--purple)',
+                      color: 'var(--accent)',
                       fontSize: '14px',
                       fontWeight: 700,
                       flexShrink: 0,

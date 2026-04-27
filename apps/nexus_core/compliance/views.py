@@ -125,6 +125,11 @@ class ToSAcceptanceView(APIView):
                 {'error': {'code': 'VERSION_REQUIRED', 'message': 'version is required'}},
                 status=http_status.HTTP_400_BAD_REQUEST,
             )
+        if not request.nexus_tenant:
+            return Response(
+                {'error': {'code': 'TENANT_NOT_FOUND', 'message': 'Tenant not resolved. Please re-login.'}},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
 
         ip = (request.META.get('HTTP_X_FORWARDED_FOR') or request.META.get('REMOTE_ADDR', ''))[:64]
         ua = request.headers.get('User-Agent', '')[:500]
@@ -152,14 +157,29 @@ class ToSAcceptanceView(APIView):
                 {'error': {'code': 'INVALID_DOCUMENT', 'message': 'document_type required (TOS/PRIVACY/DPA/COOKIE)'}},
                 status=http_status.HTTP_400_BAD_REQUEST,
             )
-        current_version = TenantSettings.get(
-            request.nexus_tenant, f'tos:{doc_type.lower()}:version', '1.0',
-        )
-        latest_acceptance = ToSAcceptance.objects.filter(
-            tenant=request.nexus_tenant,
-            user=request.user,
-            document_type=doc_type,
-        ).order_by('-created_at').first()
+        if not request.nexus_tenant:
+            return Response(
+                {'error': {'code': 'TENANT_NOT_FOUND', 'message': 'Tenant not resolved. Please re-login.'}},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            current_version = TenantSettings.get(
+                request.nexus_tenant, f'tos:{doc_type.lower()}:version', '1.0',
+            )
+        except Exception as exc:
+            logger.warning('TenantSettings.get failed for tos version: %s', exc)
+            current_version = '1.0'
+
+        try:
+            latest_acceptance = ToSAcceptance.objects.filter(
+                tenant=request.nexus_tenant,
+                user=request.user,
+                document_type=doc_type,
+            ).order_by('-created_at').first()
+        except Exception as exc:
+            logger.warning('ToSAcceptance query failed: %s', exc)
+            latest_acceptance = None
+
         accepted_version = latest_acceptance.version if latest_acceptance else ''
         return Response({
             'document_type': doc_type,

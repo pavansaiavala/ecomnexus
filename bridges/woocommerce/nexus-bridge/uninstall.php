@@ -2,10 +2,11 @@
 /**
  * Uninstall handler for Nexus Bridge.
  *
- * Fires when the user clicks "Delete" on the plugin (not on deactivate).
- * Removes plugin-owned options and (optionally) the order meta keys.
+ * Fires when the user clicks "Delete" on the plugin.
  *
  * @package Nexus\Bridge
+ * @since   2.0.0
+ * @since   2.1.0 Added new table cleanup.
  */
 
 declare(strict_types=1);
@@ -14,7 +15,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
     exit;
 }
 
-// Plugin-owned options (settings + credentials).
+// Plugin-owned options.
 $options = [
     'nexus_bridge_settings',
     'nexus_bridge_credentials',
@@ -26,10 +27,10 @@ $options = [
 
 foreach ($options as $opt) {
     delete_option($opt);
-    delete_site_option($opt); // multisite safety
+    delete_site_option($opt);
 }
 
-// Clear plugin transients
+// Clear plugin transients.
 global $wpdb;
 $wpdb->query(
     $wpdb->prepare(
@@ -39,13 +40,21 @@ $wpdb->query(
     )
 );
 
-/*
- * We intentionally do NOT delete `_nexus_order_id`, `_nexus_return_id`, etc.
- * from order meta — this data is valuable forensic history even after
- * uninstall. If the merchant wants a hard purge, they can set the option
- * `nexus_bridge_purge_on_uninstall` to true before deleting the plugin.
- */
+// Drop plugin tables (only if purge_on_uninstall is enabled).
 if (get_option('nexus_bridge_purge_on_uninstall') === 'yes') {
+    $tables = [
+        'nexus_webhook_ledger',
+        'nexus_return_events',
+        'nexus_rate_limits',
+        'nexus_intent_queue',
+        'nexus_return_disputes',
+        'nexus_notifications',
+    ];
+
+    foreach ($tables as $table) {
+        $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}{$table}");
+    }
+
     $meta_keys = [
         '_nexus_order_id',
         '_nexus_order_synced_at',
@@ -54,24 +63,25 @@ if (get_option('nexus_bridge_purge_on_uninstall') === 'yes') {
         '_nexus_return_submitted_at',
         '_nexus_return_tracking',
         '_nexus_return_refund',
+        '_nexus_return_queued',
+        '_nexus_return_last_event_at',
+        '_nexus_return_photo_refs',
         '_nexus_delivered_at',
         '_nexus_fraud_decision',
     ];
 
     foreach ($meta_keys as $key) {
         $wpdb->delete($wpdb->postmeta, ['meta_key' => $key]);
-        // HPOS tables (if present)
         $orders_meta = $wpdb->prefix . 'wc_orders_meta';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orders_meta)) === $orders_meta) {
             $wpdb->delete($orders_meta, ['meta_key' => $key]);
         }
     }
 
-    // User meta (ticket unread counter)
     $wpdb->delete($wpdb->usermeta, ['meta_key' => '_nexus_unread_tickets']);
 }
 
-// Action Scheduler jobs created by this plugin — unschedule by group.
+// Action Scheduler jobs.
 if (function_exists('as_unschedule_all_actions')) {
     as_unschedule_all_actions(null, [], 'nexus-bridge');
 }

@@ -19,7 +19,7 @@ const inp = {
   border: '1px solid var(--card-border)', fontSize: '13px', boxSizing: 'border-box' as const,
 };
 const btnPrimary = {
-  padding: '8px 14px', background: 'var(--purple)', color: '#fff', border: 'none',
+  padding: '8px 14px', background: 'var(--accent)', color: '#fff', border: 'none',
   borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
   display: 'flex', alignItems: 'center', gap: '6px',
 };
@@ -250,9 +250,9 @@ export default function B2BAccounts() {
       {/* KPI Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
         <KPICard label="Total Credit Limit" value={fmt(totalCreditLimit / 100)} color="var(--blue)" icon={<CreditCard size={16} />} />
-        <KPICard label="Outstanding" value={fmt(totalOutstanding / 100)} color={utilizationPct > 80 ? 'var(--red)' : 'var(--purple)'} />
+        <KPICard label="Outstanding" value={fmt(totalOutstanding / 100)} color={utilizationPct > 80 ? 'var(--red)' : 'var(--accent)'} />
         <KPICard label="Available Credit" value={fmt(Math.max(0, totalAvailable / 100))} color="var(--green)" />
-        <KPICard label="Active Accounts" value={activeCount} color="var(--purple)" icon={<Users size={16} />} />
+        <KPICard label="Active Accounts" value={activeCount} color="var(--accent)" icon={<Users size={16} />} />
       </div>
 
       {/* Credit Utilization Summary */}
@@ -310,7 +310,7 @@ export default function B2BAccounts() {
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} /></td></tr>}
+            {loading && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '48px' }}><Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} /></td></tr>}
             {!loading && filteredAccounts.length === 0 && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>No accounts found</td></tr>}
             {!loading && filteredAccounts.map(acc => {
               const outstanding = acc.outstanding_paise || acc.outstanding_balance || 0;
@@ -494,7 +494,7 @@ export default function B2BAccounts() {
               </div>
               <div style={{ padding: '16px', background: 'var(--cream2)', borderRadius: '8px', textAlign: 'center' }}>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>Outstanding</div>
-                <div style={{ fontSize: '20px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--purple)' }}>
+                <div style={{ fontSize: '20px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--accent)' }}>
                   {fmt((selectedAccount.outstanding_paise || selectedAccount.outstanding_balance || 0) / 100)}
                 </div>
               </div>

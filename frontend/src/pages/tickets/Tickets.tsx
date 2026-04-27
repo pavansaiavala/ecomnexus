@@ -166,7 +166,7 @@ function AIVerdictBanner({
             onClick={() => setOverrideOpen(o => !o)}
             disabled={loading}
             style={{
-              padding: '9px 12px', background: '#fff', color: 'var(--purple)',
+              padding: '9px 12px', background: '#fff', color: 'var(--accent)',
               border: '1px solid rgba(139,92,246,0.35)', borderRadius: '8px',
               fontSize: '13px', fontWeight: 600, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: '5px',
@@ -235,7 +235,7 @@ function CustomerTimeline({ customerId }: { customerId: string | number }) {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '16px' }}>
-      <Loader2 size={14} className="animate-spin" style={{ color: 'var(--purple)' }} />
+      <Loader2 size={14} className="animate-spin" style={{ color: 'var(--accent)' }} />
     </div>
   );
   if (events.length === 0) return (
@@ -244,7 +244,7 @@ function CustomerTimeline({ customerId }: { customerId: string | number }) {
 
   const iconFor = (type: string) => {
     if (type === 'order') return <ShoppingBag size={12} style={{ color: 'var(--blue)' }} />;
-    if (type === 'ticket') return <MessageSquare size={12} style={{ color: 'var(--purple)' }} />;
+    if (type === 'ticket') return <MessageSquare size={12} style={{ color: 'var(--accent)' }} />;
     return <StickyNote size={12} style={{ color: 'var(--text-muted)' }} />;
   };
 
@@ -369,7 +369,7 @@ function OverrideModal({
               onClick={() => onSubmit(category, verdict, reason)}
               disabled={!category || !verdict || loading}
               style={{
-                flex: 1, padding: '10px', background: 'var(--purple)', color: '#fff',
+                flex: 1, padding: '10px', background: 'var(--accent)', color: '#fff',
                 border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
                 cursor: 'pointer', opacity: category && verdict ? 1 : 0.5,
               }}
@@ -648,7 +648,7 @@ export default function Tickets() {
           {FILTER_TABS.map(tab => (
             <button key={tab.id} onClick={() => setFilter(tab.id)} style={{
               padding: '8px 14px', borderRadius: '8px', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-              background: filter === tab.id ? 'var(--purple)' : 'transparent',
+              background: filter === tab.id ? 'var(--accent)' : 'transparent',
               color: filter === tab.id ? '#fff' : 'var(--text-secondary)',
             }}>{tab.label}</button>
           ))}
@@ -670,7 +670,7 @@ export default function Tickets() {
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow)', overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
           {loading ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
-              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} />
             </div>
           ) : tickets.length === 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, padding: '60px', color: 'var(--text-muted)', gap: '8px' }}>
@@ -702,8 +702,8 @@ export default function Tickets() {
                       style={{
                         cursor: 'pointer',
                         borderBottom: '1px solid rgba(0,0,0,0.04)',
-                        background: isSelected ? 'rgba(124,58,237,0.04)' : 'transparent',
-                        borderLeft: `3px solid ${isSelected ? 'var(--purple)' : hasAI ? 'var(--blue)' : 'transparent'}`,
+                        background: isSelected ? 'rgba(217, 119, 6,0.04)' : 'transparent',
+                        borderLeft: `3px solid ${isSelected ? 'var(--accent)' : hasAI ? 'var(--blue)' : 'transparent'}`,
                         transition: 'background 0.1s',
                       }}
                       onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'rgba(0,0,0,0.015)'; }}
@@ -811,7 +811,7 @@ export default function Tickets() {
                   padding: '20px', background: 'var(--cream2)', borderRadius: '12px',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px',
                 }}>
-                  <Loader2 size={16} className="animate-spin" style={{ color: 'var(--purple)' }} />
+                  <Loader2 size={16} className="animate-spin" style={{ color: 'var(--accent)' }} />
                   <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>AI is analyzing this ticket...</span>
                 </div>
               )}
@@ -892,7 +892,7 @@ export default function Tickets() {
                   <button
                     onClick={() => handleOverrideAI(overrideCategory, 'escalate', 'Manual classification')}
                     disabled={!overrideCategory || actionLoading !== null}
-                    style={{ padding: '9px 14px', background: overrideCategory ? 'rgba(124,58,237,0.1)' : 'var(--cream2)', color: overrideCategory ? 'var(--purple)' : 'var(--text-muted)', border: `1px solid ${overrideCategory ? 'rgba(124,58,237,0.2)' : 'var(--card-border)'}`, borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: overrideCategory ? 'pointer' : 'default' }}
+                    style={{ padding: '9px 14px', background: overrideCategory ? 'rgba(217, 119, 6,0.1)' : 'var(--cream2)', color: overrideCategory ? 'var(--accent)' : 'var(--text-muted)', border: `1px solid ${overrideCategory ? 'rgba(217, 119, 6,0.2)' : 'var(--card-border)'}`, borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: overrideCategory ? 'pointer' : 'default' }}
                   >
                     {actionLoading === 'override' ? <Loader2 size={13} className="animate-spin" /> : 'Apply'}
                   </button>

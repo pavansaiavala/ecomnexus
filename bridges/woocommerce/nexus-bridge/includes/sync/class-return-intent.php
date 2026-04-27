@@ -2,10 +2,19 @@
 /**
  * ReturnIntent — captures return requests and ships them to Nexus.
  *
- * Per v2 addendum §3.2 — plugin captures intent and displays outcome.
- * Nexus owns approval, policy, labeling, QC, refunds, replacements.
+ * Per v2.1 / v2.2 spec:
+ *   - Webhook idempotency via WebhookLedger
+ *   - Immutable event log via ReturnEventLog
+ *   - Rate limiting via RateLimiter
+ *   - Async queue via IntentQueue (circuit breaker)
+ *   - Photo uploads with presigned S3 URLs
+ *   - Dispute workflow
+ *   - Multi-channel notifications
  *
  * @package Nexus\Bridge\Sync
+ * @since   2.0.0
+ * @since   2.1.0 Added idempotency, event log, rate limiting, queue, photos, disputes, notifications.
+ * @since   2.2.0 Atomic rate limiter, virus scan enforcement, transactional email.
  */
 
 declare(strict_types=1);
@@ -13,8 +22,13 @@ declare(strict_types=1);
 namespace Nexus\Bridge\Sync;
 
 use Nexus\Bridge\NexusClient;
+use Nexus\Bridge\Notifications\NotificationEngine;
+use Nexus\Bridge\Observability\NexusBridgeMetrics;
+use Nexus\Bridge\Photo\PhotoUpload;
+use Nexus\Bridge\Queue\IntentQueue;
 use Nexus\Bridge\Settings;
 use Nexus\Bridge\Signer;
+use Nexus\Bridge\Throttle\RateLimiter;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -30,11 +44,21 @@ final class ReturnIntent
         add_action('wp_ajax_nexus_submit_return_intent',        [$this, 'handle_return_intent']);
         add_action('wp_ajax_nopriv_nexus_submit_return_intent', [$this, 'handle_return_intent']);
 
-        // REST route for inbound status updates
+        // Dispute AJAX
+        add_action('wp_ajax_nexus_create_return_dispute', [$this, 'handle_create_dispute']);
+
+        // Photo upload AJAX
+        add_action('wp_ajax_nexus_get_photo_upload_urls', [$this, 'handle_get_photo_urls']);
+        add_action('wp_ajax_nexus_mark_photos_ready',     [$this, 'handle_mark_photos_ready']);
+
+        // REST routes
         add_action('rest_api_init', [$this, 'register_rest_routes']);
 
-        // Enqueue the modal assets on order pages
+        // Enqueue assets
         add_action('wp_enqueue_scripts', [$this, 'enqueue_assets']);
+
+        // Hook notifications to status changes.
+        add_action('nexus_bridge_return_status_changed', [$this, 'on_return_status_changed'], 10, 3);
     }
 
     public function register_rest_routes(): void
@@ -43,6 +67,18 @@ final class ReturnIntent
             'methods'             => 'POST',
             'callback'            => [$this, 'receive_return_update'],
             'permission_callback' => [Signer::class, 'verify_request_signature'],
+        ]);
+
+        register_rest_route('nexus-bridge/v1', '/returns/photo-upload-urls', [
+            'methods'             => 'POST',
+            'callback'            => [$this, 'rest_photo_upload_urls'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        register_rest_route('nexus-bridge/v1', '/returns/photo-ready', [
+            'methods'             => 'POST',
+            'callback'            => [$this, 'rest_photo_ready'],
+            'permission_callback' => '__return_true',
         ]);
     }
 
@@ -65,10 +101,11 @@ final class ReturnIntent
             true
         );
         wp_localize_script('nexus-return-form', 'NexusReturnForm', [
-            'ajax_url' => admin_url('admin-ajax.php'),
-            'nonce'    => wp_create_nonce('nexus-return-nonce'),
-            'mode'     => Settings::get('return_form_mode', 'modal'),
-            'i18n'     => [
+            'ajax_url'     => admin_url('admin-ajax.php'),
+            'nonce'        => wp_create_nonce('nexus-return-nonce'),
+            'dispute_nonce'=> wp_create_nonce('nexus-dispute-nonce'),
+            'mode'         => Settings::get('return_form_mode', 'modal'),
+            'i18n'         => [
                 'submit'  => __('Submit Return', 'nexus-bridge'),
                 'cancel'  => __('Cancel', 'nexus-bridge'),
                 'error'   => __('Unable to submit return. Please try again.', 'nexus-bridge'),
@@ -77,7 +114,7 @@ final class ReturnIntent
     }
 
     // -----------------------------------------------------------------------
-    // UI — injected on the customer's "View Order" page
+    // UI
     // -----------------------------------------------------------------------
 
     public function render_return_button($order_id): void
@@ -90,7 +127,15 @@ final class ReturnIntent
         $existing_return_id = $order->get_meta('_nexus_return_id');
 
         if ($existing_return_id) {
-            $status = (string) $order->get_meta('_nexus_return_status');
+            // Derive status from event log if enabled, else fall back to meta.
+            $status = '';
+            if (Settings::get('event_log_enabled')) {
+                $current = ReturnEventLog::get_current_status((int) $order->get_id());
+                $status = $current['status'] ?? (string) $order->get_meta('_nexus_return_status');
+            } else {
+                $status = (string) $order->get_meta('_nexus_return_status');
+            }
+
             echo '<div class="nexus-return-status">';
             echo '<h3>' . esc_html__('Return Request', 'nexus-bridge') . '</h3>';
             echo '<p>' . esc_html__('Status', 'nexus-bridge') . ': <strong>'
@@ -105,6 +150,19 @@ final class ReturnIntent
                     esc_html((string) ($tracking['carrier'] ?? ''))
                 );
             }
+
+            // Show appeal button if rejected.
+            if ($status === 'REJECTED') {
+                printf(
+                    '<form id="nexus-dispute-form" data-order-id="%d" data-return-id="%s">',
+                    (int) $order->get_id(),
+                    esc_attr($existing_return_id)
+                );
+                echo '<textarea name="reason" placeholder="' . esc_attr__('Tell us why you disagree...', 'nexus-bridge') . '" minlength="20" required></textarea>';
+                echo '<button type="submit" class="button">' . esc_html__('Appeal This Decision', 'nexus-bridge') . '</button>';
+                echo '</form>';
+            }
+
             echo '</div>';
             return;
         }
@@ -139,10 +197,7 @@ final class ReturnIntent
 
         $window_days = (int) Settings::get('return_window_days', 7);
         $cutoff = strtotime((string) $delivered_at) + ($window_days * DAY_IN_SECONDS);
-        if (time() > $cutoff) {
-            return false;
-        }
-        return true;
+        return time() <= $cutoff;
     }
 
     // -----------------------------------------------------------------------
@@ -158,6 +213,15 @@ final class ReturnIntent
 
         if (!$order || $order->get_customer_id() !== get_current_user_id()) {
             wp_send_json_error(['code' => 'NOT_OWNER'], 403);
+        }
+
+        // Rate limit check.
+        if (!RateLimiter::can_submit_return(get_current_user_id(), $order_id)) {
+            NexusBridgeMetrics::record_rate_limit_rejected();
+            wp_send_json_error([
+                'code'    => 'RATE_LIMITED',
+                'message' => __('Too many return requests. Please wait 5 minutes before submitting another.', 'nexus-bridge'),
+            ], 429);
         }
 
         $raw_items = isset($_POST['items']) && is_array($_POST['items']) ? $_POST['items'] : [];
@@ -182,47 +246,142 @@ final class ReturnIntent
             'photo_urls'           => array_map('esc_url_raw', $photos),
         ];
 
-        $client = new NexusClient();
-        $response = $client->call_sync('POST', '/api/v1/returns/intent', $intent, 3000);
+        // Enqueue instead of submitting directly.
+        $queue_id = IntentQueue::enqueue_return_intent($order_id, $intent);
 
-        if ($response->failed()) {
-            wp_send_json_error([
-                'code'    => 'NEXUS_UNAVAILABLE',
-                'message' => __('Unable to submit return request right now. Please try again in a few minutes.', 'nexus-bridge'),
-            ], 503);
-        }
-
-        $result = $response->data;
-
-        $order->update_meta_data('_nexus_return_id', (string) ($result['nexus_return_id'] ?? ''));
-        $order->update_meta_data('_nexus_return_status', (string) ($result['status'] ?? 'PENDING_APPROVAL'));
-        $order->update_meta_data('_nexus_return_submitted_at', current_time('mysql', true));
+        $order->update_meta_data('_nexus_return_queued', true);
         $order->save();
 
-        $order->add_order_note(sprintf(
-            /* translators: 1: Nexus return ID, 2: status */
-            __('Return requested via Nexus. Return ID: %1$s. Status: %2$s', 'nexus-bridge'),
-            (string) ($result['nexus_return_id'] ?? ''),
-            (string) ($result['status'] ?? '')
-        ));
+        // Immediately attempt processing.
+        IntentQueue::process_pending();
 
         wp_send_json_success([
-            'nexus_return_id' => $result['nexus_return_id'] ?? null,
-            'status'          => $result['status'] ?? null,
-            'message'         => $result['customer_message'] ?? __('Return request submitted.', 'nexus-bridge'),
+            'message'  => __('Return request submitted. We are processing it now.', 'nexus-bridge'),
+            'queue_id' => $queue_id,
         ]);
+    }
+
+    // -----------------------------------------------------------------------
+    // AJAX — dispute / appeal
+    // -----------------------------------------------------------------------
+
+    public function handle_create_dispute(): void
+    {
+        check_ajax_referer('nexus-dispute-nonce', 'nonce');
+
+        $order_id = isset($_POST['order_id']) ? (int) $_POST['order_id'] : 0;
+        $nexus_return_id = isset($_POST['return_id']) ? sanitize_text_field((string) $_POST['return_id']) : '';
+        $reason = isset($_POST['reason']) ? sanitize_textarea_field((string) $_POST['reason']) : '';
+
+        $order = wc_get_order($order_id);
+        if (!$order || $order->get_customer_id() !== get_current_user_id()) {
+            wp_send_json_error(['message' => __('Not authorized', 'nexus-bridge')], 403);
+        }
+
+        if (strlen($reason) < 20) {
+            wp_send_json_error(['message' => __('Please provide at least 20 characters.', 'nexus-bridge')], 400);
+        }
+
+        $dispute_id = \Nexus\Bridge\Disputes\ReturnDispute::create_dispute($order_id, $nexus_return_id, $reason);
+
+        if ($dispute_id) {
+            wp_send_json_success([
+                'message'    => __('Appeal submitted. Our team will review within 24 hours.', 'nexus-bridge'),
+                'dispute_id' => $dispute_id,
+            ]);
+        } else {
+            wp_send_json_error(['message' => __('Failed to create dispute.', 'nexus-bridge')], 500);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // AJAX — photo uploads
+    // -----------------------------------------------------------------------
+
+    public function handle_get_photo_urls(): void
+    {
+        check_ajax_referer('nexus-return-nonce', 'nonce');
+
+        $order_id = isset($_POST['order_id']) ? (int) $_POST['order_id'] : 0;
+        $count    = isset($_POST['count']) ? (int) $_POST['count'] : 1;
+
+        $order = wc_get_order($order_id);
+        if (!$order || $order->get_customer_id() !== get_current_user_id()) {
+            wp_send_json_error(['message' => __('Not authorized', 'nexus-bridge')], 403);
+        }
+
+        $urls = PhotoUpload::get_presigned_urls($order_id, $count);
+        wp_send_json_success(['upload_urls' => $urls]);
+    }
+
+    public function handle_mark_photos_ready(): void
+    {
+        check_ajax_referer('nexus-return-nonce', 'nonce');
+
+        $order_id  = isset($_POST['order_id']) ? (int) $_POST['order_id'] : 0;
+        $photo_ids = isset($_POST['photo_ids']) && is_array($_POST['photo_ids']) ? array_map('sanitize_text_field', $_POST['photo_ids']) : [];
+
+        $order = wc_get_order($order_id);
+        if (!$order || $order->get_customer_id() !== get_current_user_id()) {
+            wp_send_json_error(['message' => __('Not authorized', 'nexus-bridge')], 403);
+        }
+
+        PhotoUpload::mark_photos_ready($order_id, $photo_ids);
+        wp_send_json_success(['message' => __('Photos updated.', 'nexus-bridge')]);
+    }
+
+    // -----------------------------------------------------------------------
+    // REST — photo upload URLs
+    // -----------------------------------------------------------------------
+
+    public function rest_photo_upload_urls(WP_REST_Request $request): WP_REST_Response
+    {
+        $body = (array) $request->get_json_params();
+        $order_id = isset($body['order_id']) ? (int) $body['order_id'] : 0;
+        $count    = isset($body['count']) ? (int) $body['count'] : 1;
+
+        $order = wc_get_order($order_id);
+        if (!$order || $order->get_customer_id() !== get_current_user_id()) {
+            return new WP_REST_Response(['error' => __('Not authorized', 'nexus-bridge')], 403);
+        }
+
+        $urls = PhotoUpload::get_presigned_urls($order_id, $count);
+        return new WP_REST_Response(['upload_urls' => $urls]);
+    }
+
+    public function rest_photo_ready(WP_REST_Request $request): WP_REST_Response
+    {
+        $body = (array) $request->get_json_params();
+        $order_id  = isset($body['order_id']) ? (int) $body['order_id'] : 0;
+        $photo_ids = isset($body['photo_ids']) && is_array($body['photo_ids']) ? array_map('sanitize_text_field', $body['photo_ids']) : [];
+
+        $order = wc_get_order($order_id);
+        if (!$order || $order->get_customer_id() !== get_current_user_id()) {
+            return new WP_REST_Response(['error' => __('Not authorized', 'nexus-bridge')], 403);
+        }
+
+        PhotoUpload::mark_photos_ready($order_id, $photo_ids);
+        return new WP_REST_Response(['ok' => true]);
     }
 
     // -----------------------------------------------------------------------
     // Webhook — Nexus updates return status
     // -----------------------------------------------------------------------
 
-    /**
-     * @return WP_REST_Response
-     */
     public function receive_return_update(WP_REST_Request $request): WP_REST_Response
     {
         $body = (array) $request->get_json_params();
+
+        // Idempotency check FIRST.
+        $idempotency_key = isset($body['_idempotency_key']) ? sanitize_text_field((string) $body['_idempotency_key']) : '';
+        if ($idempotency_key === '') {
+            return new WP_REST_Response(['error' => 'Missing idempotency key'], 400);
+        }
+
+        if (Settings::get('idempotency_enabled') && WebhookLedger::has_processed($idempotency_key)) {
+            NexusBridgeMetrics::record_idempotency_hit();
+            return new WP_REST_Response(['ok' => true, 'cached' => true], 200);
+        }
 
         $nexus_return_id = isset($body['nexus_return_id']) ? sanitize_text_field((string) $body['nexus_return_id']) : '';
         $wc_order_id     = isset($body['wc_order_id']) ? (int) $body['wc_order_id'] : 0;
@@ -236,37 +395,118 @@ final class ReturnIntent
             return new WP_REST_Response(['error' => 'Return ID mismatch'], 400);
         }
 
-        $order->update_meta_data('_nexus_return_status', $status);
+        $event_data = [
+            'operator_note' => isset($body['operator_note']) ? sanitize_textarea_field((string) $body['operator_note']) : null,
+            'reason'        => isset($body['reason']) ? sanitize_text_field((string) $body['reason']) : null,
+            'tracking'      => !empty($body['tracking']) && is_array($body['tracking']) ? $body['tracking'] : null,
+            'refund'        => !empty($body['refund']) && is_array($body['refund']) ? $body['refund'] : null,
+        ];
 
-        if (!empty($body['tracking']) && is_array($body['tracking'])) {
-            $order->update_meta_data('_nexus_return_tracking', $body['tracking']);
+        try {
+            // Append to immutable event log.
+            if (Settings::get('event_log_enabled')) {
+                ReturnEventLog::append_event(
+                    $wc_order_id,
+                    $nexus_return_id,
+                    $status,
+                    $event_data,
+                    isset($body['timestamp']) ? sanitize_text_field((string) $body['timestamp']) : null,
+                    isset($body['webhook_id']) ? sanitize_text_field((string) $body['webhook_id']) : null
+                );
+
+                // Derive current state from log.
+                $current = ReturnEventLog::get_current_status($wc_order_id);
+                if ($current) {
+                    $order->update_meta_data('_nexus_return_status', $current['status']);
+                    $order->update_meta_data('_nexus_return_last_event_at', $current['timestamp']);
+
+                    if (!empty($current['data']['tracking'])) {
+                        $order->update_meta_data('_nexus_return_tracking', $current['data']['tracking']);
+                    }
+                    if (!empty($current['data']['refund'])) {
+                        $order->update_meta_data('_nexus_return_refund', $current['data']['refund']);
+                    }
+                }
+            } else {
+                // Fallback: direct meta update.
+                $order->update_meta_data('_nexus_return_status', $status);
+                if (!empty($body['tracking']) && is_array($body['tracking'])) {
+                    $order->update_meta_data('_nexus_return_tracking', $body['tracking']);
+                }
+                if (!empty($body['refund']) && is_array($body['refund'])) {
+                    $order->update_meta_data('_nexus_return_refund', $body['refund']);
+                }
+            }
+
+            $order->save();
+
+            $note = !empty($body['operator_note']) && is_string($body['operator_note'])
+                ? sanitize_textarea_field($body['operator_note'])
+                : sprintf(
+                    /* translators: %s: return status */
+                    __('Return status updated: %s', 'nexus-bridge'),
+                    $this->format_status($status)
+                );
+            $order->add_order_note($note, 1);
+
+            // Log to ledger after successful processing.
+            if (Settings::get('idempotency_enabled')) {
+                WebhookLedger::log_webhook($idempotency_key, 'return.status_updated', $body, $nexus_return_id);
+            }
+
+            // Record latency metric.
+            if (isset($body['timestamp'])) {
+                NexusBridgeMetrics::record_webhook_latency(current_time('mysql', true), sanitize_text_field((string) $body['timestamp']));
+            }
+
+            /**
+             * Fires when a return status changes.
+             *
+             * @param \WC_Order             $order  The order.
+             * @param string                $status The new status.
+             * @param array<string,mixed>   $body   Full webhook payload.
+             */
+            do_action('nexus_bridge_return_status_changed', $order, $status, $body);
+
+            return new WP_REST_Response(['ok' => true], 200);
+        } catch (\Exception $e) {
+            error_log("Nexus Bridge webhook processing failed: {$e->getMessage()}");
+            return new WP_REST_Response(['error' => 'Processing failed, will retry'], 500);
         }
-        if (!empty($body['refund']) && is_array($body['refund'])) {
-            $order->update_meta_data('_nexus_return_refund', $body['refund']);
-        }
-
-        $order->save();
-
-        $note = isset($body['operator_note']) && $body['operator_note'] !== ''
-            ? (string) $body['operator_note']
-            : sprintf(__('Return status updated: %s', 'nexus-bridge'), $status);
-        $order->add_order_note($note, 1); // 1 = customer-visible
-
-        /**
-         * Lets other plugins react to Nexus return status changes.
-         *
-         * @param \WC_Order $order
-         * @param string    $status
-         * @param array     $body
-         */
-        do_action('nexus_bridge_return_status_changed', $order, $status, $body);
-
-        return new WP_REST_Response(['ok' => true], 200);
     }
+
+    // -----------------------------------------------------------------------
+    // Notifications
+    // -----------------------------------------------------------------------
+
+    /**
+     * Trigger notification on status change.
+     *
+     * @param \WC_Order            $order  The order.
+     * @param string               $status The new status.
+     * @param array<string,mixed>  $data   Event data.
+     */
+    public function on_return_status_changed($order, string $status, array $data): void
+    {
+        if (!in_array($status, ['APPROVED', 'REFUNDED', 'REJECTED'], true)) {
+            return;
+        }
+
+        NotificationEngine::notify_return_status(
+            (int) $order->get_id(),
+            $data['nexus_return_id'] ?? '',
+            $status,
+            $data
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------------
 
     private function format_status(string $status): string
     {
-        return match ($status) {
+        $map = [
             'PENDING_APPROVAL'    => __('Pending review', 'nexus-bridge'),
             'APPROVED'            => __('Approved — pickup scheduled', 'nexus-bridge'),
             'REJECTED'            => __('Not approved', 'nexus-bridge'),
@@ -279,7 +519,7 @@ final class ReturnIntent
             'REPLACED'            => __('Replacement shipped', 'nexus-bridge'),
             'STORE_CREDIT_ISSUED' => __('Store credit issued', 'nexus-bridge'),
             'CLOSED'              => __('Closed', 'nexus-bridge'),
-            default               => $status,
-        };
+        ];
+        return $map[$status] ?? $status;
     }
 }

@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
-    build-essential libpq-dev curl && \
+    build-essential libpq-dev curl libmagic1 && \
     rm -rf /var/lib/apt/lists/*
 
 COPY requirements/base.txt requirements/base.txt

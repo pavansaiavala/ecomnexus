@@ -87,7 +87,7 @@ class TestLogisticsCarrierSetup(LogisticsBrutalTestBase):
             reverse('carrier-list'),
             {
                 'code': 'DELHIVERY',
-                'name='Delhivery',
+                'name': 'Delhivery',
                 'display_name': 'Delhivery Express',
                 'api_type': 'DELHIVERY',
                 'api_base_url': 'https://api.delhivery.com',
@@ -110,7 +110,7 @@ class TestLogisticsCarrierSetup(LogisticsBrutalTestBase):
             reverse('carrier-list'),
             {
                 'code': 'SHIPROCKET',
-                'name='Shiprocket',
+                'name': 'Shiprocket',
                 'api_type': 'SHIPROCKET',
                 'api_base_url': 'https://apiv2.shiprocket.in',
                 'api_key': 'test_api_key_12345',

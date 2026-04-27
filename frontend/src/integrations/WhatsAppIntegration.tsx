@@ -233,7 +233,7 @@ export default function WhatsAppIntegration() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} />
       </div>
     );
   }
@@ -281,7 +281,7 @@ export default function WhatsAppIntegration() {
       {/* Configuration */}
       <div style={{ ...cardStyle }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-          <Key size={20} style={{ color: 'var(--purple)' }} />
+          <Key size={20} style={{ color: 'var(--accent)' }} />
           <h3 style={{ fontSize: '15px', fontWeight: 700 }}>API Configuration</h3>
         </div>
 
@@ -422,7 +422,7 @@ export default function WhatsAppIntegration() {
           </code>
           <button
             onClick={copyWebhookUrl}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--purple)' }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent)' }}
           >
             <Copy size={16} />
           </button>
@@ -433,7 +433,7 @@ export default function WhatsAppIntegration() {
       <div style={{ ...cardStyle }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <LayoutTemplate size={20} style={{ color: 'var(--purple)' }} />
+            <LayoutTemplate size={20} style={{ color: 'var(--accent)' }} />
             <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Message Templates</h3>
           </div>
           <button

@@ -27,7 +27,7 @@ export default function KPIWidget({ config }: { config: any }) {
 
   const colorMap: Record<string, string> = {
     amber: 'var(--amber)', red: 'var(--red)', green: 'var(--green)',
-    blue: 'var(--blue)', purple: 'var(--purple)',
+    blue: 'var(--blue)', purple: 'var(--accent)',
   };
 
   return (

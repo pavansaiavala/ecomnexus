@@ -70,7 +70,7 @@ const channelMeta: Record<string, { name: string; chip: string; dot: string }> =
 
 function statusPalette(status: string): string {
   const s = (status || '').toUpperCase();
-  if (s.includes('PENDING') || s.includes('NEW') || s.includes('CONFIRM')) return 'var(--purple)';
+  if (s.includes('PENDING') || s.includes('NEW') || s.includes('CONFIRM')) return 'var(--accent)';
   if (s.includes('PROCESS') || s.includes('PICK') || s.includes('PACK')) return 'var(--blue)';
   if (s.includes('SHIP') || s.includes('DISPATCH') || s.includes('TRANSIT')) return 'var(--lemon)';
   if (s.includes('DELIVER') || s.includes('COMPLETE')) return 'var(--green)';
@@ -326,11 +326,7 @@ export default function Dashboard() {
             Couldn't load dashboard
           </div>
           <div className="nx-card-sub">{error}</div>
-          <button
-            className="nx-btn nx-btn-primary"
-            style={{ marginTop: 12 }}
-            onClick={() => window.location.reload()}
-          >
+          <button className="nx-btn nx-btn-primary" style={{ marginTop: 12 }} onClick={() => window.location.reload()}>
             Retry
           </button>
         </div>
@@ -372,7 +368,7 @@ export default function Dashboard() {
             ) : channels.length === 0 ? (
               <EmptyState message="No channel data available yet" />
             ) : (
-              <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <div className="table-container">
                 <table className="data-table" style={{ minWidth: 400 }}>
                   <thead>
                     <tr>
@@ -384,21 +380,17 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {channels.map((c) => (
-                      <tr
-                        key={c.code}
-                        onClick={(e) => { e.stopPropagation(); navigateTo('marketplace'); }}
-                        style={{ cursor: 'pointer' }}
-                      >
+                      <tr key={c.code} onClick={(e) => { e.stopPropagation(); navigateTo('marketplace'); }} style={{ cursor: 'pointer' }}>
                         <td>
                           <span className={`channel-chip ${c.chipClass}`}>
                             <span className="channel-dot" style={{ background: c.dotVar }} />
                             {c.name}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right', fontFamily: 'var(--mono)', fontWeight: 600 }}>
+                        <td className="amount" style={{ textAlign: 'right', fontWeight: 600 }}>
                           {c.orders.toLocaleString()}
                         </td>
-                        <td style={{ textAlign: 'right', fontFamily: 'var(--mono)', fontWeight: 700 }}>
+                        <td className="amount" style={{ textAlign: 'right', fontWeight: 700 }}>
                           {formatCurrencyCompact(c.revenue_paise)}
                         </td>
                         <td style={{ textAlign: 'right' }}>
@@ -453,17 +445,13 @@ export default function Dashboard() {
 
       {/* Bottom 2-column: SLA risk + Activity feed */}
       <div className="nx-grid-2 nx-grid-responsive">
-        <div className="nx-card ">
+        <div className="nx-card">
           <div className="nx-card-head">
             <div>
               <div className="nx-card-title">SLA at risk</div>
               <div className="nx-card-sub">Top 5 orders approaching their deadline</div>
             </div>
-            <button
-              className="nx-card-cta"
-              onClick={(e) => { e.stopPropagation(); navigateTo('orders'); }}
-              style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
-            >
+            <button className="nx-card-cta" onClick={(e) => { e.stopPropagation(); navigateTo('orders'); }}>
               View all orders <ArrowIcon />
             </button>
           </div>
@@ -482,7 +470,7 @@ export default function Dashboard() {
                   <button
                     key={r.id}
                     className="nx-feed-item"
-                    onClick={() => navigateTo(`/orders/${r.id}`)}
+                    onClick={() => navigateTo('orders')}
                     style={{ border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', width: '100%' }}
                   >
                     <div
@@ -593,14 +581,8 @@ function PageHead({
           ))}
         </div>
         {/* Sync all channels */}
-        <button
-          className="nx-btn"
-          onClick={onSync}
-          disabled={syncing}
-          title="Pull recent transactions from all connected channels"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"
-               style={syncing ? { animation: 'spin 0.8s linear infinite' } : undefined}>
+        <button className="nx-btn" onClick={onSync} disabled={syncing} title="Pull recent transactions from all connected channels">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14" className={syncing ? 'animate-spin' : undefined}>
             <path d="M23 4v6h-6M1 20v-6h6"/>
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
           </svg>
@@ -636,13 +618,10 @@ function KPICard({ kpi, onNavigate }: { kpi: KPI; onNavigate: (v: string) => voi
         <span className="nx-kpi-label">{kpi.label}</span>
         <span className={`nx-kpi-icon ${kpi.tint}`}>{kpiIcon(kpi.icon)}</span>
       </div>
-      <div
-        className="nx-kpi-value"
-        style={kpi.mono ? { fontFamily: 'var(--mono)' } : undefined}
-      >
+      <div className="nx-kpi-value" style={kpi.mono ? { fontFamily: 'var(--mono)' } : undefined}>
         {kpi.value}
       </div>
-      <div className="nx-kpi-foot" style={{ justifyContent: 'space-between' }}>
+      <div className="nx-kpi-foot">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           {kpi.delta !== null ? (
             <span className={`stat-change ${kpi.delta >= 0 ? 'up' : 'down'}`}>
@@ -687,13 +666,11 @@ function FulfillBar({ pct }: { pct: number }) {
   const clamped = Math.max(0, Math.min(100, norm));
   const color = clamped >= 95 ? 'var(--green)' : clamped >= 80 ? 'var(--lemon)' : 'var(--red)';
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 110, justifyContent: 'flex-end' }}>
-      <div style={{ width: 70, height: 5, background: 'var(--bg-tertiary)', borderRadius: 3, overflow: 'hidden' }}>
-        <div style={{ width: `${clamped}%`, height: '100%', background: color, borderRadius: 3 }} />
+    <div className="nx-fulfill-bar">
+      <div className="nx-fulfill-track">
+        <div className="nx-fulfill-fill" style={{ width: `${clamped}%`, background: color }} />
       </div>
-      <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, fontSize: 12, width: 44, textAlign: 'right' }}>
-        {clamped.toFixed(0)}%
-      </span>
+      <span className="nx-fulfill-pct">{clamped.toFixed(0)}%</span>
     </div>
   );
 }
@@ -715,11 +692,10 @@ function StatusDonut({ slices, total }: { slices: StatusSlice[]; total: number }
   });
 
   return (
-    <div style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
-      <div className="nx-gauge" style={{ width: size, height: size, flexShrink: 0 }}>
+    <div className="nx-donut-wrap">
+      <div className="nx-gauge">
         <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-          <circle cx={size / 2} cy={size / 2} r={r}
-            fill="none" stroke="var(--bg-tertiary)" strokeWidth={stroke} />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--bg-tertiary)" strokeWidth={stroke} />
           {segments.map((seg, i) => (
             <circle
               key={i}
@@ -736,18 +712,18 @@ function StatusDonut({ slices, total }: { slices: StatusSlice[]; total: number }
           ))}
         </svg>
         <div className="nx-gauge-value">
-          <div className="nx-gauge-num" style={{ fontFamily: 'var(--mono)' }}>{total}</div>
+          <div className="nx-gauge-num">{total}</div>
           <div className="nx-gauge-label">orders</div>
         </div>
       </div>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+      <div className="nx-donut-legend">
         {slices.slice(0, 5).map((s) => (
-          <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 2, background: s.colorVar, flexShrink: 0 }} />
-            <span style={{ color: 'var(--text-secondary)', fontWeight: 500, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div key={s.label} className="nx-donut-legend-item">
+            <span className="nx-donut-swatch" style={{ background: s.colorVar }} />
+            <span className="nx-donut-label">
               {s.label.replace(/_/g, ' ').toLowerCase()}
             </span>
-            <span style={{ fontFamily: 'var(--mono)', fontWeight: 700 }}>{s.count}</span>
+            <span className="nx-donut-count">{s.count}</span>
           </div>
         ))}
       </div>
@@ -757,12 +733,7 @@ function StatusDonut({ slices, total }: { slices: StatusSlice[]; total: number }
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div style={{
-      padding: '28px 18px',
-      textAlign: 'center',
-      color: 'var(--text-muted)',
-      fontSize: 13,
-    }}>
+    <div className="nx-empty">
       {message}
     </div>
   );

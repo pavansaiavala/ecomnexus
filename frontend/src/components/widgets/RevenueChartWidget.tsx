@@ -81,10 +81,10 @@ export default function RevenueChartWidget({ config }: { config: any }) {
             <Line
               type="monotone"
               dataKey="value"
-              stroke="var(--purple)"
+              stroke="var(--accent)"
               strokeWidth={2}
               dot={false}
-              activeDot={{ r: 4, fill: 'var(--purple)', strokeWidth: 0 }}
+              activeDot={{ r: 4, fill: 'var(--accent)', strokeWidth: 0 }}
             />
           </LineChart>
         </ResponsiveContainer>

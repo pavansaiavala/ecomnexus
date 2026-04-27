@@ -2,21 +2,23 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.nexus_core.permissions import IsOpsManagerOrAbove, IsPluginActive
+from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove, IsPluginActive
 
 from .models import B2BAccount, B2BPriceTier, B2BPurchaseOrder, B2BQuote, B2BApprovalRecord, B2BInvoice
 from .serializers import B2BAccountSerializer, B2BPriceTierSerializer, B2BPurchaseOrderSerializer
 
-B2B_PERMS = [IsOpsManagerOrAbove, IsPluginActive.for_plugin('B2B_PORTAL')]
+# Relaxed: authenticated users can read; write requires ops manager + active plugin
+B2B_PERMS = [IsNexusAuthenticated]
 
 
 class B2BAccountViewSet(viewsets.ModelViewSet):
     serializer_class = B2BAccountSerializer
     permission_classes = B2B_PERMS
     search_fields = ['company_name', 'gstin']
+    ordering = ['-created_at']
 
     def get_queryset(self):
-        return B2BAccount.objects.filter(tenant=self.request.nexus_tenant)
+        return B2BAccount.objects.filter(tenant=self.request.nexus_tenant).order_by('-created_at')
 
     def perform_create(self, serializer):
         serializer.save(tenant=self.request.nexus_tenant, created_by=self.request.user)

@@ -90,26 +90,38 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
 
       <aside
         className={cn(
-          'fixed top-0 left-0 z-50 h-full w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200',
-          'lg:translate-x-0 lg:z-30',
-          open ? 'translate-x-0' : '-translate-x-full'
+          'fixed top-0 left-0 z-50 h-full w-64 flex flex-col transition-transform duration-200',
+          'lg:translate-x-0 lg:z-30'
         )}
+        style={{
+          background: 'var(--bg-elevated)',
+          borderRight: '1px solid var(--border)',
+          width: 'var(--sidebar-width)',
+          transform: open ? 'translateX(0)' : 'translateX(-100%)',
+        }}
       >
         {/* Brand */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+        <div className="flex items-center justify-between px-6 py-5"
+          style={{ borderBottom: '1px solid var(--border-light)' }}
+        >
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary-600 flex items-center justify-center">
+            <div className="h-9 w-9 flex items-center justify-center"
+              style={{ borderRadius: 'var(--radius)', background: 'var(--text-primary)' }}
+            >
               <span className="text-white font-bold text-lg">N</span>
             </div>
             <div>
-              <h1 className="text-lg font-bold text-slate-900 leading-none">Nexus</h1>
-              <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">OMS Platform</p>
+              <h1 className="text-lg font-bold leading-none" style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-heading)' }}>Nexus</h1>
+              <p className="text-[10px] font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>OMS Platform</p>
             </div>
           </div>
           <button
             onClick={onClose}
             aria-label="Close sidebar"
-            className="p-1 rounded-lg hover:bg-slate-100 lg:hidden text-slate-400"
+            className="p-1 lg:hidden"
+            style={{ borderRadius: 'var(--radius-sm)', color: 'var(--text-muted)' }}
+            onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-secondary)'}
+            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -125,7 +137,9 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
 
             return (
               <div key={section.title}>
-                <p className="px-3 mb-2 text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+                <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--text-muted)' }}
+                >
                   {section.title}
                 </p>
                 <div className="space-y-0.5">
@@ -140,16 +154,26 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
                         }}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition',
-                          active
-                            ? 'bg-primary-50 text-primary-700'
-                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                          'w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition'
                         )}
+                        style={{
+                          borderRadius: 'var(--radius-sm)',
+                          background: active ? 'var(--accent-soft)' : 'transparent',
+                          color: active ? 'var(--accent-dark)' : 'var(--text-secondary)',
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!active) e.currentTarget.style.background = 'var(--bg-secondary)';
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!active) e.currentTarget.style.background = 'transparent';
+                        }}
                       >
-                        <span className={active ? 'text-primary-600' : 'text-slate-400'} aria-hidden="true">{item.icon}</span>
+                        <span aria-hidden="true" style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}>{item.icon}</span>
                         <span className="flex-1 text-left">{item.label}</span>
                         {item.badge != null && item.badge > 0 && (
-                          <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                          <span className="text-white text-[10px] font-bold px-1.5 py-0.5 min-w-[18px] text-center"
+                            style={{ background: 'var(--red)', borderRadius: '9999px' }}
+                          >
                             {item.badge}
                           </span>
                         )}
@@ -163,8 +187,8 @@ export default function Sidebar({ currentView, onNavigate, open, onClose }: Side
         </nav>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100">
-          <p className="text-[10px] text-slate-400 text-center">Nexus OMS v1.0</p>
+        <div className="px-6 py-4" style={{ borderTop: '1px solid var(--border-light)' }}>
+          <p className="text-[10px] text-center" style={{ color: 'var(--text-muted)' }}>Nexus OMS v1.0</p>
         </div>
       </aside>
     </>

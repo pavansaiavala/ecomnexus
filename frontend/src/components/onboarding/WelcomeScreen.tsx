@@ -115,11 +115,11 @@ export default function WelcomeScreen({ onStart, onManualSetup }: WelcomeScreenP
               gap: '6px',
               padding: '6px 14px',
               borderRadius: '20px',
-              background: 'var(--purple-soft)',
-              border: '1px solid var(--purple-light)',
+              background: 'var(--accent-soft)',
+              border: '1px solid var(--accent-light)',
               fontSize: '13px',
               fontWeight: 600,
-              color: 'var(--purple)',
+              color: 'var(--accent)',
             }}
           >
             <Clock size={14} />

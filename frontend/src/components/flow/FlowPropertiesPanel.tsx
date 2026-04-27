@@ -84,7 +84,7 @@ export default function FlowPropertiesPanel({
       <button onClick={save} disabled={saving}
         style={{
           width: '100%', marginTop: '8px', padding: '10px',
-          background: 'var(--purple)', color: '#fff', border: 'none',
+          background: 'var(--accent)', color: '#fff', border: 'none',
           borderRadius: '8px', fontSize: '13px', fontWeight: 600,
           cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
         }}

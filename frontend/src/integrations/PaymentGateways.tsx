@@ -126,7 +126,7 @@ export default function PaymentGateways() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '48px' }}>
-        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--purple)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--accent)' }} />
       </div>
     );
   }
@@ -301,7 +301,7 @@ export default function PaymentGateways() {
                 </code>
                 <button
                   onClick={() => copyToClipboard(getWebhookUrl('razorpay'), 'Webhook URL')}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--purple)' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent)' }}
                 >
                   <Copy size={16} />
                 </button>

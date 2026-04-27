@@ -42,7 +42,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
               <button onClick={onClose} style={{ flex: 1, padding: '10px', background: 'var(--bg)',
                 border: '1px solid var(--cream3)', borderRadius: '6px', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
               <button onClick={submit} disabled={!email || loading}
-                style={{ flex: 1, padding: '10px', background: 'var(--purple)', color: '#fff',
+                style={{ flex: 1, padding: '10px', background: 'var(--accent)', color: '#fff',
                   border: 'none', borderRadius: '6px', fontWeight: 600,
                   cursor: (!email || loading) ? 'not-allowed' : 'pointer',
                   opacity: (!email || loading) ? 0.6 : 1 }}
@@ -58,7 +58,7 @@ export default function ForgotPasswordModal({ onClose }: { onClose: () => void }
               The link will expire in 30 minutes.
             </p>
             <button onClick={onClose}
-              style={{ padding: '10px 24px', background: 'var(--purple)', color: '#fff',
+              style={{ padding: '10px 24px', background: 'var(--accent)', color: '#fff',
                 border: 'none', borderRadius: '6px', fontWeight: 600, cursor: 'pointer' }}
             >Close</button>
           </div>

@@ -133,6 +133,7 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = ['product', 'warehouse_id']
     search_fields = ['product__sku']
     ordering_fields = ['qty_available', 'qty_on_hand', 'updated_at']
+    ordering = ['-updated_at']
 
     def get_permissions(self):
         return [IsNexusAuthenticated()]
@@ -140,7 +141,7 @@ class StockBalanceViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return StockBalance.objects.filter(
             tenant=self.request.nexus_tenant,
-        ).select_related('product', 'variant')
+        ).select_related('product', 'variant').order_by('-updated_at')
 
 
 class StockLedgerViewSet(viewsets.ReadOnlyModelViewSet):
