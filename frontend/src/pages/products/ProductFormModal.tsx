@@ -376,7 +376,7 @@ export default function ProductFormModal({
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,10,30,0.28)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', zIndex: 9000, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end' }}>
-      <div style={{ width: '600px', height: '100vh', background: '#fff', overflowY: 'auto', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', animation: 'slide-in-right 0.25s ease-out', display: 'flex', flexDirection: 'column' }}>
+      <div role="dialog" aria-modal={true} style={{ width: '600px', height: '100vh', background: 'var(--bg)', overflowY: 'auto', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', animation: 'slide-in-right 0.25s ease-out', display: 'flex', flexDirection: 'column' }}>
         {/* Header */}
         <div style={{ padding: '18px 24px', borderBottom: '1px solid rgba(0,0,0,0.07)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <h2 style={{ fontSize: '16px', fontWeight: 700 }}>{product ? 'Edit Product' : 'Add Product'}</h2>
@@ -430,7 +430,7 @@ export default function ProductFormModal({
               {/* Category */}
               <div>
                 <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Category</label>
-                <select value={form.category} onChange={e => setField('category', e.target.value)} style={{ ...inp, background: '#fff' }}>
+                <select value={form.category} onChange={e => setField('category', e.target.value)} style={{ ...inp, background: 'var(--bg)' }}>
                   <option value="">— No category —</option>
                   {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
@@ -457,7 +457,7 @@ export default function ProductFormModal({
               {/* Status */}
               <div>
                 <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>Status</label>
-                <select value={form.status} onChange={e => setField('status', e.target.value)} style={{ ...inp, background: '#fff' }}>
+                <select value={form.status} onChange={e => setField('status', e.target.value)} style={{ ...inp, background: 'var(--bg)' }}>
                   {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
@@ -490,7 +490,7 @@ export default function ProductFormModal({
                         <select
                           value={attr.type}
                           onChange={e => setAttrField(i, 'type', e.target.value)}
-                          style={{ ...inp, padding: '6px 8px', fontSize: '12px', background: '#fff' }}
+                          style={{ ...inp, padding: '6px 8px', fontSize: '12px', background: 'var(--bg)' }}
                         >
                           {['Color', 'Size', 'Material', 'Style', 'Finish'].map(t => (
                             <option key={t} value={t}>{t}</option>
@@ -724,7 +724,7 @@ export default function ProductFormModal({
           </button>
           <button
             onClick={onClose}
-            style={{ padding: '11px 20px', background: '#fff', border: '1px solid var(--cream3)', borderRadius: '8px', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}
+            style={{ padding: '11px 20px', background: 'var(--bg)', border: '1px solid var(--cream3)', borderRadius: '8px', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}
           >
             Cancel
           </button>

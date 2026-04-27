@@ -16,6 +16,7 @@ interface OnboardingChatProps {
   canGoBack: boolean;
   isTyping: boolean;
   allQuestions: Question[];
+  aiCommentary?: string;
 }
 
 // ─── Typing indicator ─────────────────────────────────────────────────────────
@@ -94,7 +95,7 @@ function AnswerTiles({ question, onSubmit, multiSelect }: AnswerTilesProps) {
                 cursor: 'pointer',
                 textAlign: 'left',
                 transition: 'all 0.15s',
-                boxShadow: isSelected ? '0 0 0 3px rgba(124,58,237,0.08)' : 'none',
+                boxShadow: isSelected ? '0 0 0 3px rgba(200,64,10,0.08)' : 'none',
               }}
             >
               {/* Icon circle */}
@@ -402,6 +403,7 @@ export default function OnboardingChat({
   canGoBack,
   isTyping,
   allQuestions,
+  aiCommentary,
 }: OnboardingChatProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -546,6 +548,26 @@ export default function OnboardingChat({
                 )}
               </div>
             </div>
+
+            {aiCommentary && (
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginTop: '-8px' }}>
+                <div style={{ width: '32px', height: '32px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', color: 'transparent' }}>·</div>
+                <div style={{
+                  background: 'linear-gradient(135deg, var(--purple-soft), #f0f9ff)',
+                  border: '1px solid var(--purple-light)',
+                  borderRadius: '0 12px 12px 12px',
+                  padding: '10px 14px',
+                  fontSize: '13px',
+                  color: 'var(--text-secondary)',
+                  maxWidth: '80%',
+                  lineHeight: 1.5,
+                  fontStyle: 'italic',
+                }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--purple)', display: 'block', marginBottom: '4px', fontStyle: 'normal', letterSpacing: '0.5px' }}>ZERON AI</span>
+                  {aiCommentary}
+                </div>
+              </div>
+            )}
 
             {/* Answer input area */}
             {!isTyping && (

@@ -2,17 +2,19 @@ import fnmatch
 
 from rest_framework.permissions import BasePermission
 
+# Canonical role hierarchy — matches frontend src/utils/rbac.ts exactly.
+# Single source of truth: any change here must be mirrored in the frontend.
 ROLE_HIERARCHY = {
     'OWNER': 9,
     'SUPER_ADMIN': 8,
     'OPS_MANAGER': 7,
-    'FINANCE_MANAGER': 6,
-    'MARKETING': 5,
-    'IT_ADMIN': 5,
-    'CSR': 4,
-    'WAREHOUSE_OPERATOR': 3,
+    'WAREHOUSE_OPERATOR': 6,
+    'CSR': 5,
+    'FINANCE_MANAGER': 4,
+    'MARKETING': 3,
+    'IT_ADMIN': 2,
     'READ_ONLY': 1,
-    'VENDOR': 2,
+    'VENDOR': 2,  # Same level as IT_ADMIN; scoped via IsVendorUser
 }
 
 
@@ -46,7 +48,7 @@ class IsSuperAdmin(IsNexusAuthenticated):
 
 
 class IsOpsManagerOrAbove(IsNexusAuthenticated):
-    """ROLE_HIERARCHY[role] >= 7"""
+    """level >= 7: OWNER, SUPER_ADMIN, OPS_MANAGER"""
 
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
@@ -54,24 +56,49 @@ class IsOpsManagerOrAbove(IsNexusAuthenticated):
         return ROLE_HIERARCHY.get(request.user.role, 0) >= 7
 
 
-class IsFinanceOrAbove(IsNexusAuthenticated):
-    """ROLE_HIERARCHY[role] >= 6 or role == FINANCE_MANAGER"""
+class IsWarehouseOperatorOrAbove(IsNexusAuthenticated):
+    """level >= 6: WAREHOUSE_OPERATOR, OPS_MANAGER, SUPER_ADMIN, OWNER"""
 
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        role = request.user.role
-        return ROLE_HIERARCHY.get(role, 0) >= 6 or role == 'FINANCE_MANAGER'
+        return ROLE_HIERARCHY.get(request.user.role, 0) >= 6
+
+
+class IsCSROrAbove(IsNexusAuthenticated):
+    """level >= 5: CSR, WAREHOUSE_OPERATOR, OPS_MANAGER, SUPER_ADMIN, OWNER"""
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        return ROLE_HIERARCHY.get(request.user.role, 0) >= 5
+
+
+class IsFinanceOrAbove(IsNexusAuthenticated):
+    """OWNER, SUPER_ADMIN, OPS_MANAGER, FINANCE_MANAGER — finance access roles."""
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        return request.user.role in ('OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'FINANCE_MANAGER')
+
+
+class IsMarketingOrAbove(IsNexusAuthenticated):
+    """level >= 3: MARKETING, FINANCE_MANAGER, CSR, WAREHOUSE_OPERATOR, OPS_MANAGER, SUPER_ADMIN, OWNER"""
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        return ROLE_HIERARCHY.get(request.user.role, 0) >= 3
 
 
 class IsITAdminOrAbove(IsNexusAuthenticated):
-    """ROLE_HIERARCHY[role] >= 8 or role == IT_ADMIN"""
+    """IT_ADMIN, OPS_MANAGER, SUPER_ADMIN, OWNER — technical/integration access."""
 
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        role = request.user.role
-        return ROLE_HIERARCHY.get(role, 0) >= 8 or role == 'IT_ADMIN'
+        return request.user.role in ('OWNER', 'SUPER_ADMIN', 'OPS_MANAGER', 'IT_ADMIN')
 
 
 class IsSettingsAdmin(IsNexusAuthenticated):

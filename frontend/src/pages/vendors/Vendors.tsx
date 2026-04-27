@@ -75,7 +75,7 @@ const matchStatusColors: Record<MatchStatus, { bg: string; color: string }> = {
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '640px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: wide ? '640px' : '480px', maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{title}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)', lineHeight: 1 }}>×</button>
@@ -227,10 +227,10 @@ const VendorsTab = () => {
           <input
             value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Search vendors..."
-            style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '9px 12px 9px 34px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)', boxSizing: 'border-box' }}
           />
         </div>
-        <select value={kycFilter} onChange={e => setKycFilter(e.target.value)} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}>
+        <select value={kycFilter} onChange={e => setKycFilter(e.target.value)} style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)' }}>
           <option value="ALL">All Status</option>
           <option value="PENDING_KYC">Pending KYC</option>
           <option value="UNDER_REVIEW">Under Review</option>
@@ -400,6 +400,7 @@ const PurchaseOrdersTab = () => {
   const [rejectPoReason, setRejectPoReason] = useState('');
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
   const { success, error: toastError } = useToast();
 
   const load = useCallback(() => {
@@ -493,15 +494,21 @@ const PurchaseOrdersTab = () => {
     } catch { toastError('Could not reject PO'); }
   };
 
-  const handleCancelPO = async (po: any) => {
-    if (!window.confirm(`Cancel PO ${po.po_number}? This cannot be undone.`)) return;
-    setCancellingId(po.id);
-    try {
-      await api.vendors.cancelPO(po.id, 'Cancelled by user');
-      success('Purchase order cancelled');
-      load();
-    } catch { toastError('Could not cancel PO'); }
-    finally { setCancellingId(null); }
+  const handleCancelPO = (po: any) => {
+    setConfirmState({
+      title: 'Cancel Purchase Order',
+      message: `Cancel PO ${po.po_number}? This cannot be undone.`,
+      onConfirm: async () => {
+        setConfirmState(null);
+        setCancellingId(po.id);
+        try {
+          await api.vendors.cancelPO(po.id, 'Cancelled by user');
+          success('Purchase order cancelled');
+          load();
+        } catch { toastError('Could not cancel PO'); }
+        finally { setCancellingId(null); }
+      },
+    });
   };
 
   const addPoLine = () => setPoLineItems(prev => [...prev, { sku: '', product_name: '', quantity: '', unit_price: '' }]);
@@ -600,7 +607,7 @@ const PurchaseOrdersTab = () => {
                         </>
                       )}
                       {canGrn && (
-                        <button onClick={() => openGrn(po)} style={{ padding: '5px 10px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', border: '1px solid rgba(124,58,237,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <button onClick={() => openGrn(po)} style={{ padding: '5px 10px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', border: '1px solid rgba(200,64,10,0.2)', borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Package size={12} /> GRN
                         </button>
                       )}
@@ -714,6 +721,19 @@ const PurchaseOrdersTab = () => {
             </button>
           </div>
         </Modal>
+      )}
+
+      {confirmState && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 1000 }}>
+          <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '16px', width: '100%', maxWidth: '360px', textAlign: 'center', padding: '24px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>{confirmState.title}</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px' }}>{confirmState.message}</p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button onClick={() => setConfirmState(null)} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Cancel</button>
+              <button onClick={confirmState.onConfirm} style={{ flex: 1, padding: '9px 16px', borderRadius: '8px', border: 'none', background: 'var(--red)', color: '#fff', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>Confirm</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Create PO Modal */}

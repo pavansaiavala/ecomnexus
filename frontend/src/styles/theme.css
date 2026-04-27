@@ -19,11 +19,17 @@
   --border: #e8e5e2;
   --border-light: #f0eeec;
   
-  /* Accent Colors - Pastel Palette (No Orange) */
-  --purple: #7c3aed;
-  --purple-light: #ede9fe;
-  --purple-dark: #5b21b6;
-  --purple-soft: #f5f3ff;
+  /* Accent Colors - Brand Red */
+  --purple: #C8400A;
+  --purple-light: #FBF2F0;
+  --purple-dark: #A33209;
+  --purple-soft: #FBF2F0;
+
+  /* AI Color — standardized indigo for all AI/Zeron elements */
+  --ai: #6366F1;
+  --ai-light: #EEF2FF;
+  --ai-dark: #4338CA;
+  --grad-ai: linear-gradient(135deg, #6366F1 0%, #818CF8 100%);
 
   /* Status Colors - Pastel */
   --green: #22c55e;
@@ -36,17 +42,17 @@
   --red-dark: #b91c1c;
   --red-soft: #fef2f2;
 
-  /* Accent tokens mapped to purple family — no yellow, no orange anywhere */
-  --lemon: var(--purple);
-  --lemon-light: var(--purple-soft);
-  --lemon-soft:  var(--purple-soft);
-  --lemon-dark:  var(--purple-dark);
+  /* Accent tokens — amber for processing/warning states */
+  --lemon: #F59E0B;
+  --lemon-light: #FEF3C7;
+  --lemon-soft:  #FFFBEB;
+  --lemon-dark:  #B45309;
 
-  --amber: var(--purple);
-  --amber-light: var(--purple-soft);
-  --amber-dark:  var(--purple-dark);
-  --orange: var(--purple);
-  --orange-light: var(--purple-soft);
+  --amber: #F59E0B;
+  --amber-light: #FEF3C7;
+  --amber-dark:  #B45309;
+  --orange: #F97316;
+  --orange-light: #FED7AA;
 
   --blue: #3b82f6;
   --blue-light: #dbeafe;
@@ -63,19 +69,20 @@
   --teal-soft: #f0fdfa;
 
   /* Legacy compatibility */
+  --cream: var(--bg-secondary);
   --cream2: #f5f5f4;
   --cream3: #e7e5e4;
   --card-border: #e8e5e2;
   --card-bg: #ffffff;
 
-  /* Channel Colors - No Orange */
+  /* Channel Colors */
   --ch-amazon: #eab308;   /* lemon */
   --ch-shopify: #22c55e;  /* green */
   --ch-website: #3b82f6;  /* blue */
   --ch-flipkart: #14b8a6; /* teal */
-  --ch-manual: #7c3aed;   /* purple */
+  --ch-manual: #C8400A;   /* brand red */
   --ch-meesho: #ec4899;   /* pink */
-  --ch-myntra: #8b5cf6;   /* violet */
+  --ch-myntra: #ec4899;   /* Myntra brand pink */
   
   /* Typography */
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -92,7 +99,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 0 0 1px rgba(0, 0, 0, 0.03), 0 4px 20px rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 0 0 1px rgba(0, 0, 0, 0.03), 0 12px 40px rgba(0, 0, 0, 0.12);
-  --shadow-focus: 0 0 0 3px rgba(124, 58, 237, 0.08);
+  --shadow-focus: 0 0 0 3px rgba(200, 64, 10, 0.10);
   
   /* Transitions */
   --transition-fast: 0.15s ease;
@@ -105,16 +112,16 @@
   --right-panel-width: 340px;
   --right-panel-rail: 48px;
 
-  /* Purple gradient family — minimalist purple design system */
-  --sv-1: #7c3aed;          /* purple base */
-  --sv-2: #a855f7;           /* violet — lighter purple endpoint */
-  --sv-3: #c4b5fd;           /* lavender */
-  --grad-sun-veggie:         linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
-  --grad-sun-veggie-subtle:  linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(168, 85, 247, 0.12) 100%);
-  --grad-sun-veggie-hair:    linear-gradient(135deg, rgba(124, 58, 237, 0.035) 0%, rgba(168, 85, 247, 0.06) 100%);
-  /* AI-suggestion-friendly purple variant */
-  --grad-ai-surface:         linear-gradient(135deg, rgba(124, 58, 237, 0.05) 0%, rgba(168, 85, 247, 0.08) 100%);
-  --grad-ai-bubble:          linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(168, 85, 247, 0.15) 100%);
+  /* Brand gradient family — tomato red */
+  --sv-1: #C8400A;          /* brand red base */
+  --sv-2: #CC4E23;           /* brand red lighter endpoint */
+  --sv-3: #F2B9A0;           /* light coral */
+  --grad-sun-veggie:         linear-gradient(135deg, #C8400A 0%, #CC4E23 100%);
+  --grad-sun-veggie-subtle:  linear-gradient(135deg, rgba(200, 64, 10, 0.07) 0%, rgba(204, 78, 35, 0.11) 100%);
+  --grad-sun-veggie-hair:    linear-gradient(135deg, rgba(200, 64, 10, 0.03) 0%, rgba(204, 78, 35, 0.05) 100%);
+  /* AI-specific indigo variant — standardized for all AI/Zeron elements */
+  --grad-ai-surface:         linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(99, 102, 241, 0.08) 100%);
+  --grad-ai-bubble:          linear-gradient(135deg, rgba(99, 102, 241, 0.10) 0%, rgba(99, 102, 241, 0.15) 100%);
 }
 
 /* Base Reset */
@@ -159,7 +166,7 @@ body {
 
 /* Selection */
 ::selection {
-  background: rgba(124, 58, 237, 0.15);
+  background: rgba(200, 64, 10, 0.12);
   color: var(--text-primary);
 }
 
@@ -331,7 +338,7 @@ body {
 
 .input:focus {
   background: var(--bg);
-  border-color: rgba(124, 58, 237, 0.25);
+  border-color: rgba(200, 64, 10, 0.25);
   box-shadow: var(--shadow-focus);
 }
 
@@ -1181,16 +1188,16 @@ body {
   color: var(--text-muted);
 }
 
-/* Zeron CTA — full purple gradient card with white text */
+/* Zeron CTA — AI indigo gradient card with white text */
 .nx-zeron {
-  background: var(--grad-sun-veggie);
+  background: var(--grad-ai);
   border: none;
   border-radius: var(--radius);
   padding: 16px 18px;
   color: #fff;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(124, 58, 237, 0.3);
+  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
 }
 
 .nx-zeron::before {
@@ -1282,7 +1289,7 @@ body {
   right: -120px;
   width: 420px;
   height: 420px;
-  background: radial-gradient(circle, rgba(124, 58, 237, 0.15), transparent 60%);
+  background: radial-gradient(circle, rgba(200, 64, 10, 0.12), transparent 60%);
 }
 
 .nx-login-hero::after {
@@ -1364,7 +1371,7 @@ body {
   filter: brightness(0.96);
   border-color: transparent;
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25);
+  box-shadow: 0 4px 14px rgba(200, 64, 10, 0.20);
 }
 
 .nx-btn-block { width: 100%; }
@@ -1386,7 +1393,7 @@ body {
 .ch-flipkart { background: var(--teal); }   /* teal, not orange */
 .ch-manual   { background: var(--teal); }
 .ch-meesho   { background: var(--pink); }
-.ch-myntra   { background: #8b5cf6; }
+.ch-myntra   { background: #ec4899; }
 
 /* SLA cell layout helper */
 .sla-cell { display: inline-flex; align-items: center; gap: 8px; }
@@ -1509,11 +1516,11 @@ td.nx-table-state > div,
 }
 .nx-rail-collapsed-btn:hover {
   background: var(--grad-ai-bubble);
-  border-color: rgba(124, 58, 237, 0.3);
-  color: var(--purple);
+  border-color: rgba(99, 102, 241, 0.3);
+  color: var(--ai);
 }
 .nx-rail-collapsed-btn.primary {
-  background: var(--grad-sun-veggie);
+  background: var(--grad-ai);
   border-color: transparent;
   color: #fff;
 }
@@ -1593,7 +1600,7 @@ td.nx-table-state > div,
 }
 .nx-rail-chat-bubble.ai {
   background: var(--bg);
-  border: 1px solid rgba(124, 58, 237, 0.22);
+  border: 1px solid rgba(99, 102, 241, 0.22);
   color: var(--text-primary);
   align-self: flex-start;
 }
@@ -1622,8 +1629,8 @@ td.nx-table-state > div,
   outline: none;
 }
 .nx-rail-chat-input input:focus {
-  border-color: rgba(124, 58, 237, 0.5);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.08);
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08);
 }
 .nx-rail-chat-send {
   width: 36px;
@@ -1661,14 +1668,14 @@ td.nx-table-state > div,
 }
 .nx-ai-card:hover {
   background: var(--grad-ai-bubble);
-  border-color: rgba(124, 58, 237, 0.35);
+  border-color: rgba(99, 102, 241, 0.35);
   transform: translateY(-1px);
   box-shadow: var(--shadow-sm);
 }
 .nx-ai-card-label {
   font-size: 10px;
   font-weight: 700;
-  color: var(--purple);
+  color: var(--ai);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   margin-bottom: 3px;
@@ -1713,8 +1720,8 @@ td.nx-table-state > div,
 }
 .nx-quick-btn:hover {
   background: var(--grad-ai-bubble);
-  border-color: rgba(124, 58, 237, 0.35);
-  color: var(--purple);
+  border-color: rgba(99, 102, 241, 0.35);
+  color: var(--ai);
 }
 .nx-quick-btn svg { width: 16px; height: 16px; }
 

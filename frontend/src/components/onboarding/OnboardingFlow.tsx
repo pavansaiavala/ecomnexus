@@ -6,7 +6,6 @@ import {
   buildExecutionSteps,
   getNextQuestion,
   type AnswerValue,
-  type OnboardingScreen,
   type BusinessProfile,
   type ConfigPlan,
   type ExecutionState,
@@ -22,8 +21,13 @@ import ClassificationReveal from './ClassificationReveal';
 import ConfigPlanPreview from './ConfigPlanPreview';
 import ExecutionPanel from './ExecutionPanel';
 import CompletionScreen from './CompletionScreen';
+import OnboardingChannelSetup from './OnboardingChannelSetup';
+import OnboardingTeamSetup from './OnboardingTeamSetup';
+import { streamOnboardingAiChat } from '../../services/api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+type ExtendedScreen = 'welcome' | 'chat' | 'classification' | 'plan' | 'execution' | 'channels' | 'team' | 'complete';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -60,7 +64,7 @@ const EMPTY_EXECUTION: ExecutionState = {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function OnboardingFlow({ onComplete, onManualSetup }: OnboardingFlowProps) {
-  const [screen, setScreen] = useState<OnboardingScreen>('welcome');
+  const [screen, setScreen] = useState<ExtendedScreen>('welcome');
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
   const [questionHistory, setQuestionHistory] = useState<string[]>([]);
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(QUESTIONS[0]);
@@ -69,6 +73,7 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
   const [executionState, setExecutionState] = useState<ExecutionState>(EMPTY_EXECUTION);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [completionStats, setCompletionStats] = useState({ modulesConfigured: 0, integrationsConnected: 0, workflowsCreated: 0 });
+  const [aiCommentary, setAiCommentary] = useState('');
 
   const executingRef = useRef(false);
 
@@ -80,12 +85,17 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
         setCurrentQuestion(getNextQuestion(next, nextHist));
         const profile = deriveProfile(next);
         setBusinessProfile(profile);
-        // Auto-advance to classification when enough answers
         if (nextHist.length >= 6 && profile.archetype !== 'unknown') {
           setScreen('classification');
         }
         return nextHist;
       });
+      setAiCommentary('');
+      streamOnboardingAiChat(
+        { question_id: questionId, answer_value: value, answers_so_far: { ...prev, [questionId]: value } },
+        (token) => setAiCommentary(c => c + token),
+        () => {},
+      );
       return next;
     });
   }, []);
@@ -178,7 +188,7 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
     setCompletionStats({ modulesConfigured: stepsSnapshot.length, integrationsConnected: 1, workflowsCreated: 2 });
     executingRef.current = false;
 
-    setTimeout(() => setScreen('complete'), 1200);
+    setTimeout(() => setScreen('channels'), 1200);
   }, []);
 
   // ── Progress ──
@@ -192,7 +202,14 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
     const done = executionState.steps.filter(s => s.status === 'done').length;
     const total = executionState.steps.length || 1;
     progressPercent = 65 + Math.round((done / total) * 30);
-  } else if (screen === 'complete') progressPercent = 100;
+  } else if (screen === 'channels') progressPercent = 92;
+  else if (screen === 'team') progressPercent = 96;
+  else if (screen === 'complete') progressPercent = 100;
+
+  const handleTakeTour = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('launch-demo-tour'));
+    onComplete();
+  }, [onComplete]);
 
   // ── Welcome ──
   if (screen === 'welcome') {
@@ -211,6 +228,7 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
         <OnboardingProgress percent={progressPercent} />
         <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
           <OnboardingChat
+            key={currentQuestion?.id}
             question={currentQuestion}
             answers={answers}
             history={questionHistory}
@@ -220,6 +238,7 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
             canGoBack={questionHistory.length > 0}
             isTyping={false}
             allQuestions={QUESTIONS}
+            aiCommentary={aiCommentary}
           />
           <BusinessProfilePanel
             profile={businessProfile}
@@ -269,13 +288,35 @@ export default function OnboardingFlow({ onComplete, onManualSetup }: Onboarding
     );
   }
 
+  // ── Channels ──
+  if (screen === 'channels') {
+    return (
+      <OnboardingChannelSetup
+        businessProfile={businessProfile}
+        answers={answers}
+        onComplete={() => setScreen('team')}
+        onSkip={() => setScreen('team')}
+      />
+    );
+  }
+
+  // ── Team ──
+  if (screen === 'team') {
+    return (
+      <OnboardingTeamSetup
+        onComplete={() => setScreen('complete')}
+        onSkip={() => setScreen('complete')}
+      />
+    );
+  }
+
   // ── Complete ──
   if (screen === 'complete') {
     return (
       <CompletionScreen
         stats={completionStats}
         onGoToDashboard={onComplete}
-        onTakeTour={onComplete}
+        onTakeTour={handleTakeTour}
       />
     );
   }

@@ -2,6 +2,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     ChannelInventoryRuleViewSet,
+    DemandForecastViewSet,
     InventoryTransactionViewSet,
     PlatformInventoryViewSet,
     PlatformThresholdViewSet,
@@ -26,5 +27,8 @@ router.register('stock-ledger', StockLedgerViewSet, basename='stock-ledger')
 router.register('adjustments', StockAdjustmentView, basename='stock-adjustment')
 router.register('reorder-rules', ReorderRuleViewSet, basename='reorder-rule')
 router.register('channel-rules', ChannelInventoryRuleViewSet, basename='channel-rule')
+
+# Phase 6.6: Demand Forecasting
+router.register('inventory/forecasts', DemandForecastViewSet, basename='demand-forecast')
 
 urlpatterns = router.urls

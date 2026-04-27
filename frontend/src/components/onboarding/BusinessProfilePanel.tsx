@@ -82,7 +82,7 @@ export default function BusinessProfilePanel({ profile, isVisible }: BusinessPro
 
   const flash = (id: string) => flashIds.has(id) ? {
     transition: 'background 0.3s ease',
-    background: 'rgba(124, 58, 237, 0.06)',
+    background: 'rgba(200, 64, 10, 0.06)',
     borderRadius: '8px',
   } : {};
 

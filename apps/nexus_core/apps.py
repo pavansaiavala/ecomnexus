@@ -18,3 +18,11 @@ class NexusCoreConfig(AppConfig):
         except Exception:
             # Never block app start on tracing errors
             pass
+
+        # Always-on OTel bootstrap via telemetry.py (no-ops if SDK absent or
+        # if a provider was already configured by init_tracing above).
+        try:
+            from apps.nexus_core.telemetry import configure_otel
+            configure_otel()
+        except Exception:
+            pass

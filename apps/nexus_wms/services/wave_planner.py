@@ -66,32 +66,45 @@ class WavePlanner:
     @classmethod
     def _create_waves_for_group(cls, tenant, warehouse_id: str, orders: list) -> int:
         """
-        Create waves and assign orders to waves in batches of ORDERS_PER_WAVE.
-        Each wave gets a UUID and is linked to PickTasks.
+        Create Wave records and assign orders to them in batches of ORDERS_PER_WAVE.
         """
-        import uuid
-        from apps.nexus_wms.models import PickTask
+        from apps.nexus_wms.models import PickTask, Wave, Warehouse
+
+        warehouse = None
+        if warehouse_id != 'DEFAULT':
+            try:
+                warehouse = Warehouse.objects.get(tenant=tenant, id=warehouse_id)
+            except (Warehouse.DoesNotExist, Exception):
+                pass
+
+        priority = orders[0].priority or 'NORMAL' if orders else 'NORMAL'
 
         total_assigned = 0
         for i in range(0, len(orders), cls.ORDERS_PER_WAVE):
             wave_batch = orders[i:i + cls.ORDERS_PER_WAVE]
-            wave_id = uuid.uuid4()
+
+            wave = Wave.objects.create(
+                tenant=tenant,
+                warehouse=warehouse,
+                priority=priority,
+                status='OPEN',
+                order_count=len(wave_batch),
+            )
 
             order_ids = [o.id for o in wave_batch]
-            pick_tasks = PickTask.objects.filter(
+            count = PickTask.objects.filter(
                 tenant=tenant,
                 order_id__in=order_ids,
-                wave_id__isnull=True,
-            )
-            count = pick_tasks.update(
-                wave_id=wave_id,
-                task_type='BATCH',  # wave-assigned tasks are batch picks
+                wave__isnull=True,
+            ).update(
+                wave=wave,
+                task_type='BATCH',
                 updated_at=timezone.now(),
             )
             total_assigned += count
             logger.debug(
                 'WavePlanner: created wave %s for %d orders in warehouse %s',
-                wave_id, len(wave_batch), warehouse_id,
+                wave.id, len(wave_batch), warehouse_id,
             )
 
         return total_assigned

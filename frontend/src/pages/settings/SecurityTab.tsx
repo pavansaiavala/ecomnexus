@@ -176,6 +176,6 @@ const primaryBtn = () => ({
   border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
 });
 const secondaryBtn = () => ({
-  padding: '8px 16px', background: '#fff', color: 'var(--text-primary)',
+  padding: '8px 16px', background: 'var(--bg)', color: 'var(--text-primary)',
   border: '1px solid var(--cream3)', borderRadius: '6px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
 });

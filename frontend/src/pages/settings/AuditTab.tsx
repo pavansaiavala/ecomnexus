@@ -201,6 +201,6 @@ export default function AuditTab() {
 
 const filterInputStyle = () => ({
   padding: '7px 10px', border: '1px solid var(--cream3)',
-  borderRadius: '6px', fontSize: '12px', background: '#fff',
+  borderRadius: '6px', fontSize: '12px', background: 'var(--bg)',
   outline: 'none', fontFamily: 'var(--font)',
 });

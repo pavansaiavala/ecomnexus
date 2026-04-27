@@ -44,6 +44,39 @@ class BinLocation(NexusBaseModel):
         return f"{self.code} ({self.row}-{self.shelf}-{self.position})"
 
 
+class Wave(NexusBaseModel):
+    """Batch-pick wave. Groups up to 50 orders for simultaneous picking."""
+
+    STATUS_CHOICES = [
+        ('OPEN', 'Open'),
+        ('PICKING', 'Picking'),
+        ('PACKING', 'Packing'),
+        ('DISPATCHED', 'Dispatched'),
+        ('CANCELLED', 'Cancelled'),
+    ]
+
+    warehouse = models.ForeignKey(
+        'nexus_wms.Warehouse',
+        on_delete=models.CASCADE,
+        related_name='waves',
+        null=True,
+        blank=True,
+    )
+    priority = models.CharField(max_length=20, default='NORMAL', db_index=True)
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='OPEN', db_index=True)
+    order_count = models.IntegerField(default=0)
+    planned_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_wms'
+        indexes = [models.Index(fields=['tenant', 'status', '-planned_at'])]
+
+    def __str__(self):
+        return f"Wave {str(self.id)[:8]} ({self.status})"
+
+
 class PickTask(NexusBaseModel):
     STATUS_CHOICES = [
         ('ASSIGNED', 'Assigned'),
@@ -68,7 +101,13 @@ class PickTask(NexusBaseModel):
     ]
     PICK_PRIORITY_CHOICES = [('LOW', 'Low'), ('NORMAL', 'Normal'), ('HIGH', 'High')]
 
-    wave_id = models.UUIDField(null=True, blank=True, db_index=True)
+    wave = models.ForeignKey(
+        'nexus_wms.Wave',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pick_tasks',
+    )
     task_type = models.CharField(max_length=10, choices=TASK_TYPE_CHOICES, default='SINGLE')
     pick_priority = models.CharField(max_length=10, choices=PICK_PRIORITY_CHOICES, default='NORMAL')
     packing_station = models.ForeignKey(

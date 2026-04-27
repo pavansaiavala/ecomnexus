@@ -3,8 +3,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.nexus_core.permissions import (
+    IsCSROrAbove,
     IsNexusAuthenticated,
-    IsOpsManagerOrAbove,
     IsSettingsAdmin,
 )
 
@@ -49,7 +49,7 @@ class CustomerLoyaltyViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'list':
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsCSROrAbove()]
 
     def get_queryset(self):
         return CustomerLoyalty.objects.filter(tenant=self.request.nexus_tenant)
@@ -77,7 +77,7 @@ class CampaignViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'list':
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsCSROrAbove()]
 
     def get_queryset(self):
         return Campaign.objects.filter(tenant=self.request.nexus_tenant)
@@ -151,7 +151,7 @@ class ReferralCodeViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'list':
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsCSROrAbove()]
 
     def get_queryset(self):
         return ReferralCode.objects.filter(tenant=self.request.nexus_tenant)

@@ -95,11 +95,12 @@ class ShopifyIngest:
         gateway        = shopify_payload.get('payment_gateway', '').lower()
         payment_method = cls.PAYMENT_MAP.get(gateway, PaymentMethod.PREPAID)
 
+        from decimal import Decimal
         items = []
         for li in shopify_payload.get('line_items', []):
-            price_rupees    = float(li.get('price', '0') or 0)
+            price_rupees    = Decimal(str(li.get('price', '0') or 0))
             discount_rupees = sum(
-                float(d.get('amount', 0)) for d in li.get('discount_allocations', [])
+                Decimal(str(d.get('amount', 0) or 0)) for d in li.get('discount_allocations', [])
             )
             items.append({
                 'sku':                 str(li.get('sku', li.get('variant_id', ''))),
@@ -110,12 +111,12 @@ class ShopifyIngest:
                 'line_discount_paise': int(discount_rupees * 100),
             })
 
-        shipping_price = float(
+        shipping_price = Decimal(str(
             (shopify_payload.get('total_shipping_price_set') or {})
             .get('shop_money', {})
             .get('amount', '0') or 0
-        )
-        total_discounts = float(shopify_payload.get('total_discounts', '0') or 0)
+        ))
+        total_discounts = Decimal(str(shopify_payload.get('total_discounts', '0') or 0))
 
         return {
             'customer':              customer_data,

@@ -98,7 +98,7 @@ export default function CreateShipmentModal({
     fontSize: 13,
     boxSizing: 'border-box',
     outline: 'none',
-    background: '#fff',
+    background: 'var(--bg)',
   };
 
   const labelStyle: React.CSSProperties = {
@@ -130,7 +130,7 @@ export default function CreateShipmentModal({
     >
       <div
         style={{
-          background: '#fff',
+          background: 'var(--bg)',
           borderRadius: 'var(--radius, 12px)',
           padding: 28,
           width: 460,
@@ -147,7 +147,7 @@ export default function CreateShipmentModal({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Truck size={20} style={{ color: 'var(--accent, #7c3aed)' }} />
+            <Truck size={20} style={{ color: 'var(--accent, #C8400A)' }} />
             <div>
               <div style={{ fontWeight: 700, fontSize: 16 }}>
                 Create Shipment
@@ -292,7 +292,7 @@ export default function CreateShipmentModal({
                 borderRadius: 8,
                 border: 'none',
                 background: canSubmit && !submitting
-                  ? 'var(--grad-sun-veggie, linear-gradient(135deg, #7c3aed, #a855f7))'
+                  ? 'var(--grad-sun-veggie, linear-gradient(135deg, #C8400A, #a855f7))'
                   : '#d1d5db',
                 color: '#fff',
                 fontSize: 13,

@@ -1,4 +1,5 @@
 import logging
+from decimal import Decimal
 
 from apps.nexus_orders.models import (
     FulfilmentType,
@@ -49,7 +50,7 @@ class MarketplaceIngest:
                     "product_id": None,  # Will be looked up by SKU
                     "variant_id": None,
                     "quantity": item.get('QuantityOrdered', 1),
-                    "unit_price_paise": int(float(item.get('ItemPrice', {}).get('Amount', 0)) * 100),
+                    "unit_price_paise": int(Decimal(str(item.get('ItemPrice', {}).get('Amount', 0) or 0)) * 100),
                     "line_discount_paise": 0,
                 }
                 for item in amazon_order.get('OrderItems', [])
@@ -111,7 +112,7 @@ class MarketplaceIngest:
                 'product_id': None,
                 'variant_id': None,
                 'quantity': item.get('quantity', 1),
-                'unit_price_paise': int(float(item.get('sellingPrice', {}).get('amount', 0)) * 100),
+                'unit_price_paise': int(Decimal(str(item.get('sellingPrice', {}).get('amount', 0) or 0)) * 100),
                 'line_discount_paise': 0,
             })
 
@@ -167,7 +168,7 @@ class MarketplaceIngest:
                 'product_id': None,
                 'variant_id': None,
                 'quantity': item.get('quantity', 1),
-                'unit_price_paise': int(float(item.get('price', 0)) * 100),
+                'unit_price_paise': int(Decimal(str(item.get('price', 0) or 0)) * 100),
                 'line_discount_paise': 0,
             })
 
@@ -213,7 +214,7 @@ class MarketplaceIngest:
                 'product_id': None,
                 'variant_id': None,
                 'quantity': item.get('quantity', 1),
-                'unit_price_paise': int(float(item.get('mrp', 0)) * 100),
+                'unit_price_paise': int(Decimal(str(item.get('mrp', 0) or 0)) * 100),
                 'line_discount_paise': 0,
             })
 
@@ -259,7 +260,7 @@ class MarketplaceIngest:
                 'product_id': None,
                 'variant_id': None,
                 'quantity': item.get('quantity', 1),
-                'unit_price_paise': int(float(item.get('effective_item_price', 0)) * 100),
+                'unit_price_paise': int(Decimal(str(item.get('effective_item_price', 0) or 0)) * 100),
                 'line_discount_paise': 0,
             })
 

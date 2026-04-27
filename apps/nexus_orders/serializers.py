@@ -92,17 +92,36 @@ class OrderListSerializer(serializers.ModelSerializer):
     customer_phone = serializers.CharField(source='customer.phone', read_only=True)
     grand_total_rupees = serializers.FloatField(read_only=True)
     item_count = serializers.IntegerField(read_only=True)
+    # Nested customer object for frontend compatibility
+    customer = serializers.SerializerMethodField()
+    # grand_total alias in rupees for frontend compatibility
+    grand_total = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
             'id', 'order_number', 'channel', 'status',
-            'customer_name', 'customer_phone',
+            'customer', 'customer_name', 'customer_phone',
             'payment_method', 'payment_status',
-            'grand_total_paise', 'grand_total_rupees',
+            'grand_total_paise', 'grand_total_rupees', 'grand_total',
             'item_count', 'created_at', 'dispatched_at',
             'ai_risk_score', 'is_cod',
         ]
+
+    def get_customer(self, obj):
+        if not obj.customer_id:
+            return None
+        c = obj.customer
+        return {
+            'id': str(c.id),
+            'name': c.name,
+            'first_name': c.name,
+            'last_name': '',
+            'phone': c.phone,
+        }
+
+    def get_grand_total(self, obj):
+        return obj.grand_total_paise
 
 
 class OrderDetailSerializer(serializers.ModelSerializer):
@@ -564,6 +583,34 @@ class OrderCreateSerializer(serializers.Serializer):
                 import logging
                 logging.getLogger(__name__).exception(
                     'Coupon application failed for order %s — order still created.',
+                    order.order_number,
+                )
+
+        # Wire stock reservation — best-effort, never blocks order creation
+        if order.warehouse_id:
+            try:
+                from apps.nexus_inventory.services.stock_service import (
+                    InsufficientStockError,
+                    StockService,
+                )
+                import logging as _log
+                for item in order.line_items.select_related('product', 'variant').filter(is_deleted=False):
+                    StockService.reserve_for_order(
+                        tenant=tenant,
+                        product=item.product,
+                        variant=item.variant,
+                        warehouse_id=str(order.warehouse_id),
+                        qty=item.quantity,
+                        order_id=str(order.id),
+                    )
+            except InsufficientStockError:
+                _log.getLogger(__name__).warning(
+                    'Stock reservation failed for order %s — insufficient stock.',
+                    order.order_number,
+                )
+            except Exception:
+                _log.getLogger(__name__).exception(
+                    'Stock reservation failed for order %s.',
                     order.order_number,
                 )
 

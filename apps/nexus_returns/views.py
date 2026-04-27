@@ -2,7 +2,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove
+from apps.nexus_core.permissions import IsCSROrAbove, IsNexusAuthenticated
 
 from .models import Return, ReturnLineItem, ReturnShipment, ReturnPolicy, ReturnExchange
 from .serializers import (
@@ -25,7 +25,7 @@ class ReturnViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'list':
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsCSROrAbove()]
 
     def get_queryset(self):
         return Return.objects.filter(tenant=self.request.nexus_tenant)
@@ -191,7 +191,7 @@ class ReturnViewSet(viewsets.ModelViewSet):
 
 class ReturnShipmentViewSet(viewsets.ModelViewSet):
     serializer_class = ReturnShipmentSerializer
-    permission_classes = [IsOpsManagerOrAbove]
+    permission_classes = [IsCSROrAbove]
     filterset_fields = ['return_request']
 
     def get_queryset(self):
@@ -202,7 +202,7 @@ class ReturnShipmentViewSet(viewsets.ModelViewSet):
 
 
 class ReturnPolicyViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsOpsManagerOrAbove]
+    permission_classes = [IsCSROrAbove]
     serializer_class = ReturnPolicySerializer
 
     def get_queryset(self):

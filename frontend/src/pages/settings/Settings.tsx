@@ -120,7 +120,7 @@ const FinanceTab = () => {
             }}
           >
             <div style={{
-              width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+              width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg)',
               transform: form.gst_enabled ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
             }} />
           </button>
@@ -209,7 +209,7 @@ const WorkflowsTab = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
                       width: '40px', height: '40px', borderRadius: '10px',
-                      background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
+                      background: isActive ? 'rgba(200,64,10,0.1)' : 'var(--cream2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Activity size={20} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -219,7 +219,7 @@ const WorkflowsTab = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
                         <span style={{ fontSize: '11px', padding: '2px 8px', background: 'var(--cream2)', borderRadius: '4px' }}>{rule.trigger}</span>
                         <ArrowRight size={12} style={{ color: 'var(--text-muted)' }} />
-                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', borderRadius: '4px' }}>{rule.action}</span>
+                        <span style={{ fontSize: '11px', padding: '2px 8px', background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', borderRadius: '4px' }}>{rule.action}</span>
                       </div>
                     </div>
                   </div>
@@ -232,7 +232,7 @@ const WorkflowsTab = () => {
                     }}
                   >
                     <div style={{
-                      width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+                      width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg)',
                       transform: isActive ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
                     }} />
                   </button>
@@ -408,7 +408,7 @@ const DevelopersTab = () => {
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   };
   const modalBox: React.CSSProperties = {
-    background: '#fff', borderRadius: '12px', padding: '28px', width: '420px',
+    background: 'var(--bg)', borderRadius: '12px', padding: '28px', width: '420px',
     boxShadow: '0 16px 48px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: '16px',
   };
 
@@ -780,7 +780,7 @@ const ModulesTab = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '600px' }}>
-      <div style={{ ...cardStyle, background: 'rgba(124,58,237,0.05)', borderColor: 'rgba(124,58,237,0.2)' }}>
+      <div style={{ ...cardStyle, background: 'rgba(200,64,10,0.05)', borderColor: 'rgba(200,64,10,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Puzzle size={20} style={{ color: 'var(--purple)' }} />
           <p style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
@@ -811,7 +811,7 @@ const ModulesTab = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
                       width: '36px', height: '36px', borderRadius: '8px',
-                      background: isOn ? 'rgba(124,58,237,0.1)' : 'var(--cream3)',
+                      background: isOn ? 'rgba(200,64,10,0.1)' : 'var(--cream3)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center'
                     }}>
                       <Icon size={18} style={{ color: isOn ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -829,7 +829,7 @@ const ModulesTab = () => {
                     background: isOn ? 'var(--grad-sun-veggie)' : 'var(--text-muted)',
                   }}>
                     <div style={{
-                      width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+                      width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg)',
                       transform: isOn ? 'translateX(20px)' : 'translateX(0)', transition: 'transform 0.2s'
                     }} />
                   </div>

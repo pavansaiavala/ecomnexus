@@ -190,7 +190,7 @@ export default function UserManagement() {
         ].map((s, i) => (
           <div key={i} style={{ ...cardStyle, padding: '16px 20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(200,64,10,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <s.icon size={18} style={{ color: 'var(--purple)' }} />
               </div>
               <div>
@@ -277,7 +277,7 @@ export default function UserManagement() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <div style={{ 
                           width: '36px', height: '36px', borderRadius: '50%', 
-                          background: u.isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
+                          background: u.isActive ? 'rgba(200,64,10,0.1)' : 'var(--cream2)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           fontSize: '13px', fontWeight: 700, color: u.isActive ? 'var(--purple)' : 'var(--text-muted)'
                         }}>{initials}</div>

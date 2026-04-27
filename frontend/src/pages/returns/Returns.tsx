@@ -435,8 +435,8 @@ function QCGradeSuggestion({ returnId, onApply }: { returnId: string; onApply: (
 
   return (
     <div style={{
-      padding: '10px 12px', background: 'rgba(139,92,246,0.06)',
-      border: '1px solid rgba(139,92,246,0.2)', borderRadius: '8px',
+      padding: '10px 12px', background: 'rgba(200,64,10,0.06)',
+      border: '1px solid rgba(200,64,10,0.2)', borderRadius: '8px',
       marginBottom: '12px',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -559,17 +559,17 @@ const QcTab = () => {
         <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '12px' }}>QC Queue ({qcQueue.length})</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {qcQueue.map((r: any) => (
-            <div key={r.id} onClick={() => setSelected(r)} style={{
-              padding: '12px', borderRadius: '8px', cursor: 'pointer',
+            <button type="button" key={r.id} onClick={() => setSelected(r)} style={{
+              padding: '12px', borderRadius: '8px', cursor: 'pointer', width: '100%',
+              textAlign: 'left', border: `1px solid ${selected?.id === r.id ? 'var(--purple)' : 'var(--border-light)'}`,
               background: selected?.id === r.id ? 'var(--purple-soft)' : 'transparent',
-              border: `1px solid ${selected?.id === r.id ? 'var(--purple)' : 'var(--border-light)'}`,
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontFamily: 'var(--mono)', fontSize: '12px', fontWeight: 600 }}>{r.rma_number || r.id.slice(0, 8)}</span>
                 <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{fmtDate(r.created_at)}</span>
               </div>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>{r.customer_name || r.customer?.name}</p>
-            </div>
+            </button>
           ))}
           {qcQueue.length === 0 && <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)' }}><PackageOpen size={32} style={{ marginBottom: '8px', opacity: 0.5 }} /><p style={{ fontSize: '12px' }}>No items pending QC</p></div>}
         </div>

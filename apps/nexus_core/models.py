@@ -141,7 +141,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     tenant = models.ForeignKey(
         Tenant, on_delete=models.CASCADE, null=True, blank=True
     )
-    email = models.EmailField(unique=True)
+    email = models.EmailField()
     phone = models.CharField(max_length=20, blank=True)
     first_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150, blank=True)
@@ -180,6 +180,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         app_label = 'nexus_core'
+        unique_together = [('tenant', 'email')]
 
     def __str__(self):
         return self.email
@@ -1024,6 +1025,24 @@ class WebhookEndpoint(NexusBaseModel):
         status = 'active' if self.is_active else 'disabled'
         return f'{self.name} → {self.url} ({status})'
 
+    def record_success(self):
+        self.consecutive_failure_count = 0
+        self.last_success_at = timezone.now()
+        self.save(update_fields=[
+            'consecutive_failure_count', 'last_success_at', 'updated_at',
+        ])
+
+    def record_failure(self, reason: str):
+        self.consecutive_failure_count += 1
+        self.last_failure_at = timezone.now()
+        self.last_failure_reason = reason[:500]
+        if self.consecutive_failure_count >= 10:
+            self.is_active = False
+        self.save(update_fields=[
+            'consecutive_failure_count', 'last_failure_at',
+            'last_failure_reason', 'is_active', 'updated_at',
+        ])
+
 
 # ──────────────────────────────────────────────────────────────────
 # PHASE 19: API Platform & Developer Portal
@@ -1057,24 +1076,6 @@ class ApiUsageLog(models.Model):
         if not self._state.adding:
             raise IntegrityError('ApiUsageLog is immutable.')
         super().save(*args, **kwargs)
-
-    def record_success(self):
-        self.consecutive_failure_count = 0
-        self.last_success_at = timezone.now()
-        self.save(update_fields=[
-            'consecutive_failure_count', 'last_success_at', 'updated_at'
-        ])
-
-    def record_failure(self, reason: str):
-        self.consecutive_failure_count += 1
-        self.last_failure_at = timezone.now()
-        self.last_failure_reason = reason[:500]
-        if self.consecutive_failure_count >= 10:
-            self.is_active = False
-        self.save(update_fields=[
-            'consecutive_failure_count', 'last_failure_at',
-            'last_failure_reason', 'is_active', 'updated_at'
-        ])
 
 
 # ─── WebhookDeliveryLog ─────────────────────────────────────────
@@ -1440,24 +1441,26 @@ class DashboardLayout(NexusBaseModel):
 
 
 # ──────────────────────────────────────────────────────────────────
-# AIDecisionLog — every AI call logged for cost, audit, training
+# AICallLog — every AI inference call logged for cost, audit, training
+# (renamed from AIDecisionLog to avoid confusion with nexus_zeron.AIDecisionLog
+#  which tracks human decisions on AI suggestions)
 # ──────────────────────────────────────────────────────────────────
 
 
-class AIDecisionLog(NexusBaseModel):
+class AICallLog(NexusBaseModel):
     """
-    One row per AI call. Enables:
+    One row per AI inference call. Enables:
       - Cost tracking per tenant per feature
       - Accuracy measurement via human_override flag
       - Audit trail for compliance
       - Training data collection for fine-tuning
+    Distinct from nexus_zeron.AIDecisionLog which tracks human accept/override outcomes.
     """
-    # Override tenant FK to avoid reverse-accessor clash with nexus_zeron.AIDecisionLog
     tenant = models.ForeignKey(
         'nexus_core.Tenant',
         on_delete=models.CASCADE,
         db_index=True,
-        related_name='core_ai_decision_logs',
+        related_name='ai_call_logs',
     )
     feature = models.CharField(
         max_length=50,
@@ -1488,6 +1491,10 @@ class AIDecisionLog(NexusBaseModel):
 
     def __str__(self):
         return f'{self.feature}@{self.model} conf={self.confidence}'
+
+
+# Backwards-compat alias so existing imports don't break during the rename rollout
+AIDecisionLog = AICallLog
 
 
 # ──────────────────────────────────────────────────────────────────

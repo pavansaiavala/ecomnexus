@@ -10,11 +10,13 @@ from apps.nexus_core.permissions import IsFinanceOrAbove, IsNexusAuthenticated, 
 
 from .models import (
     CarrierReconciliation,
+    EWayBill,
     Invoice,
     PlatformSettlement,
     ReportTemplate,
     SettlementFile,
     TaxRule,
+    TCSRecord,
 )
 from .serializers import (
     CarrierReconciliationSerializer,
@@ -805,3 +807,297 @@ class TenantGSTNConfigView(APIView):
                 updated.append(key)
 
         return Response({'updated': updated, 'message': 'GSTN config saved'})
+
+
+# ─── TCS Reconciliation ────────────────────────────────────────────────────────
+
+
+class TCSRecordViewSet(viewsets.ModelViewSet):
+    """
+    CRUD for TCS (Tax Collected at Source) records.
+    Amazon/Flipkart deduct 1% TCS from seller settlements.
+    Sellers reclaim via GSTR-3B offset.
+
+    GET  /api/finance/tcs/           — list with filters (marketplace, status, year, month)
+    POST /api/finance/tcs/           — create manually or from settlement upload
+    GET  /api/finance/tcs/summary/   — aggregate receivable by marketplace and status
+    POST /api/finance/tcs/:id/claim/ — mark as CLAIMED (after GSTR-3B offset)
+    """
+    permission_classes = [IsFinanceOrAbove]
+    filterset_fields = ['marketplace', 'status', 'period_year', 'period_month']
+    ordering_fields = ['period_year', 'period_month', 'tcs_amount_paise', 'created_at']
+    ordering = ['-period_year', '-period_month']
+
+    def get_queryset(self):
+        return TCSRecord.objects.filter(tenant=self.request.nexus_tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(tenant=self.request.nexus_tenant)
+
+    def get_serializer_class(self):
+        from rest_framework import serializers
+
+        class TCSRecordSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = TCSRecord
+                fields = [
+                    'id', 'marketplace', 'settlement_id', 'period_year', 'period_month',
+                    'taxable_turnover_paise', 'tcs_rate_bps', 'tcs_amount_paise',
+                    'marketplace_gstin', 'status', 'notes', 'created_at', 'updated_at',
+                ]
+                read_only_fields = ['id', 'created_at', 'updated_at']
+
+        return TCSRecordSerializer
+
+    @action(detail=False, methods=['get'], url_path='summary')
+    def summary(self, request):
+        """Aggregate TCS receivable grouped by marketplace and status."""
+        from django.db.models import Sum, Count
+
+        tenant = request.nexus_tenant
+        rows = (
+            TCSRecord.objects
+            .filter(tenant=tenant)
+            .values('marketplace', 'status')
+            .annotate(
+                total_tcs_paise=Sum('tcs_amount_paise'),
+                total_turnover_paise=Sum('taxable_turnover_paise'),
+                count=Count('id'),
+            )
+            .order_by('marketplace', 'status')
+        )
+
+        pending_paise = (
+            TCSRecord.objects
+            .filter(tenant=tenant, status='PENDING')
+            .aggregate(total=Sum('tcs_amount_paise'))['total'] or 0
+        )
+        filed_paise = (
+            TCSRecord.objects
+            .filter(tenant=tenant, status='FILED')
+            .aggregate(total=Sum('tcs_amount_paise'))['total'] or 0
+        )
+
+        return Response({
+            'breakdown': list(rows),
+            'total_pending_receivable_paise': pending_paise,
+            'total_filed_receivable_paise': filed_paise,
+            'total_receivable_paise': pending_paise + filed_paise,
+        })
+
+    @action(detail=True, methods=['post'], url_path='claim')
+    def claim(self, request, pk=None):
+        """Mark a TCS record as CLAIMED after GSTR-3B offset."""
+        record = self.get_object()
+        if record.status == 'CLAIMED':
+            return Response({'error': 'Already claimed'}, status=400)
+        record.status = 'CLAIMED'
+        record.notes = (record.notes + '\n' if record.notes else '') + request.data.get('notes', '')
+        record.save(update_fields=['status', 'notes', 'updated_at'])
+
+        # Post a matching ledger entry: debit TCS_RECEIVABLE, credit TCS_CLAIMED
+        try:
+            import uuid
+            from django.utils import timezone as tz
+            from .models import FinancialLedger
+            txn_id = uuid.uuid4()
+            now = tz.now()
+            FinancialLedger.objects.bulk_create([
+                FinancialLedger(
+                    tenant=record.tenant, transaction_id=txn_id,
+                    account='TCS_CLAIMED', debit_paise=record.tcs_amount_paise, credit_paise=0,
+                    entity_type='TCSRecord', entity_id=str(record.id),
+                    description=f'TCS claimed — {record.marketplace} {record.period_year}-{record.period_month:02d}',
+                    occurred_at=now, idempotency_key=f'tcs-claim-{record.id}',
+                ),
+                FinancialLedger(
+                    tenant=record.tenant, transaction_id=txn_id,
+                    account='TCS_RECEIVABLE', debit_paise=0, credit_paise=record.tcs_amount_paise,
+                    entity_type='TCSRecord', entity_id=str(record.id),
+                    description=f'TCS cleared from receivable — {record.marketplace}',
+                    occurred_at=now, idempotency_key=f'tcs-claim-credit-{record.id}',
+                ),
+            ])
+        except Exception:
+            logger.exception('TCS ledger entry failed for record %s', pk)
+
+        return Response(self.get_serializer(record).data)
+
+
+# ─── E-Way Bill ────────────────────────────────────────────────────────────────
+
+
+class EWayBillViewSet(viewsets.ModelViewSet):
+    """
+    E-Way Bill management via NIC GST API v1.03.
+
+    GET  /api/finance/eway-bills/          — list tenant e-way bills
+    POST /api/finance/eway-bills/generate/ — generate new e-way bill
+    POST /api/finance/eway-bills/:id/cancel/ — cancel an e-way bill
+    """
+    permission_classes = [IsFinanceOrAbove]
+    filterset_fields = ['status']
+    ordering_fields = ['created_at', 'valid_upto']
+    ordering = ['-created_at']
+    http_method_names = ['get', 'head', 'options']  # direct CRUD disabled; use custom actions
+
+    def get_queryset(self):
+        return EWayBill.objects.filter(tenant=self.request.nexus_tenant, is_deleted=False)
+
+    def get_serializer_class(self):
+        from rest_framework import serializers
+
+        class EWayBillSerializer(serializers.ModelSerializer):
+            class Meta:
+                model = EWayBill
+                fields = [
+                    'id', 'order', 'ewb_number', 'gstin_supplier', 'gstin_recipient',
+                    'document_number', 'document_date', 'total_value', 'hsn_code',
+                    'transport_mode', 'vehicle_number', 'distance_km', 'status',
+                    'valid_upto', 'nic_response', 'cancel_reason', 'cancelled_at',
+                    'created_at', 'updated_at',
+                ]
+                read_only_fields = [
+                    'id', 'ewb_number', 'status', 'valid_upto', 'nic_response',
+                    'cancelled_at', 'created_at', 'updated_at',
+                ]
+
+        return EWayBillSerializer
+
+    @action(detail=False, methods=['post'], url_path='generate')
+    def generate(self, request):
+        """
+        POST /api/finance/eway-bills/generate/
+        Body: {
+            order_id, invoice_number, hsn_code (optional),
+            gstin, username, password
+        }
+        Calls NIC API, persists the EWayBill record, returns it.
+        """
+        from apps.nexus_bridges.services.eway_bill import EWayBillError, EWayBillService, build_ewb_payload
+        from apps.nexus_orders.models import Order
+
+        order_id = request.data.get('order_id')
+        invoice_number = (request.data.get('invoice_number') or '').strip()
+        hsn_code = (request.data.get('hsn_code') or '00000000').strip()
+        gstin = (request.data.get('gstin') or '').strip()
+        username = (request.data.get('username') or '').strip()
+        password = (request.data.get('password') or '').strip()
+
+        missing = [f for f, v in [
+            ('order_id', order_id), ('invoice_number', invoice_number),
+            ('gstin', gstin), ('username', username), ('password', password),
+        ] if not v]
+        if missing:
+            return Response(
+                {'error': {'code': 'MISSING_FIELDS', 'message': f"Required: {', '.join(missing)}"}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            order = Order.objects.get(id=order_id, tenant=request.nexus_tenant, is_deleted=False)
+        except Order.DoesNotExist:
+            return Response(
+                {'error': {'code': 'ORDER_NOT_FOUND', 'message': 'Order not found'}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            svc = EWayBillService(gstin=gstin, username=username, password=password)
+            payload = build_ewb_payload(order, invoice_number, hsn_code)
+            nic_data = svc.generate(payload)
+        except EWayBillError as exc:
+            return Response(
+                {'error': {'code': 'NIC_API_ERROR', 'message': str(exc)}},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except Exception as exc:
+            logger.exception('EWB generation failed for order %s: %s', order_id, exc)
+            return Response(
+                {'error': {'code': 'EWB_GENERATION_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        from django.utils.dateparse import parse_datetime
+        ewb_number = str(nic_data.get('ewayBillNo', '') or nic_data.get('EwbNo', ''))
+        valid_upto_raw = nic_data.get('validUpto') or nic_data.get('validTill')
+        valid_upto = parse_datetime(valid_upto_raw) if valid_upto_raw else None
+
+        ewb = EWayBill.objects.create(
+            tenant=request.nexus_tenant,
+            created_by=request.user,
+            order=order,
+            ewb_number=ewb_number,
+            gstin_supplier=gstin,
+            gstin_recipient=getattr(order, 'buyer_gstin', '') or '',
+            document_number=invoice_number,
+            document_date=__import__('datetime').date.today(),
+            total_value=order.grand_total_paise,
+            hsn_code=hsn_code,
+            status='GENERATED',
+            valid_upto=valid_upto,
+            nic_response=nic_data,
+        )
+        return Response(self.get_serializer(ewb).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='cancel')
+    def cancel(self, request, pk=None):
+        """
+        POST /api/finance/eway-bills/:id/cancel/
+        Body: {reason_code (optional, default 1), gstin, username, password}
+        reason_code: 1=Duplicate, 2=Order cancelled, 3=Data entry mistake, 4=Others
+        """
+        from apps.nexus_bridges.services.eway_bill import EWayBillError, EWayBillService
+
+        ewb = self.get_object()
+
+        if ewb.status == 'CANCELLED':
+            return Response(
+                {'error': {'code': 'ALREADY_CANCELLED', 'message': 'E-way bill already cancelled.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not ewb.ewb_number:
+            return Response(
+                {'error': {'code': 'NO_EWB_NUMBER', 'message': 'E-way bill number not yet assigned.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        gstin = (request.data.get('gstin') or '').strip()
+        username = (request.data.get('username') or '').strip()
+        password = (request.data.get('password') or '').strip()
+        reason_code = int(request.data.get('reason_code') or 1)
+
+        missing = [f for f, v in [('gstin', gstin), ('username', username), ('password', password)] if not v]
+        if missing:
+            return Response(
+                {'error': {'code': 'MISSING_FIELDS', 'message': f"Required: {', '.join(missing)}"}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if reason_code not in (1, 2, 3, 4):
+            return Response(
+                {'error': {'code': 'INVALID_REASON_CODE', 'message': 'reason_code must be 1, 2, 3, or 4.'}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            svc = EWayBillService(gstin=gstin, username=username, password=password)
+            nic_data = svc.cancel(ewb.ewb_number, reason_code=reason_code)
+        except EWayBillError as exc:
+            return Response(
+                {'error': {'code': 'NIC_API_ERROR', 'message': str(exc)}},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except Exception as exc:
+            logger.exception('EWB cancel failed for %s: %s', ewb.ewb_number, exc)
+            return Response(
+                {'error': {'code': 'EWB_CANCEL_FAILED', 'message': str(exc)}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        ewb.status = 'CANCELLED'
+        ewb.cancelled_at = timezone.now()
+        ewb.cancel_reason = str(nic_data.get('cancelDate') or reason_code)
+        ewb.nic_response = {**ewb.nic_response, 'cancel_response': nic_data}
+        ewb.save(update_fields=['status', 'cancelled_at', 'cancel_reason', 'nic_response', 'updated_at'])
+        return Response(self.get_serializer(ewb).data, status=status.HTTP_200_OK)

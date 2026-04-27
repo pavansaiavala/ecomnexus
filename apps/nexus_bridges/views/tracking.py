@@ -116,16 +116,31 @@ class BridgeTrackingIdentifyView(BridgeAuthedAPIView):
 # ────────────────────────────────────────────────────────────────
 
 
+_DISPOSABLE_EMAIL_DOMAINS = frozenset({
+    'mailinator.com', 'guerrillamail.com', 'temp-mail.org', 'throwam.com',
+    'yopmail.com', 'trashmail.com', 'fakeinbox.com', 'sharklasers.com',
+    'guerrillamailblock.com', 'grr.la', 'spam4.me', 'maildrop.cc',
+    'dispostable.com', 'spamgourmet.com', 'trashmail.me',
+})
+
+
 class BridgeFraudScoreView(BridgeAuthedAPIView):
     """
-    GET /api/v1/bridges/fraud/score/?visitor_id=...&cart_value_paise=...
+    GET /api/v1/bridges/fraud/score/
+    Query params:
+      visitor_id, cart_value_paise, cod_selected,
+      customer_id, email, billing_pincode, shipping_pincode,
+      device_fingerprint (optional — reserved for client-side fingerprinting)
     """
 
     bridge_event_type = 'FRAUD_SIGNAL'
     HIGH_VALUE_THRESHOLD_PAISE = 10_000 * 100  # ₹10,000
+    NIGHT_HOURS = frozenset(range(22, 24)) | frozenset(range(0, 6))  # 22:00–05:59
 
     def get(self, request):
         installation = request.bridge_installation
+        tenant = installation.tenant
+
         visitor_id = request.query_params.get('visitor_id', '').strip()
         try:
             cart_value = int(request.query_params.get('cart_value_paise') or 0)
@@ -135,16 +150,23 @@ class BridgeFraudScoreView(BridgeAuthedAPIView):
             request.query_params.get('cod_selected', 'false').lower()
             in ('1', 'true', 'yes')
         )
+        customer_id = request.query_params.get('customer_id', '').strip()
+        email = request.query_params.get('email', '').strip().lower()
+        billing_pincode = request.query_params.get('billing_pincode', '').strip()
+        shipping_pincode = request.query_params.get('shipping_pincode', '').strip()
+        device_fingerprint = request.query_params.get('device_fingerprint', '').strip()
+        ip_address = (
+            request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+            or request.META.get('REMOTE_ADDR', '')
+        )
 
         score = 0
         flags: list[str] = []
 
-        # Rule 1 — new visitor (no prior identified carts) → +20
+        # Signal 1 — new visitor (no prior identified carts) → +20
         try:
             prior_carts = AbandonedCart.objects.filter(
-                tenant=installation.tenant,
-                bridge=installation,
-                visitor_id=visitor_id,
+                tenant=tenant, bridge=installation, visitor_id=visitor_id,
             ).exists() if visitor_id else False
         except Exception:
             prior_carts = False
@@ -152,19 +174,97 @@ class BridgeFraudScoreView(BridgeAuthedAPIView):
             score += 20
             flags.append('NEW_CUSTOMER')
 
-        # Rule 2 — COD → +15
+        # Signal 2 — COD → +15
         if cod_selected:
             score += 15
             flags.append('COD')
 
-        # Rule 3 — high value cart → +10
+        # Signal 3 — high value cart → +10
         if cart_value > self.HIGH_VALUE_THRESHOLD_PAISE:
             score += 10
             flags.append('HIGH_VALUE')
 
-        # Rule 4 — distance mismatch: not computable at this layer
-        # (requires pincode geocoding) — placeholder +0.
-        flags.append('DISTANCE_UNKNOWN')
+        # Signal 4 — address mismatch (billing vs shipping pincode differ) → +10
+        if billing_pincode and shipping_pincode and billing_pincode != shipping_pincode:
+            score += 10
+            flags.append('ADDRESS_MISMATCH')
+
+        # Signal 5 — account age < 7 days → +15
+        if customer_id:
+            try:
+                from django.contrib.auth import get_user_model
+                User = get_user_model()
+                user = User.objects.filter(id=customer_id).only('date_joined').first()
+                if user:
+                    age_days = (timezone.now() - user.date_joined).days
+                    if age_days < 7:
+                        score += 15
+                        flags.append('NEW_ACCOUNT')
+            except Exception:
+                pass
+
+        # Signal 6 — order velocity: >2 orders by this customer in last 24h → +10
+        if customer_id:
+            try:
+                from apps.nexus_orders.models import Order
+                from django.utils import timezone as tz
+                from datetime import timedelta
+                cutoff = tz.now() - timedelta(hours=24)
+                recent = Order.objects.filter(
+                    tenant=tenant,
+                    customer_id=customer_id,
+                    created_at__gte=cutoff,
+                    is_deleted=False,
+                ).count()
+                if recent > 2:
+                    score += 10
+                    flags.append('HIGH_ORDER_VELOCITY')
+            except Exception:
+                pass
+
+        # Signal 7 — night-time ordering (22:00–05:59 IST) with COD → +20
+        try:
+            from django.utils import timezone as tz
+            import zoneinfo
+            ist = zoneinfo.ZoneInfo('Asia/Kolkata')
+            local_hour = tz.now().astimezone(ist).hour
+            if local_hour in self.NIGHT_HOURS and cod_selected:
+                score += 20
+                flags.append('NIGHT_COD')
+        except Exception:
+            pass
+
+        # Signal 8 — disposable email domain → +15
+        if email and '@' in email:
+            domain = email.split('@', 1)[1]
+            if domain in _DISPOSABLE_EMAIL_DOMAINS:
+                score += 15
+                flags.append('DISPOSABLE_EMAIL')
+
+        # Signal 9 — device fingerprint mismatch (client must send hash) → +10
+        # Activates only when fingerprint is provided and seen on a different visitor_id
+        if device_fingerprint and visitor_id:
+            try:
+                from django.core.cache import cache
+                fp_key = f'fraud:fp:{tenant.id}:{device_fingerprint}'
+                known_visitor = cache.get(fp_key)
+                if known_visitor and known_visitor != visitor_id:
+                    score += 10
+                    flags.append('DEVICE_FINGERPRINT_MISMATCH')
+                else:
+                    cache.set(fp_key, visitor_id, timeout=86400)
+            except Exception:
+                pass
+
+        # Signal 10 — IP in known bad-actor cache (can be seeded via admin) → +15
+        if ip_address:
+            try:
+                from django.core.cache import cache
+                if cache.get(f'fraud:ip:block:{ip_address}'):
+                    score += 15
+                    flags.append('BLOCKED_IP')
+            except Exception:
+                pass
 
         score = min(100, score)
 
@@ -177,25 +277,22 @@ class BridgeFraudScoreView(BridgeAuthedAPIView):
 
         block_cod = band == 'HIGH' and cod_selected
 
-        # Log every scoring call for auditability.
         with log_decision(
-            tenant=installation.tenant,
+            tenant=tenant,
             feature='fraud.bridge_score',
-            model='rule-v1',
+            model='rule-v2',
             input_payload={
                 'visitor_id': visitor_id,
                 'cart_value_paise': cart_value,
                 'cod_selected': cod_selected,
+                'customer_id': customer_id,
+                'billing_pincode': billing_pincode,
+                'shipping_pincode': shipping_pincode,
             },
         ) as rec:
             rec.set_output(
-                output={
-                    'score': score,
-                    'risk_band': band,
-                    'block_cod': block_cod,
-                    'reason_flags': flags,
-                },
-                confidence=0.6,
+                output={'score': score, 'risk_band': band, 'block_cod': block_cod, 'reason_flags': flags},
+                confidence=0.75,
             )
 
         return Response({

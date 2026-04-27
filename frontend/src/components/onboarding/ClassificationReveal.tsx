@@ -77,7 +77,7 @@ export default function ClassificationReveal({ profile, onContinue }: Classifica
               padding: '28px 32px',
               color: '#fff',
               textAlign: 'center',
-              boxShadow: '0 8px 32px rgba(124, 58, 237, 0.25)',
+              boxShadow: '0 8px 32px rgba(200, 64, 10, 0.25)',
               position: 'relative',
               overflow: 'hidden',
             }}

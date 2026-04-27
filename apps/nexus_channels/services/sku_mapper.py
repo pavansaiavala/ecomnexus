@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Dict, List, Optional
 from uuid import UUID
 
-from apps.nexus_channels.models import ChannelConnection, ChannelSKUMapping
+from apps.nexus_channels.models import ChannelAdapterSkuMapping, ChannelConnection
 
 
 class SKUMappingNotFound(Exception):
@@ -26,20 +26,20 @@ class SKUMapper:
 
     def channel_to_nexus(self, channel_sku: str) -> UUID:
         try:
-            mapping = ChannelSKUMapping.objects.get(
+            mapping = ChannelAdapterSkuMapping.objects.get(
                 connection=self.connection,
                 channel_sku=channel_sku,
                 is_active=True,
                 is_deleted=False,
             )
-        except ChannelSKUMapping.DoesNotExist:
+        except ChannelAdapterSkuMapping.DoesNotExist:
             raise SKUMappingNotFound(
                 f'No mapping for {channel_sku} on {self.connection}'
             )
         return mapping.nexus_variant_id
 
     def nexus_to_channel(self, variant_id: UUID) -> Optional[str]:
-        mapping = ChannelSKUMapping.objects.filter(
+        mapping = ChannelAdapterSkuMapping.objects.filter(
             connection=self.connection,
             nexus_variant_id=variant_id,
             is_active=True,
@@ -49,7 +49,7 @@ class SKUMapper:
 
     def resolve_many(self, channel_skus: List[str]) -> Dict[str, Optional[UUID]]:
         """Bulk lookup. Returns channel_sku → variant_id (or None if unmapped)."""
-        mappings = ChannelSKUMapping.objects.filter(
+        mappings = ChannelAdapterSkuMapping.objects.filter(
             connection=self.connection,
             channel_sku__in=channel_skus,
             is_active=True,

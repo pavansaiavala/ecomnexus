@@ -220,6 +220,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
       - name: Lint frontend
         run: npm run lint
         continue-on-error: true  # Lint is already covered elsewhere; don't double-gate.
@@ -235,6 +238,40 @@ jobs:
           path: nexus/frontend/dist
           retention-days: 7
           if-no-files-found: error
+
+  # -------------------------------------------------------------------------
+  # Security audit — Python (bandit) + npm audit
+  # -------------------------------------------------------------------------
+  security:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b
+        with:
+          python-version: '3.12'
+
+      - name: Install bandit
+        run: pip install bandit==1.8.3
+
+      - name: Run bandit (Python security scan)
+        run: bandit -r apps/ -ll -q
+        continue-on-error: true  # advisory — don't gate on medium findings
+
+      - name: Setup Node 20
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: nexus/frontend/package-lock.json
+
+      - name: npm audit (frontend)
+        working-directory: nexus/frontend
+        run: npm audit --audit-level=critical
+        continue-on-error: true  # advisory — critical vulns logged but don't block
 
   # -------------------------------------------------------------------------
   # Aggregate gate — all required checks must pass before deploy workflows

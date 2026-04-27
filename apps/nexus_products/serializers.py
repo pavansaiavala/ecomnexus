@@ -81,10 +81,26 @@ class ProductListSerializer(serializers.ModelSerializer):
     """Lighter serializer for list views."""
     category_name = serializers.CharField(source='category.name', read_only=True, default=None)
     variant_count = serializers.IntegerField(source='variants.count', read_only=True)
+    featured_image = serializers.SerializerMethodField()
+    variants = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
         fields = [
             'id', 'sku', 'name', 'category_name', 'brand', 'status',
-            'is_custom_product', 'variant_count', 'created_at',
+            'is_custom_product', 'variant_count', 'featured_image',
+            'variants', 'created_at',
+        ]
+
+    def get_featured_image(self, obj):
+        primary = obj.images.filter(is_primary=True, is_deleted=False).first()
+        if primary:
+            return primary.url
+        first = obj.images.filter(is_deleted=False).first()
+        return first.url if first else None
+
+    def get_variants(self, obj):
+        return [
+            {'id': str(v.id), 'sku': v.sku, 'price': v.price}
+            for v in obj.variants.filter(is_deleted=False).order_by('created_at')[:5]
         ]

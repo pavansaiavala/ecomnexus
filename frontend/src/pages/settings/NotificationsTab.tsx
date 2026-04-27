@@ -33,7 +33,7 @@ const CHANNELS = [
   { id: 'EMAIL',    label: 'Email',     bg: 'rgba(59,130,246,0.1)',  color: 'var(--blue)' },
   { id: 'SMS',      label: 'SMS',       bg: 'rgba(20,184,166,0.1)',  color: '#14b8a6' },
   { id: 'WHATSAPP', label: 'WhatsApp',  bg: 'rgba(34,197,94,0.1)',   color: 'var(--green)' },
-  { id: 'PUSH',     label: 'Push',      bg: 'rgba(139,92,246,0.1)',  color: 'var(--purple)' },
+  { id: 'PUSH',     label: 'Push',      bg: 'rgba(200,64,10,0.1)',  color: 'var(--purple)' },
 ];
 
 const EVENT_TYPES = [
@@ -689,7 +689,7 @@ const NotificationsTab = () => {
       {/* Edit / Create Modal */}
       {showModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '620px', maxWidth: '96vw', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+          <div style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '620px', maxWidth: '96vw', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>{editing ? 'Edit Template' : 'Create Template'}</h3>
               <div style={{ display: 'flex', gap: '8px' }}>

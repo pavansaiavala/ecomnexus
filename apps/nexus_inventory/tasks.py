@@ -330,6 +330,65 @@ def push_channel_inventory(
         logger.exception('push_channel_inventory: unexpected error')
 
 
+@shared_task(name='nexus_inventory.run_demand_forecasts')
+def run_demand_forecasts():
+    """Run weekly demand forecasts for all tenants. Triggered by Celery Beat."""
+    from django.utils import timezone
+    from django_tenants.utils import schema_context
+
+    from apps.nexus_core.models import Tenant
+    from apps.nexus_inventory.models import DemandForecast, StockBalance
+    from apps.nexus_inventory.services.forecaster import forecast, get_weekly_sales
+
+    today = timezone.now().date()
+    # Align to Monday of the current week
+    week_start = today - timezone.timedelta(days=today.weekday())
+
+    tenants = Tenant.objects.filter(is_deleted=False)
+    total = 0
+
+    for tenant in tenants:
+        with schema_context(tenant.schema_name):
+            balances = (
+                StockBalance.objects
+                .filter(tenant=tenant, is_deleted=False)
+                .values('variant_id', 'qty_on_hand', 'qty_reserved')
+                .distinct()
+            )
+
+            for balance in balances:
+                variant_id = balance['variant_id']
+                if not variant_id:
+                    continue
+
+                try:
+                    weekly_sales = get_weekly_sales(tenant.id, variant_id)
+                    result = forecast(
+                        weekly_sales=weekly_sales,
+                        stock_on_hand=balance['qty_on_hand'] - balance['qty_reserved'],
+                        safety_stock=5,
+                    )
+                    DemandForecast.objects.update_or_create(
+                        tenant=tenant,
+                        variant_id=variant_id,
+                        period_type='WEEK',
+                        period_start=week_start,
+                        defaults={
+                            'sku': str(variant_id)[:8],
+                            **result,
+                        },
+                    )
+                    total += 1
+                except Exception:
+                    logger.exception(
+                        'run_demand_forecasts: error for variant %s tenant %s',
+                        variant_id, tenant.schema_name,
+                    )
+
+    logger.info('Demand forecasts updated for %d SKUs', total)
+    return total
+
+
 @shared_task
 def reconcile_stock_balances():
     """

@@ -407,7 +407,7 @@ function CouponFormModal({ coupon, onClose, onSaved }: CouponFormModalProps) {
                 position: 'absolute', top: '3px',
                 left: form.is_active ? '21px' : '3px',
                 width: '16px', height: '16px', borderRadius: '50%',
-                background: '#fff', transition: 'left 0.2s', display: 'block',
+                background: 'var(--bg)', transition: 'left 0.2s', display: 'block',
               }} />
             </button>
             <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
@@ -462,7 +462,7 @@ function ToggleSwitch({ active, onChange }: { active: boolean; onChange: () => v
         position: 'absolute', top: '2px',
         left: active ? '17px' : '2px',
         width: '14px', height: '14px', borderRadius: '50%',
-        background: '#fff', transition: 'left 0.2s', display: 'block',
+        background: 'var(--bg)', transition: 'left 0.2s', display: 'block',
       }} />
     </button>
   );

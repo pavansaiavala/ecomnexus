@@ -40,7 +40,7 @@ function ScanModal({ task, onDone, onClose }: { task: any; onDone: () => void; o
   };
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '420px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '420px', maxWidth: '95vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Scan Item</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
@@ -95,14 +95,14 @@ function CycleCountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   };
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '400px', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '400px', maxWidth: '95vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Initiate Cycle Count</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Count Type</label>
-            <select value={form.count_type} onChange={e => setForm(f => ({ ...f, count_type: e.target.value }))} style={{ ...inp, background: '#fff' }}>
+            <select value={form.count_type} onChange={e => setForm(f => ({ ...f, count_type: e.target.value }))} style={{ ...inp, background: 'var(--bg)' }}>
               <option value="FULL">Full Inventory</option>
               <option value="ZONE">Zone Based</option>
               <option value="SKU">Specific SKU</option>
@@ -110,13 +110,13 @@ function CycleCountModal({ onClose, onDone }: { onClose: () => void; onDone: () 
             </select>
           </div>
           <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Warehouse</label>
-            <select value={form.warehouse} onChange={e => setForm(f => ({ ...f, warehouse: e.target.value }))} style={{ ...inp, background: '#fff' }}>
+            <select value={form.warehouse} onChange={e => setForm(f => ({ ...f, warehouse: e.target.value }))} style={{ ...inp, background: 'var(--bg)' }}>
               <option value="">— All Warehouses —</option>
               {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </div>
           <div><label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '5px' }}>Zone</label>
-            <select value={form.zone} onChange={e => setForm(f => ({ ...f, zone: e.target.value }))} style={{ ...inp, background: '#fff' }}>
+            <select value={form.zone} onChange={e => setForm(f => ({ ...f, zone: e.target.value }))} style={{ ...inp, background: 'var(--bg)' }}>
               <option value="">— All Zones —</option>
               {zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
             </select>
@@ -183,7 +183,7 @@ function CountItemsModal({ count, onClose, onDone }: { count: any; onClose: () =
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '600px', maxHeight: '80vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '600px', maxWidth: '95vw', maxHeight: '80vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Cycle Count: {count.count_number || count.id}</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
@@ -319,7 +319,7 @@ const OverviewTab = () => {
             : picks.length === 0 ? <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>No pending tasks</div>
             : picks.slice(0, 5).map(task => (
               <div key={task.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: task.task_type === 'PICK' ? 'rgba(59,130,246,0.1)' : 'rgba(139,92,246,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: task.task_type === 'PICK' ? 'rgba(59,130,246,0.1)' : 'rgba(200,64,10,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <span style={{ fontSize: '14px' }}>{task.task_type === 'PICK' ? '📦' : '🗂'}</span>
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -503,7 +503,7 @@ const ZonesTab = () => {
         <select 
           value={selectedWarehouse} 
           onChange={e => { setSelectedWarehouse(e.target.value); setSelectedZone(null); }}
-          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}
+          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)' }}
         >
           <option value="">All Warehouses</option>
           {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -518,7 +518,7 @@ const ZonesTab = () => {
           <div style={{ padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,0.06)', fontWeight: 700, fontSize: '13px' }}>Zones ({zones.length})</div>
           {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '32px' }}><Loader2 size={20} className="animate-spin" style={{ color: 'var(--purple)' }} /></div>
             : zones.map(z => (
-              <div key={z.id} onClick={() => setSelectedZone(z)} style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)', cursor: 'pointer', background: selectedZone?.id === z.id ? 'rgba(124,58,237,0.05)' : 'transparent', borderLeft: `3px solid ${selectedZone?.id === z.id ? 'var(--purple)' : 'transparent'}` }}>
+              <button type="button" key={z.id} onClick={() => setSelectedZone(z)} style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)', cursor: 'pointer', width: '100%', textAlign: 'left', border: 'none', borderLeft: `3px solid ${selectedZone?.id === z.id ? 'var(--purple)' : 'transparent'}`, background: selectedZone?.id === z.id ? 'rgba(200,64,10,0.05)' : 'transparent' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 700, fontSize: '13px' }}>{z.name}</span>
                   <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: 'rgba(59,130,246,0.1)', color: 'var(--blue)' }}>{z.zone_type || 'STORAGE'}</span>
@@ -526,7 +526,7 @@ const ZonesTab = () => {
                 <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
                   {z.bin_count || 0} bins · {z.utilization_pct || 0}% utilized
                 </div>
-              </div>
+              </button>
             ))}
         </div>
         <div style={{ ...cardStyle, padding: 0, overflow: 'hidden' }}>
@@ -799,7 +799,7 @@ const PackingTab = () => {
                 value={s.current_operator || ''} 
                 onChange={e => assignOperator(s.id, e.target.value)}
                 disabled={!s.is_active}
-                style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px', background: '#fff' }}
+                style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--card-border)', fontSize: '12px', background: 'var(--bg)' }}
               >
                 <option value="">— Unassigned —</option>
                 {operators.map(o => <option key={o.id} value={o.id}>{o.first_name} {o.last_name}</option>)}

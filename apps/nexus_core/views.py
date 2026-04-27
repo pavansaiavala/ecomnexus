@@ -271,6 +271,21 @@ class NexusTokenObtainPairView(TokenObtainPairView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        # MFA gate — if enrolled, require OTP before issuing tokens
+        if user.mfa_enabled:
+            from .services.mfa_service import MFAService
+            otp_code = serializer.validated_data.get('otp_code', '')
+            if not otp_code:
+                return Response(
+                    {'mfa_required': True, 'detail': 'OTP code required.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if not MFAService.verify_totp(user, otp_code) and not MFAService.verify_backup_code(user, otp_code):
+                return Response(
+                    {'error': {'code': 'INVALID_OTP', 'message': 'Invalid or expired OTP code.'}},
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+
         # Authentication succeeded — generate JWT pair
         refresh = RefreshToken.for_user(user)
         # Embed custom claims via the serializer's get_token classmethod
@@ -395,6 +410,11 @@ class UserViewSet(viewsets.ModelViewSet):
             return Response(
                 {'error': f'Invalid role. Must be one of: {valid_roles}'},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+        if new_role == 'SUPER_ADMIN' and request.user.role not in ('OWNER', 'SUPER_ADMIN'):
+            return Response(
+                {'error': 'Only OWNER or SUPER_ADMIN can assign SUPER_ADMIN role'},
+                status=status.HTTP_403_FORBIDDEN,
             )
         old_role = user.role
         user.role = new_role

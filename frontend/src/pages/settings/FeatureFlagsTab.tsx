@@ -189,7 +189,7 @@ const FeatureFlagsTab = () => {
                         }}
                       >
                         <div style={{
-                          width: '20px', height: '20px', borderRadius: '50%', background: '#fff',
+                          width: '20px', height: '20px', borderRadius: '50%', background: 'var(--bg)',
                           transform: flag.enabled ? 'translateX(20px)' : 'translateX(0)',
                           transition: 'transform 0.2s',
                         }} />
@@ -212,7 +212,7 @@ const FeatureFlagsTab = () => {
       {/* Create Modal */}
       {showModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '420px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+          <div style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '420px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
               <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Add Feature Flag</h3>
               <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>

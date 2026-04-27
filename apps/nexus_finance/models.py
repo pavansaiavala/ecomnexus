@@ -595,3 +595,99 @@ class ITCRecord(NexusBaseModel):
 
     def __str__(self):
         return f'ITC {self.invoice_number} ({self.vendor_gstin}) [{self.status}]'
+
+
+# ─── TCS (Tax Collected at Source) Reconciliation ─────────────────────────────
+
+
+class TCSRecord(NexusBaseModel):
+    """
+    Amazon/Flipkart deduct 1% TCS from every seller settlement.
+    Each row represents one settlement-period TCS deduction from a marketplace.
+    The seller reclaims these amounts via GST return (Form GSTR-8).
+    """
+    MARKETPLACE_CHOICES = [
+        ('AMAZON', 'Amazon'),
+        ('FLIPKART', 'Flipkart'),
+        ('MEESHO', 'Meesho'),
+        ('MYNTRA', 'Myntra'),
+        ('SNAPDEAL', 'Snapdeal'),
+        ('OTHER', 'Other'),
+    ]
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending — not yet reflected in GST return'),
+        ('FILED', 'Filed — reflected in GSTR-8 visible in 26AS'),
+        ('CLAIMED', 'Claimed — offset in GSTR-3B'),
+    ]
+
+    marketplace = models.CharField(max_length=20, choices=MARKETPLACE_CHOICES, db_index=True)
+    settlement_id = models.CharField(max_length=120, blank=True, db_index=True)
+    period_year = models.IntegerField(db_index=True)
+    period_month = models.IntegerField(db_index=True)
+    taxable_turnover_paise = models.BigIntegerField(
+        default=0, help_text='Net sales on which TCS was computed',
+    )
+    tcs_rate_bps = models.IntegerField(
+        default=100, help_text='TCS rate in basis points (100 bps = 1%)',
+    )
+    tcs_amount_paise = models.BigIntegerField(
+        default=0, help_text='Actual TCS deducted (from settlement report)',
+    )
+    marketplace_gstin = models.CharField(max_length=15, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING', db_index=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        app_label = 'nexus_finance'
+        unique_together = ('tenant', 'marketplace', 'settlement_id', 'period_year', 'period_month')
+        indexes = [
+            models.Index(fields=['tenant', 'status']),
+            models.Index(fields=['tenant', 'period_year', 'period_month']),
+        ]
+
+    def __str__(self):
+        return (
+            f'TCS {self.marketplace} {self.period_year}-{self.period_month:02d} '
+            f'₹{self.tcs_amount_paise / 100:.2f} [{self.status}]'
+        )
+
+
+class EWayBill(NexusBaseModel):
+    STATUS_CHOICES = [
+        ('GENERATED', 'Generated'),
+        ('CANCELLED', 'Cancelled'),
+        ('EXPIRED', 'Expired'),
+    ]
+    order = models.ForeignKey(
+        'nexus_orders.Order', on_delete=models.CASCADE,
+        related_name='eway_bills',
+    )
+    ewb_number = models.CharField(max_length=20, blank=True, db_index=True)
+    gstin_supplier = models.CharField(max_length=15)
+    gstin_recipient = models.CharField(max_length=15, blank=True)
+    document_number = models.CharField(max_length=50)  # invoice number
+    document_date = models.DateField()
+    total_value = models.BigIntegerField(help_text='In paise')
+    hsn_code = models.CharField(max_length=8, blank=True)
+    transport_mode = models.CharField(
+        max_length=10,
+        choices=[('1', 'Road'), ('2', 'Rail'), ('3', 'Air'), ('4', 'Ship')],
+        default='1',
+    )
+    vehicle_number = models.CharField(max_length=20, blank=True)
+    distance_km = models.IntegerField(default=0)
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='GENERATED', db_index=True)
+    valid_upto = models.DateTimeField(null=True, blank=True)
+    nic_response = models.JSONField(default=dict, help_text='Raw NIC API response')
+    cancel_reason = models.CharField(max_length=255, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        app_label = 'nexus_finance'
+        indexes = [
+            models.Index(fields=['tenant', 'status', '-created_at']),
+            models.Index(fields=['order']),
+        ]
+
+    def __str__(self):
+        return f"EWB {self.ewb_number or 'PENDING'} for Order {self.order_id}"

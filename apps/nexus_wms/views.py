@@ -2,7 +2,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.nexus_core.permissions import IsOpsManagerOrAbove, IsPluginActive
+from apps.nexus_core.permissions import IsWarehouseOperatorOrAbove, IsPluginActive
 
 from .models import (
     BinLocation, CycleCount, PickTask, WarehouseZone,
@@ -19,7 +19,7 @@ from .serializers import (
     OperatorShiftSerializer,
 )
 
-WMS_PERMS = [IsOpsManagerOrAbove, IsPluginActive.for_plugin('WMS')]
+WMS_PERMS = [IsWarehouseOperatorOrAbove, IsPluginActive.for_plugin('WMS')]
 
 
 class WarehouseZoneViewSet(viewsets.ModelViewSet):
@@ -49,7 +49,7 @@ class BinLocationViewSet(viewsets.ModelViewSet):
 class PickTaskViewSet(viewsets.ModelViewSet):
     serializer_class = PickTaskSerializer
     permission_classes = WMS_PERMS
-    filterset_fields = ['status', 'operator', 'wave_id', 'task_type', 'pick_priority']
+    filterset_fields = ['status', 'operator', 'wave', 'task_type', 'pick_priority']
 
     def get_queryset(self):
         return PickTask.objects.filter(tenant=self.request.nexus_tenant)

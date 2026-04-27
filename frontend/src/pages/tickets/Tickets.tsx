@@ -40,14 +40,14 @@ const AI_VERDICTS = [
 const priorityCfg: Record<string, { color: string; bg: string; label: string }> = {
   LOW:      { color: 'var(--text-muted)', bg: 'var(--cream2)',              label: 'Low' },
   MEDIUM:   { color: 'var(--amber)',      bg: 'rgba(245,158,11,0.1)',        label: 'Medium' },
-  HIGH:     { color: 'var(--purple)',     bg: 'rgba(124,58,237,0.1)',        label: 'High' },
+  HIGH:     { color: 'var(--purple)',     bg: 'rgba(200,64,10,0.1)',        label: 'High' },
   URGENT:   { color: 'var(--red)',        bg: 'rgba(239,68,68,0.1)',         label: 'Urgent' },
   CRITICAL: { color: 'var(--red)',        bg: 'rgba(239,68,68,0.15)',        label: 'Critical' },
 };
 
 const statusCfg: Record<string, { color: string; bg: string }> = {
   OPEN:        { color: 'var(--blue)',       bg: 'rgba(59,130,246,0.1)' },
-  IN_PROGRESS: { color: 'var(--purple)',     bg: 'rgba(124,58,237,0.1)' },
+  IN_PROGRESS: { color: 'var(--purple)',     bg: 'rgba(200,64,10,0.1)' },
   RESOLVED:    { color: 'var(--green)',      bg: 'rgba(34,197,94,0.1)' },
   CLOSED:      { color: 'var(--text-muted)', bg: 'var(--cream2)' },
   ESCALATED:   { color: 'var(--red)',        bg: 'rgba(239,68,68,0.1)' },
@@ -125,8 +125,8 @@ function AIVerdictBanner({
   return (
     <div style={{
       padding: '14px', margin: '0 0 4px',
-      background: 'rgba(139,92,246,0.05)',
-      border: '1px solid rgba(139,92,246,0.2)',
+      background: 'rgba(200,64,10,0.05)',
+      border: '1px solid rgba(200,64,10,0.2)',
       borderRadius: '10px',
     }}>
       {/* Header row */}
@@ -149,7 +149,7 @@ function AIVerdictBanner({
           disabled={loading}
           style={{
             flex: 1, minWidth: '140px', padding: '9px 12px',
-            background: 'rgba(139,92,246,0.9)', color: '#fff',
+            background: 'rgba(200,64,10,0.9)', color: '#fff',
             border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600,
             cursor: loading ? 'not-allowed' : 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
@@ -166,8 +166,8 @@ function AIVerdictBanner({
             onClick={() => setOverrideOpen(o => !o)}
             disabled={loading}
             style={{
-              padding: '9px 12px', background: '#fff', color: 'var(--purple)',
-              border: '1px solid rgba(139,92,246,0.35)', borderRadius: '8px',
+              padding: '9px 12px', background: 'var(--bg)', color: 'var(--purple)',
+              border: '1px solid rgba(200,64,10,0.35)', borderRadius: '8px',
               fontSize: '13px', fontWeight: 600, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: '5px',
               opacity: loading ? 0.6 : 1,
@@ -178,7 +178,7 @@ function AIVerdictBanner({
           {overrideOpen && (
             <div style={{
               position: 'absolute', top: '100%', right: 0, marginTop: '4px', zIndex: 50,
-              background: '#fff', border: '1px solid var(--card-border)', borderRadius: '8px',
+              background: 'var(--bg)', border: '1px solid var(--card-border)', borderRadius: '8px',
               boxShadow: '0 8px 24px rgba(0,0,0,0.12)', minWidth: '180px', overflow: 'hidden',
             }}>
               {AI_VERDICTS.map(v => (
@@ -290,7 +290,7 @@ function OverrideModal({
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: '#fff', borderRadius: 'var(--radius)', padding: '24px', width: '440px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '24px', width: '440px', maxWidth: '94vw', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Override AI Verdict</h3>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}>×</button>
@@ -428,7 +428,7 @@ function NewTicketModal({
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <div style={{
-        background: '#fff', borderRadius: 'var(--radius)', padding: '28px',
+        background: 'var(--bg)', borderRadius: 'var(--radius)', padding: '28px',
         width: '500px', maxWidth: '94vw', maxHeight: 'calc(100vh - 48px)',
         boxShadow: '0 20px 60px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', gap: '18px',
         overflowY: 'auto',
@@ -466,7 +466,7 @@ function NewTicketModal({
               <select
                 value={priority}
                 onChange={e => setPriority(e.target.value)}
-                style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff' }}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)' }}
               >
                 {Object.entries({ LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', URGENT: 'Urgent', CRITICAL: 'Critical' }).map(([val, label]) => (
                   <option key={val} value={val}>{label}</option>
@@ -478,7 +478,7 @@ function NewTicketModal({
               <select
                 value={category}
                 onChange={e => setCategory(e.target.value)}
-                style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: '#fff', color: category ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)', color: category ? 'var(--text-primary)' : 'var(--text-muted)' }}
               >
                 <option value="">Select category...</option>
                 {AI_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -702,7 +702,7 @@ export default function Tickets() {
                       style={{
                         cursor: 'pointer',
                         borderBottom: '1px solid rgba(0,0,0,0.04)',
-                        background: isSelected ? 'rgba(124,58,237,0.04)' : 'transparent',
+                        background: isSelected ? 'rgba(200,64,10,0.04)' : 'transparent',
                         borderLeft: `3px solid ${isSelected ? 'var(--purple)' : hasAI ? 'var(--blue)' : 'transparent'}`,
                         transition: 'background 0.1s',
                       }}
@@ -884,7 +884,7 @@ export default function Tickets() {
                   <select
                     value={overrideCategory}
                     onChange={e => setOverrideCategory(e.target.value)}
-                    style={{ flex: 1, padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '12px', background: '#fff', color: overrideCategory ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                    style={{ flex: 1, padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '12px', background: 'var(--bg)', color: overrideCategory ? 'var(--text-primary)' : 'var(--text-muted)' }}
                   >
                     <option value="">Manual Classification...</option>
                     {AI_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -892,7 +892,7 @@ export default function Tickets() {
                   <button
                     onClick={() => handleOverrideAI(overrideCategory, 'escalate', 'Manual classification')}
                     disabled={!overrideCategory || actionLoading !== null}
-                    style={{ padding: '9px 14px', background: overrideCategory ? 'rgba(124,58,237,0.1)' : 'var(--cream2)', color: overrideCategory ? 'var(--purple)' : 'var(--text-muted)', border: `1px solid ${overrideCategory ? 'rgba(124,58,237,0.2)' : 'var(--card-border)'}`, borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: overrideCategory ? 'pointer' : 'default' }}
+                    style={{ padding: '9px 14px', background: overrideCategory ? 'rgba(200,64,10,0.1)' : 'var(--cream2)', color: overrideCategory ? 'var(--purple)' : 'var(--text-muted)', border: `1px solid ${overrideCategory ? 'rgba(200,64,10,0.2)' : 'var(--card-border)'}`, borderRadius: '8px', fontSize: '12px', fontWeight: 600, cursor: overrideCategory ? 'pointer' : 'default' }}
                   >
                     {actionLoading === 'override' ? <Loader2 size={13} className="animate-spin" /> : 'Apply'}
                   </button>
@@ -902,7 +902,7 @@ export default function Tickets() {
                 <button
                   onClick={() => handleEscalate(selectedTicket)}
                   disabled={actionLoading !== null}
-                  style={{ padding: '10px', background: '#fff', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', opacity: actionLoading ? 0.6 : 1 }}
+                  style={{ padding: '10px', background: 'var(--bg)', color: 'var(--red)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '8px', fontWeight: 600, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', opacity: actionLoading ? 0.6 : 1 }}
                 >
                   {actionLoading === 'escalate' ? <Loader2 size={14} className="animate-spin" /> : <ArrowUpCircle size={14} />}
                   Escalate to Senior Agent

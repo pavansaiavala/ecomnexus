@@ -36,3 +36,6 @@ export const LazyTallyIntegration = lazy(() => import('../integrations/TallyInte
 export const LazyPaymentGateways = lazy(() => import('../integrations/PaymentGateways'));
 export const LazyWhatsAppIntegration = lazy(() => import('../integrations/WhatsAppIntegration'));
 export const LazyONDCIntegration = lazy(() => import('../integrations/ONDCIntegration'));
+
+// RTO Management
+export const LazyRTO = lazy(() => import('../pages/rto/RTO'));

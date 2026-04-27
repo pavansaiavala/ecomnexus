@@ -77,6 +77,7 @@ class ApprovalService:
     @classmethod
     def approve(cls, record, decided_by) -> None:
         """Manager/Admin approves a pending B2B order."""
+        from django.db.models import F
         from apps.nexus_orders.models import OrderStatus
         record.decision  = 'APPROVED'
         record.decided_by = decided_by
@@ -85,6 +86,28 @@ class ApprovalService:
         record.order.b2b_approval_status = 'APPROVED'
         record.order.b2b_approved_by = decided_by
         record.order.save(update_fields=['b2b_approval_status', 'b2b_approved_by', 'updated_at'])
+
+        # Debit the B2B credit ledger so credit limit is correctly tracked
+        if record.b2b_account and record.order.grand_total_paise:
+            try:
+                from apps.nexus_b2b.models import B2BCreditLedger
+                account = record.b2b_account
+                balance_after = account.credit_limit_paise - account.outstanding_paise - record.order.grand_total_paise
+                B2BCreditLedger.objects.create(
+                    tenant=record.order.tenant,
+                    b2b_account=account,
+                    entry_type='SALE_DEBIT',
+                    amount_paise=record.order.grand_total_paise,
+                    balance_after_paise=balance_after,
+                    reference_type='ORDER',
+                    reference_id=str(record.order.id),
+                    notes=f'Order {record.order.order_number} approved',
+                )
+                account.outstanding_paise = F('outstanding_paise') + record.order.grand_total_paise
+                account.save(update_fields=['outstanding_paise'])
+            except Exception:
+                logger.exception('B2B credit ledger debit failed for order %s', record.order.id)
+
         # Proceed to confirm
         if record.order.status == 'PENDING_PAYMENT':
             record.order.transition_to(

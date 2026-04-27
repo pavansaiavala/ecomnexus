@@ -13,4 +13,6 @@ urlpatterns = [
     path('sessions/<uuid:pk>/execute-step/', views.ExecuteStepView.as_view(), name='execute-step'),
     path('sessions/<uuid:pk>/complete/', views.CompleteSessionView.as_view(), name='complete'),
     path('sessions/<uuid:pk>/questions/<str:question_id>/', views.QuestionView.as_view(), name='question'),
+    path('ai-chat/', views.AiChatView.as_view(), name='ai-chat'),
+    path('channel-verify/', views.ChannelVerifyView.as_view(), name='channel-verify'),
 ]

@@ -176,7 +176,7 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
       }}
     >
       <div style={{
-        width: '19px', height: '19px', borderRadius: '50%', background: '#fff',
+        width: '19px', height: '19px', borderRadius: '50%', background: 'var(--bg)',
         transform: checked ? 'translateX(19px)' : 'translateX(0)',
         transition: 'transform 0.2s',
         boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
@@ -296,7 +296,7 @@ export default function Workflows() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
             <div style={{
               width: '36px', height: '36px', borderRadius: '10px',
-              background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'rgba(200,64,10,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               <Zap size={18} style={{ color: 'var(--purple)' }} />
             </div>
@@ -345,7 +345,7 @@ export default function Workflows() {
         <div style={{ ...cardStyle, padding: '64px 32px', textAlign: 'center' }}>
           <div style={{
             width: '64px', height: '64px', borderRadius: '16px',
-            background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center',
+            background: 'rgba(200,64,10,0.1)', display: 'flex', alignItems: 'center',
             justifyContent: 'center', margin: '0 auto 16px',
           }}>
             <Activity size={32} style={{ color: 'var(--purple)', opacity: 0.6 }} />
@@ -385,7 +385,7 @@ export default function Workflows() {
                     <tr
                       style={{
                         borderTop: idx > 0 ? '1px solid var(--cream2)' : 'none',
-                        background: histOpen ? 'rgba(124,58,237,0.02)' : 'transparent',
+                        background: histOpen ? 'rgba(200,64,10,0.02)' : 'transparent',
                         transition: 'background 0.15s',
                       }}
                     >
@@ -394,7 +394,7 @@ export default function Workflows() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div style={{
                             width: '32px', height: '32px', borderRadius: '8px', flexShrink: 0,
-                            background: isActive ? 'rgba(124,58,237,0.1)' : 'var(--cream2)',
+                            background: isActive ? 'rgba(200,64,10,0.1)' : 'var(--cream2)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                           }}>
                             <Activity size={15} style={{ color: isActive ? 'var(--purple)' : 'var(--text-muted)' }} />
@@ -436,7 +436,7 @@ export default function Workflows() {
                           {actions.length > 0 ? actions.slice(0, 2).map((a: any, i: number) => (
                             <span key={i} style={{
                               fontSize: '11px', padding: '2px 8px', borderRadius: '4px',
-                              background: 'rgba(124,58,237,0.1)', color: 'var(--purple)', fontWeight: 600,
+                              background: 'rgba(200,64,10,0.1)', color: 'var(--purple)', fontWeight: 600,
                             }}>
                               {getActionLabel(a.type ?? a.action_type ?? a)}
                             </span>
@@ -552,7 +552,7 @@ export default function Workflows() {
         >
           <div
             style={{
-              background: '#fff', borderRadius: '12px', padding: '28px',
+              background: 'var(--bg)', borderRadius: '12px', padding: '28px',
               width: '380px', boxShadow: '0 16px 48px rgba(0,0,0,0.18)',
             }}
             onClick={e => e.stopPropagation()}

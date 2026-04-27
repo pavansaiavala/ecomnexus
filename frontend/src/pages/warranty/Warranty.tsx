@@ -129,7 +129,7 @@ function SearchDropdown({ label, placeholder, value, onQueryChange, results, lab
         {label}{required && ' *'}
       </label>
       <input
-        style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }}
+        style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }}
         placeholder={placeholder}
         value={value}
         onChange={e => { onQueryChange(e.target.value); setOpen(true); }}
@@ -137,7 +137,7 @@ function SearchDropdown({ label, placeholder, value, onQueryChange, results, lab
         required={required}
       />
       {open && results.length > 0 && (
-        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg-primary)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto' }}>
+        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--bg)', border: '1px solid var(--border-light)', borderRadius: '8px', boxShadow: '0 4px 16px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto' }}>
           {results.map((item, i) => (
             <div
               key={item.id || i}
@@ -160,7 +160,7 @@ function SearchDropdown({ label, placeholder, value, onQueryChange, results, lab
 function Modal({ title, onClose, children, width = 520 }: { title: string; onClose: () => void; children: React.ReactNode; width?: number }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg-primary)', borderRadius: '14px', width: `${width}px`, maxWidth: '95vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 8px 40px rgba(0,0,0,0.18)' }}>
+      <div role="dialog" aria-modal={true} style={{ background: 'var(--bg)', borderRadius: '14px', width: `${width}px`, maxWidth: '95vw', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 8px 40px rgba(0,0,0,0.18)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 22px 14px', borderBottom: '1px solid var(--border-light)' }}>
           <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '2px' }}><X size={18} /></button>
@@ -270,22 +270,22 @@ function RegisterWarrantyModal({ onClose, onSuccess }: { onClose: () => void; on
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Order ID (optional)</label>
-            <input style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="ORD-…" />
+            <input style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="ORD-…" />
           </div>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Serial Number (optional)</label>
-            <input style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={serialNumber} onChange={e => setSerialNumber(e.target.value)} placeholder="SN-…" />
+            <input style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={serialNumber} onChange={e => setSerialNumber(e.target.value)} placeholder="SN-…" />
           </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '8px' }}>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Purchase Date *</label>
-            <input type="date" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} required />
+            <input type="date" style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} max={new Date().toISOString().split('T')[0]} required />
           </div>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Warranty Period *</label>
-            <select style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={periodMonths} onChange={e => setPeriodMonths(Number(e.target.value))}>
+            <select style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={periodMonths} onChange={e => setPeriodMonths(Number(e.target.value))}>
               {PERIOD_OPTIONS.map(o => (
                 <option key={o.months} value={o.months}>{o.label}</option>
               ))}
@@ -296,7 +296,7 @@ function RegisterWarrantyModal({ onClose, onSuccess }: { onClose: () => void; on
         {periodMonths === 0 && (
           <div style={{ marginBottom: '8px' }}>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Custom period (months) *</label>
-            <input type="number" min={1} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={customMonths} onChange={e => setCustomMonths(Math.max(1, Number(e.target.value)))} />
+            <input type="number" min={1} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={customMonths} onChange={e => setCustomMonths(Math.max(1, Number(e.target.value)))} />
           </div>
         )}
 
@@ -308,7 +308,7 @@ function RegisterWarrantyModal({ onClose, onSuccess }: { onClose: () => void; on
 
         <div style={{ marginBottom: '18px' }}>
           <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Coverage Notes (optional)</label>
-          <textarea rows={3} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', resize: 'vertical', boxSizing: 'border-box' }} value={coverageNotes} onChange={e => setCoverageNotes(e.target.value)} placeholder="What is covered…" />
+          <textarea rows={3} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', resize: 'vertical', boxSizing: 'border-box' }} value={coverageNotes} onChange={e => setCoverageNotes(e.target.value)} placeholder="What is covered…" />
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
@@ -355,19 +355,19 @@ function FileClaimModal({ record, onClose, onSuccess }: { record: WarrantyRecord
       <form onSubmit={handleSubmit}>
         <div style={{ marginBottom: '14px' }}>
           <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Issue Description *</label>
-          <textarea rows={4} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', resize: 'vertical', boxSizing: 'border-box' }} value={issue} onChange={e => setIssue(e.target.value)} placeholder="Describe the issue…" required />
+          <textarea rows={4} style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', resize: 'vertical', boxSizing: 'border-box' }} value={issue} onChange={e => setIssue(e.target.value)} placeholder="Describe the issue…" required />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Issue Type *</label>
-            <select style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={issueType} onChange={e => setIssueType(e.target.value)}>
+            <select style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={issueType} onChange={e => setIssueType(e.target.value)}>
               {ISSUE_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
             </select>
           </div>
           <div>
             <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Preferred Resolution *</label>
-            <select style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={preferredResolution} onChange={e => setPreferredResolution(e.target.value)}>
+            <select style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '13px', color: 'var(--text-primary)', boxSizing: 'border-box' }} value={preferredResolution} onChange={e => setPreferredResolution(e.target.value)}>
               {RESOLUTION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
@@ -436,7 +436,7 @@ function WarrantyDetailPanel({ record, onClose, onRefresh }: { record: WarrantyR
   return (
     <>
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 900 }} onClick={onClose} />
-      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: '480px', maxWidth: '95vw', background: 'var(--bg-primary)', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', zIndex: 950, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+      <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: '480px', maxWidth: '95vw', background: 'var(--bg)', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', zIndex: 950, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
         {/* Header */}
         <div style={{ padding: '20px 22px 16px', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <div>
@@ -491,7 +491,7 @@ function WarrantyDetailPanel({ record, onClose, onRefresh }: { record: WarrantyR
                   <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Resolution Notes</label>
                   <textarea
                     rows={2}
-                    style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg-primary)', fontSize: '12px', color: 'var(--text-primary)', resize: 'vertical', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-light)', background: 'var(--bg)', fontSize: '12px', color: 'var(--text-primary)', resize: 'vertical', boxSizing: 'border-box' }}
                     value={resolutionNotes[claim.id] ?? ''}
                     onChange={e => setResolutionNotes(prev => ({ ...prev, [claim.id]: e.target.value }))}
                     onBlur={() => saveResolutionNotes(claim)}

@@ -9,7 +9,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.nexus_core.permissions import IsNexusAuthenticated, IsOpsManagerOrAbove
+from apps.nexus_core.permissions import IsMarketingOrAbove, IsNexusAuthenticated
 
 from .models import Coupon, CouponRedemption
 from .serializers import (
@@ -42,7 +42,7 @@ class CouponViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'validate_coupon'):
             return [IsNexusAuthenticated()]
-        return [IsOpsManagerOrAbove()]
+        return [IsMarketingOrAbove()]
 
     def get_queryset(self):
         return Coupon.objects.filter(
@@ -117,7 +117,7 @@ class CouponRedemptionViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = CouponRedemptionSerializer
-    permission_classes = [IsOpsManagerOrAbove]
+    permission_classes = [IsMarketingOrAbove]
     filterset_fields = ['coupon', 'customer']
     ordering_fields = ['redeemed_at']
 

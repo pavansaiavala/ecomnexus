@@ -75,16 +75,26 @@ def process_qc_pass(self, return_id: str):
         ret = Return.objects.all_tenants().get(id=return_id)
         set_current_tenant(ret.tenant)
 
-        # 1. Trigger refund
+        # 1. Trigger refund — create a Refund record then dispatch process_payment_refund
         if ret.refund_amount_paise > 0:
             try:
-                from apps.nexus_payments.models import Payment
+                from apps.nexus_payments.models import Payment, Refund
                 payment = Payment.objects.filter(
                     order_id=ret.order_id, status='CAPTURED',
                 ).first()
                 if payment:
-                    from apps.nexus_payments.tasks import initiate_refund
-                    initiate_refund.delay(str(payment.id), str(ret.order_id))
+                    refund, created = Refund.objects.get_or_create(
+                        payment=payment,
+                        tenant=ret.tenant,
+                        defaults={
+                            'amount_paise': ret.refund_amount_paise,
+                            'reason': 'RETURN',
+                            'status': 'INITIATED',
+                        },
+                    )
+                    if created:
+                        from apps.nexus_payments.tasks import process_payment_refund
+                        process_payment_refund.delay(str(refund.id))
             except Exception:
                 logger.warning("Could not trigger refund for return %s", return_id)
 

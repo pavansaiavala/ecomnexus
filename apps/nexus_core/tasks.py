@@ -1,12 +1,27 @@
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
+import socket
 import time
 
 import requests
 from celery import shared_task
 from django.utils import timezone
+
+
+def _is_safe_url(url: str) -> bool:
+    try:
+        from urllib.parse import urlparse
+        hostname = urlparse(url).hostname
+        if not hostname:
+            return False
+        ip = socket.gethostbyname(hostname)
+        addr = ipaddress.ip_address(ip)
+        return not (addr.is_private or addr.is_loopback or addr.is_link_local)
+    except Exception:
+        return False
 
 logger = logging.getLogger(__name__)
 
@@ -198,6 +213,25 @@ def consume_event_bus(self, tenant_id: str):
                         skip_reason=skip_reason,
                     )
 
+                    # Circuit breaker: auto-disable rule after 10 consecutive failures
+                    try:
+                        from django.core.cache import cache
+                        fail_key = f'workflow:rule:fail:{rule.id}'
+                        if had_failures:
+                            fail_count = cache.incr(fail_key, 1)
+                            cache.expire(fail_key, 86400)
+                            if fail_count >= 10:
+                                rule.is_active = False
+                                rule.save(update_fields=['is_active'])
+                                logger.warning(
+                                    'Circuit breaker: WorkflowRule %s disabled after %d consecutive failures',
+                                    rule.id, fail_count,
+                                )
+                        else:
+                            cache.delete(fail_key)
+                    except Exception:
+                        pass  # Circuit breaker failure must never block event processing
+
             EventBus.ack(msg['stream_key'], msg['msg_id'])
 
         logger.debug(
@@ -256,6 +290,10 @@ def dispatch_webhook_delivery(self, webhook_endpoint_id: str, event_payload: dic
         error_message = ''
 
         try:
+            if not _is_safe_url(endpoint.url):
+                endpoint.record_failure('SSRF: target URL resolves to private/loopback IP')
+                return
+
             signature = ''
             if endpoint.secret_hash:
                 sig_bytes = hmac.new(

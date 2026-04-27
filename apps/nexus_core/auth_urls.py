@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
+from .cookie_auth import CookieLoginView, CookieLogoutView, CookieRefreshView
 from .views import (
     CurrentUserView,
     InviteAcceptView,
@@ -14,12 +15,16 @@ from .views import (
 )
 
 urlpatterns = [
-    # Existing
+    # Bearer-token auth (API clients, mobile)
     path('login/', NexusTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('verify/', TokenVerifyView.as_view(), name='token_verify'),
     path('me/', CurrentUserView.as_view(), name='current_user'),
-    # New Phase 1
+    # HttpOnly cookie auth (browser)
+    path('cookie/login/', CookieLoginView.as_view(), name='cookie_login'),
+    path('cookie/refresh/', CookieRefreshView.as_view(), name='cookie_refresh'),
+    path('cookie/logout/', CookieLogoutView.as_view(), name='cookie_logout'),
+    # Phase 1
     path('invite/', InviteCreateView.as_view(), name='invite_create'),
     path('invite/accept/', InviteAcceptView.as_view(), name='invite_accept'),
     path('mfa/enrol/', MFAEnrolView.as_view(), name='mfa_enrol'),

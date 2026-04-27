@@ -3,6 +3,7 @@ import hmac
 import json
 import logging
 
+from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import serializers as drf_serializers
 from rest_framework import status as http_status
@@ -164,11 +165,13 @@ class CashfreeWebhookView(APIView):
         raw_body = request.body
         secret = TenantSettings.get(tenant, 'cashfree_webhook_secret', '')
 
-        if secret and signature:
-            message = timestamp.encode() + raw_body
-            expected = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(expected, signature):
-                return Response({'error': 'Invalid signature'}, status=400)
+        if not secret:
+            return Response({'error': 'Webhook not configured'}, status=400)
+        if not signature or not hmac.compare_digest(
+            hmac.new(secret.encode(), timestamp.encode() + raw_body, hashlib.sha256).hexdigest(),
+            signature,
+        ):
+            return Response({'error': 'Invalid signature'}, status=403)
 
         try:
             event = json.loads(raw_body)
@@ -219,13 +222,19 @@ class PhonePeWebhookView(APIView):
         salt_key = TenantSettings.get(tenant, 'phonepe_salt_key', '')
         salt_index = TenantSettings.get(tenant, 'phonepe_salt_index', '1')
 
-        if salt_key and x_verify:
-            payload_str = encoded_response + "/pg/v1/status" + salt_key
-            computed = hashlib.sha256(payload_str.encode()).hexdigest()
-            expected = f"{computed}###{salt_index}"
-            if not hmac.compare_digest(expected, x_verify):
-                webhook_logger.warning("Invalid PhonePe X-VERIFY for %s", tenant_schema)
-                return Response({'error': 'Invalid signature'}, status=400)
+        if not salt_key:
+            webhook_logger.error("PhonePe salt_key not configured for tenant %s", tenant_schema)
+            return Response({'error': 'Webhook not configured'}, status=400)
+        if not x_verify:
+            webhook_logger.warning("PhonePe webhook missing X-VERIFY for %s", tenant_schema)
+            return Response({'error': 'Missing signature'}, status=403)
+
+        payload_str = encoded_response + "/pg/v1/status" + salt_key
+        computed = hashlib.sha256(payload_str.encode()).hexdigest()
+        expected = f"{computed}###{salt_index}"
+        if not hmac.compare_digest(expected, x_verify):
+            webhook_logger.warning("Invalid PhonePe X-VERIFY for %s", tenant_schema)
+            return Response({'error': 'Invalid signature'}, status=403)
 
         from apps.nexus_payments.tasks import process_phonepe_webhook
         process_phonepe_webhook.delay(tenant_id=str(tenant.id), event=event)
@@ -475,43 +484,9 @@ class PaymentRefundView(APIView):
     def post(self, request, pk):
         tenant = request.nexus_tenant
 
-        try:
-            payment = Payment.objects.get(id=pk, tenant=tenant)
-        except Payment.DoesNotExist:
-            return Response(
-                {'error': {'code': 'PAYMENT_NOT_FOUND', 'message': 'Payment not found'}},
-                status=http_status.HTTP_404_NOT_FOUND,
-            )
-
-        if payment.status not in ('CAPTURED', 'PAID'):
-            return Response(
-                {'error': {
-                    'code': 'PAYMENT_NOT_REFUNDABLE',
-                    'message': f'Payment is in state {payment.status} — must be CAPTURED or PAID to refund',
-                }},
-                status=http_status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Validate refund amount doesn't exceed payment
-        existing_refunded = sum(
-            r.amount_paise for r in payment.refunds.filter(
-                status__in=('INITIATED', 'PROCESSING', 'COMPLETED')
-            )
-        )
-        max_refundable = payment.amount_paise - existing_refunded
-
         requested_amount = request.data.get('amount_paise')
         if requested_amount is not None:
             requested_amount = int(requested_amount)
-            if requested_amount > max_refundable:
-                return Response(
-                    {'error': {
-                        'code': 'REFUND_EXCEEDS_AVAILABLE',
-                        'message': 'Refund amount exceeds available balance',
-                        'max_refundable_paise': max_refundable,
-                    }},
-                    status=http_status.HTTP_400_BAD_REQUEST,
-                )
             if requested_amount <= 0:
                 return Response(
                     {'error': {'code': 'INVALID_AMOUNT', 'message': 'amount_paise must be positive'}},
@@ -520,17 +495,52 @@ class PaymentRefundView(APIView):
 
         reason = request.data.get('reason', 'RETURN')
         notes = request.data.get('notes')
-        refund_amount = requested_amount or max_refundable
 
-        # Create Refund record
-        refund = Refund.objects.create(
-            tenant=tenant,
-            payment=payment,
-            amount_paise=refund_amount,
-            reason=reason,
-            status='INITIATED',
-            created_by=request.user,
-        )
+        with transaction.atomic():
+            try:
+                payment = Payment.objects.select_for_update().get(id=pk, tenant=tenant)
+            except Payment.DoesNotExist:
+                return Response(
+                    {'error': {'code': 'PAYMENT_NOT_FOUND', 'message': 'Payment not found'}},
+                    status=http_status.HTTP_404_NOT_FOUND,
+                )
+
+            if payment.status not in ('CAPTURED', 'PAID'):
+                return Response(
+                    {'error': {
+                        'code': 'PAYMENT_NOT_REFUNDABLE',
+                        'message': f'Payment is in state {payment.status} — must be CAPTURED or PAID to refund',
+                    }},
+                    status=http_status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Validate refund amount doesn't exceed payment (under row lock)
+            existing_refunded = payment.refunds.filter(
+                status__in=('INITIATED', 'PROCESSING', 'COMPLETED')
+            ).aggregate(total=models.Sum('amount_paise'))['total'] or 0
+            max_refundable = payment.amount_paise - existing_refunded
+
+            if requested_amount is not None and requested_amount > max_refundable:
+                return Response(
+                    {'error': {
+                        'code': 'REFUND_EXCEEDS_AVAILABLE',
+                        'message': 'Refund amount exceeds available balance',
+                        'max_refundable_paise': max_refundable,
+                    }},
+                    status=http_status.HTTP_400_BAD_REQUEST,
+                )
+
+            refund_amount = requested_amount or max_refundable
+
+            # Create Refund record inside the lock
+            refund = Refund.objects.create(
+                tenant=tenant,
+                payment=payment,
+                amount_paise=refund_amount,
+                reason=reason,
+                status='INITIATED',
+                created_by=request.user,
+            )
 
         # Dispatch Celery task for provider call + credit note creation
         from apps.nexus_payments.tasks import process_payment_refund

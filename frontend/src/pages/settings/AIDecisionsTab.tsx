@@ -272,7 +272,7 @@ export default function AIDecisionsTab() {
       case 'risk_assessment': return { bg: 'rgba(239,68,68,0.1)', color: 'var(--red)' };
       case 'ndr_triage': return { bg: 'rgba(245,158,11,0.1)', color: 'var(--amber)' };
       case 'qc_grading': return { bg: 'rgba(34,197,94,0.1)', color: 'var(--green)' };
-      case 'churn_prediction': return { bg: 'rgba(139,92,246,0.1)', color: 'var(--purple)' };
+      case 'churn_prediction': return { bg: 'rgba(200,64,10,0.1)', color: 'var(--purple)' };
       case 'demand_forecast': return { bg: 'rgba(59,130,246,0.1)', color: 'var(--blue)' };
       default: return { bg: 'var(--cream2)', color: 'var(--text-muted)' };
     }
@@ -536,7 +536,7 @@ export default function AIDecisionsTab() {
                               key={i}
                               style={{
                                 padding: '10px 12px',
-                                background: '#fff',
+                                background: 'var(--bg)',
                                 borderRadius: '6px',
                                 border: '1px solid var(--card-border)'
                               }}
@@ -556,7 +556,7 @@ export default function AIDecisionsTab() {
                       {/* Technical Details */}
                       <div style={{
                         padding: '12px',
-                        background: '#fff',
+                        background: 'var(--bg)',
                         borderRadius: '6px',
                         border: '1px solid var(--card-border)',
                         marginBottom: '16px'
